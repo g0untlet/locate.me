@@ -13,11 +13,13 @@ importScripts('https://storage.googleapis.com/workbox-cdn/releases/7.3.0/workbox
    SW and are therefore not precached. Precache is only the offline fallback:
    the Network-First routes remain the only serving strategy, so content is
    always fresh while online. */
-const SHELL = ['/', '/index.html', '/games/breakout/index.html'];
+const SHELL = ['/', '/index.html', '/games/index.html', '/games/breakout/index.html', '/games/backgammon/index.html'];
 const ASSETS = [
     '/app.js?v=0.5.0_rc4_1',
     '/css/style.css?v=0.5.0_rc4_1',
+    '/games/arcade.css?v=0.5.0_rc6_1',
     '/games/breakout/breakout.css?v=0.5.0_rc5_1', '/games/breakout/breakout.js?v=0.5.0_rc5_1',
+    '/games/backgammon/backgammon.css?v=0.5.0_rc6_1', '/games/backgammon/backgammon.js?v=0.5.0_rc6_1',
     '/js/config.js?v=0.3.1_34', '/js/utils.js', '/js/api.js', '/js/state.js',
     '/js/auth.js', '/js/i18n.js', '/js/release-notes.js', '/js/ui/toast.js', '/js/ui/badge.js',
     '/js/ui/status.js', '/js/ui/map.js', '/js/ui/install.js',
@@ -77,7 +79,7 @@ if (!self.workbox) {
             cacheName: 'locateme-shell',
             plugins: [
                 new CacheableResponsePlugin({ statuses: [0, 200] }),
-                new ExpirationPlugin({ maxEntries: 3, maxAgeSeconds: 7 * 24 * 60 * 60 }),
+                new ExpirationPlugin({ maxEntries: 8, maxAgeSeconds: 7 * 24 * 60 * 60 }),
             ],
         })
     );

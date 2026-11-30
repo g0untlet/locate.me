@@ -1,0 +1,118 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+    <meta name="theme-color" content="#0b1220">
+    <title>Backgammon — locate.me</title>
+    <script>
+        (function () {
+            var hash = window.location.hash.replace(/^#/, '');
+            var requested = new URLSearchParams(window.location.search).get('theme') ||
+                new URLSearchParams(hash).get('theme');
+            var systemDark = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
+            var dark = requested === 'dark' || (requested !== 'light' && systemDark);
+            document.documentElement.dataset.theme = dark ? 'dark' : 'light';
+            document.documentElement.style.colorScheme = dark ? 'dark' : 'light';
+            var meta = document.querySelector('meta[name="theme-color"]');
+            if (meta) meta.setAttribute('content', dark ? '#1e293b' : '#cbd5e1');
+        })();
+    </script>
+    <link rel="stylesheet" href="backgammon.css?v=0.5.0_rc6_1">
+</head>
+<body>
+    <div class="bg-app" id="bg-app">
+        <header class="bg-header">
+            <a class="bg-back" href="../../index.html" aria-label="Back to locate.me">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <path d="M19 12H5"></path>
+                    <path d="m12 19-7-7 7-7"></path>
+                </svg>
+                <span>locate.me</span>
+            </a>
+            <h1 class="bg-title">Backgammon</h1>
+            <div class="bg-actions">
+                <button class="bg-icon-btn" id="bg-fullscreen" type="button" aria-label="Enter fullscreen" title="Enter fullscreen">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                        <path d="M8 3H5a2 2 0 0 0-2 2v3"></path>
+                        <path d="M16 3h3a2 2 0 0 1 2 2v3"></path>
+                        <path d="M8 21H5a2 2 0 0 1-2-2v-3"></path>
+                        <path d="M16 21h3a2 2 0 0 0 2-2v-3"></path>
+                    </svg>
+                </button>
+                <button class="bg-icon-btn" id="bg-mute" type="button" aria-label="Mute sound" title="Mute sound" aria-pressed="false">
+                    <svg class="bg-sound-on" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                        <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon>
+                        <path d="M15.54 8.46a5 5 0 0 1 0 7.07"></path>
+                        <path d="M19.07 4.93a10 10 0 0 1 0 14.14"></path>
+                    </svg>
+                    <svg class="bg-sound-off hidden" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                        <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon>
+                        <line x1="23" y1="9" x2="17" y2="15"></line>
+                        <line x1="17" y1="9" x2="23" y2="15"></line>
+                    </svg>
+                </button>
+            </div>
+        </header>
+
+        <section class="bg-hud" aria-label="Game status">
+            <div class="bg-turn">
+                <span class="bg-turn-dot" id="bg-turn-dot"></span>
+                <span id="bg-turn-label">Your turn</span>
+            </div>
+            <div class="bg-status" id="bg-status" role="status" aria-live="polite">Roll the dice to begin.</div>
+            <div class="bg-pips" aria-label="Pip counts">
+                <span class="bg-pip"><span class="bg-pip-dot bg-pip-dot--human"></span><span class="bg-pip-label" id="bg-pip-label-human">YOU</span><b id="bg-pip-human">167</b></span>
+                <span class="bg-pip"><span class="bg-pip-dot bg-pip-dot--ai"></span><span class="bg-pip-label" id="bg-pip-label-ai">AI</span><b id="bg-pip-ai">167</b></span>
+            </div>
+        </section>
+
+        <section class="bg-dicebar" aria-label="Dice and records">
+            <div class="bg-dice" id="bg-dice" aria-label="Dice"></div>
+            <div class="bg-remaining" id="bg-remaining" aria-label="Remaining dice moves"></div>
+            <div class="bg-records">
+                <span class="bg-record"><span class="bg-record-label">BEST</span><b id="bg-best">—</b></span>
+                <span class="bg-record"><span class="bg-record-label">COMMUNITY</span><b id="bg-community">—</b></span>
+            </div>
+        </section>
+
+        <main class="bg-board-wrap" id="bg-board-wrap">
+            <div class="bg-board" id="bg-board" role="group" aria-label="Backgammon board">
+                <div class="bg-bar">
+                    <button class="bg-bar-zone bg-bar-zone--ai" id="bg-bar-ai" type="button" aria-label="AI bar"></button>
+                    <button class="bg-bar-zone bg-bar-zone--human" id="bg-bar-human" type="button" aria-label="Your bar"></button>
+                </div>
+                <button class="bg-tray bg-tray--ai" id="bg-tray-ai" type="button" aria-label="AI bear-off tray"></button>
+                <button class="bg-tray bg-tray--human" id="bg-tray-human" type="button" aria-label="Your bear-off tray"></button>
+            </div>
+        </main>
+
+        <div class="bg-controls">
+            <button class="bg-btn bg-btn--primary" id="bg-roll" type="button">Roll Dice</button>
+            <button class="bg-btn" id="bg-undo" type="button">Undo Move</button>
+            <button class="bg-btn" id="bg-end" type="button">End Turn</button>
+        </div>
+
+        <div class="bg-footer">
+            <div class="bg-mode" role="group" aria-label="Game mode">
+                <button class="bg-mode-btn is-active" id="bg-mode-ai" type="button" aria-pressed="true">vs AI</button>
+                <button class="bg-mode-btn" id="bg-mode-local" type="button" aria-pressed="false">2 Players</button>
+            </div>
+            <button class="bg-btn bg-btn--ghost" id="bg-new" type="button">New Game</button>
+        </div>
+
+        <div class="bg-overlay" id="bg-overlay" role="dialog" aria-modal="true" aria-labelledby="bg-overlay-title" hidden>
+            <div class="bg-overlay-card">
+                <p class="bg-overlay-kicker" id="bg-overlay-kicker">GAME OVER</p>
+                <h2 class="bg-overlay-title" id="bg-overlay-title">Winner</h2>
+                <p class="bg-overlay-text" id="bg-overlay-text"></p>
+                <button class="bg-primary" id="bg-overlay-action" type="button">PLAY AGAIN</button>
+            </div>
+        </div>
+
+        <div class="bg-sr-only" id="bg-announcer" aria-live="polite"></div>
+    </div>
+
+    <script src="backgammon.js?v=0.5.0_rc6_1" defer></script>
+</body>
+</html>

@@ -100,11 +100,15 @@ The condition shown (current and for each forecast hour) is mapped from the WMO 
 - The application version shown in Settings is a button: tapping it re-opens this dialog on demand at any time, bypassing the once-per-version check (a second dialog is never stacked while one is open).
 
 ### 1.10. Games (Easter Egg)
-- Breakout (`frontend/games/breakout/`) is a standalone, dependency-free arcade game linked from Settings. It imports nothing from the app and keeps working offline.
+- The Settings VERSION row links to a hidden **Arcade hub** (`frontend/games/index.html`) with two cabinet cards: Breakout and Backgammon. The hub is pure standalone HTML/CSS (plus a tiny theme handoff script) and passes the current theme to the games. Neither game is announced in What's New or on the website.
+- Breakout (`frontend/games/breakout/`) is a standalone, dependency-free arcade game. It imports nothing from the app and keeps working offline.
+- Backgammon (`frontend/games/backgammon/`) is a standalone vanilla HTML/CSS/JS game with a responsive CSS/DOM board, 24 accessible point buttons, CSS triangles/checkers, center bar, bear-off trays and CSS dice. It implements standard setup (15 checkers each), two dice with doubles ×4, mandatory bar entry, blocked points, blot hits, exact and higher-roll bear-off, the larger-die rule, undo within the turn, and win/gammon/backgammon detection. No doubling cube.
+- Backgammon supports **vs AI** (default) and **2 Players** local pass & play. The heuristic AI evaluates legal turn sequences, prioritising bar entries, hits, made points/primes, low pip count, fewer exposed blots and bearing off; sub-moves are shown with a short delay. Controls include Roll, Undo, End Turn, mode toggle, New Game, fullscreen and a persistent mute.
 - The game keeps a **personal high score per account and game** in the backend, so it survives a cleared browser, a reinstall or a second device. The browser's local value is only an offline fallback.
-- On start the HIGH card shows the account's personal best. **COMMUNITY HIGH** and **COMMUNITY HERO** show the best score of all accounts and the nickname of the account that set it; an account without a display name appears as `anonymous`. If the backend cannot be reached at startup, both cards show a dash and the game uses the local fallback.
+- Breakout's HIGH card shows the account's personal best. **COMMUNITY HIGH** and **COMMUNITY HERO** show the best score of all accounts and the nickname of the account that set it; an account without a display name appears as `anonymous`. If the backend cannot be reached at startup, both cards show a dash and the game uses the local fallback.
+- Backgammon's high score is a combined result: `winType × 1000 + loserRemainingPips`, with winType 1 = normal win, 2 = gammon, 3 = backgammon. It is displayed as e.g. “Backgammon · 142” and is submitted only once, only in vs-AI mode when the human wins; local 2-player games are unscored.
 - A new personal best is submitted once at game over. Only a strictly higher score replaces the stored one, and the backend uses its own timestamp, so a stale device can never overwrite a better score.
-- A city for the score is already part of the data model and the API for later use; the game does not send it yet, so it stays empty.
+- A city for the score is already part of the data model and the API for later use; the games do not send it, so it stays empty.
 - The endpoints are rate-limited, but scores are client-supplied and cannot be verified — there is no anti-cheat (acceptable for a private easter egg). The shared demo user and unmigrated legacy accounts may submit anonymously.
 
 ## 2. User Interface

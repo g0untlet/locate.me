@@ -1,0 +1,104 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+    <meta name="theme-color" content="#0b1220">
+    <title>Arcade — locate.me</title>
+    <script>
+        (function () {
+            var hash = window.location.hash.replace(/^#/, '');
+            var requested = new URLSearchParams(window.location.search).get('theme') ||
+                new URLSearchParams(hash).get('theme');
+            var systemDark = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
+            var dark = requested === 'dark' || (requested !== 'light' && systemDark);
+            document.documentElement.dataset.theme = dark ? 'dark' : 'light';
+            document.documentElement.style.colorScheme = dark ? 'dark' : 'light';
+            var meta = document.querySelector('meta[name="theme-color"]');
+            if (meta) meta.setAttribute('content', dark ? '#1e293b' : '#cbd5e1');
+        })();
+    </script>
+    <link rel="stylesheet" href="arcade.css?v=0.5.0_rc6_1">
+</head>
+<body>
+    <div class="arcade-app">
+        <header class="arcade-header">
+            <a class="arcade-back" href="../index.html" aria-label="Back to locate.me">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <path d="M19 12H5"></path>
+                    <path d="m12 19-7-7 7-7"></path>
+                </svg>
+                <span>locate.me</span>
+            </a>
+            <h1 class="arcade-title">Arcade</h1>
+            <span class="arcade-coin" aria-hidden="true">●</span>
+        </header>
+
+        <main class="arcade-main">
+            <section class="arcade-hero">
+                <p class="arcade-eyebrow">YOU FOUND THE BACK ROOM</p>
+                <h2>Two cabinets. No coins required.</h2>
+                <p class="arcade-sub">A small arcade hidden inside locate.me. Pick a cabinet.</p>
+            </section>
+
+            <section class="arcade-grid" aria-label="Available games">
+                <a class="arcade-card" data-game-link href="breakout/index.html"
+                   aria-label="Play Breakout">
+                    <div class="arcade-art arcade-art--breakout" aria-hidden="true">
+                        <div class="art-bricks">
+                            <i></i><i></i><i></i><i></i><i></i><i></i>
+                            <i></i><i></i><i></i><i></i><i></i><i></i>
+                            <i></i><i></i><i></i><i></i><i></i><i></i>
+                        </div>
+                        <span class="art-paddle"></span>
+                        <span class="art-ball"></span>
+                    </div>
+                    <div class="arcade-card-body">
+                        <p class="arcade-card-kicker">CABINET 01</p>
+                        <h3>Breakout</h3>
+                        <p>Bricks, ball and power-ups. Personal and community high scores included.</p>
+                        <span class="arcade-play">PLAY <span aria-hidden="true">→</span></span>
+                    </div>
+                </a>
+
+                <a class="arcade-card" data-game-link href="backgammon/index.html"
+                   aria-label="Play Backgammon">
+                    <div class="arcade-art arcade-art--backgammon" aria-hidden="true">
+                        <div class="art-bg-board">
+                            <span class="art-bg-point art-bg-point--a"></span>
+                            <span class="art-bg-point art-bg-point--b"></span>
+                            <span class="art-bg-point art-bg-point--c"></span>
+                            <span class="art-bg-point art-bg-point--d"></span>
+                            <span class="art-bg-point art-bg-point--e"></span>
+                            <span class="art-bg-point art-bg-point--f"></span>
+                            <span class="art-bg-bar"></span>
+                            <span class="art-checker art-checker--light"></span>
+                            <span class="art-checker art-checker--light art-checker--two"></span>
+                            <span class="art-checker art-checker--warm"></span>
+                        </div>
+                        <span class="art-die">⚄</span>
+                    </div>
+                    <div class="arcade-card-body">
+                        <p class="arcade-card-kicker">CABINET 02</p>
+                        <h3>Backgammon</h3>
+                        <p>Classic board, heuristic AI and local pass &amp; play. Bear off in style.</p>
+                        <span class="arcade-play">PLAY <span aria-hidden="true">→</span></span>
+                    </div>
+                </a>
+            </section>
+
+            <p class="arcade-foot">Easter eggs from locate.me. No scores are harmed.</p>
+        </main>
+    </div>
+
+    <script>
+        (function () {
+            var theme = document.documentElement.dataset.theme === 'dark' ? 'dark' : 'light';
+            document.querySelectorAll('[data-game-link]').forEach(function (link) {
+                var base = link.getAttribute('href').split('#')[0];
+                link.href = base + '#theme=' + theme;
+            });
+        })();
+    </script>
+</body>
+</html>
