@@ -18,7 +18,7 @@
             if (meta) meta.setAttribute('content', dark ? '#1e293b' : '#cbd5e1');
         })();
     </script>
-    <link rel="stylesheet" href="backgammon.css?v=0.5.0_rc6_1">
+    <link rel="stylesheet" href="backgammon.css?v=0.5.0_rc6_3">
 </head>
 <body>
     <div class="bg-app" id="bg-app">
@@ -32,6 +32,12 @@
             </a>
             <h1 class="bg-title">Backgammon</h1>
             <div class="bg-actions">
+                <button class="bg-icon-btn" id="bg-rotate" type="button" aria-label="Rotate to landscape" title="Rotate to landscape" aria-pressed="false">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                        <rect x="2" y="6.5" width="20" height="11" rx="2.5"></rect>
+                        <path d="M10 14.5h4"></path>
+                    </svg>
+                </button>
                 <button class="bg-icon-btn" id="bg-fullscreen" type="button" aria-label="Enter fullscreen" title="Enter fullscreen">
                     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                         <path d="M8 3H5a2 2 0 0 0-2 2v3"></path>
@@ -113,6 +119,6 @@
         <div class="bg-sr-only" id="bg-announcer" aria-live="polite"></div>
     </div>
 
-    <script src="backgammon.js?v=0.5.0_rc6_1" defer></script>
+    <script src="backgammon.js?v=0.5.0_rc6_2" defer></script>
 </body>
 </html>

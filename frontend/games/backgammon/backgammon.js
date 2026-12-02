@@ -511,6 +511,7 @@
     const modeAiBtn = $('bg-mode-ai');
     const modeLocalBtn = $('bg-mode-local');
     const muteBtn = $('bg-mute');
+    const rotateBtn = $('bg-rotate');
     const fullscreenBtn = $('bg-fullscreen');
     const soundOn = muteBtn.querySelector('.bg-sound-on');
     const soundOff = muteBtn.querySelector('.bg-sound-off');
@@ -1583,6 +1584,74 @@
         setMode('local');
     });
 
+    /* ------------------------------------------------------------------
+       Landscape board (rotate)
+       The installed PWA is portrait-locked by manifest.json, so a real
+       orientation change is not available on every client (iOS has no
+       screen.orientation.lock at all). Instead the whole game screen is
+       rotated into the portrait viewport with a CSS transform and laid out
+       as a landscape composition. The mode is never persisted: it lives in
+       this document only, so leaving Backgammon always restores portrait.
+       ------------------------------------------------------------------ */
+    const landscapeQuery = window.matchMedia
+        ? window.matchMedia('(orientation: landscape)')
+        : null;
+    let landscapeMode = false;
+
+    function updateRotateButton() {
+        const label = landscapeMode ? 'Rotate to portrait' : 'Rotate to landscape';
+        rotateBtn.setAttribute('aria-pressed', landscapeMode ? 'true' : 'false');
+        rotateBtn.setAttribute('aria-label', label);
+        rotateBtn.title = label;
+    }
+
+    function syncRotateClass() {
+        /* Only rotate when the viewport itself is portrait; a genuinely
+           landscape viewport (browser tab, desktop, unlocked device) already
+           provides the wide canvas and would be rotated twice. */
+        const rotated = landscapeMode && !(landscapeQuery && landscapeQuery.matches);
+        app.classList.toggle('is-rotated', rotated);
+    }
+
+    function setLandscapeMode(on) {
+        landscapeMode = !!on;
+        app.classList.toggle('is-landscape', landscapeMode);
+        syncRotateClass();
+        updateRotateButton();
+        announce(landscapeMode ? 'Landscape board.' : 'Portrait board.');
+        /* Measure synchronously: the class change above re-lays out the board
+           wrapper, and reading clientWidth forces that layout. The scheduled
+           pass then covers the transform settling on the next frame. */
+        setupBoardSize();
+        scheduleBoardSize();
+    }
+
+    function resyncLandscape() {
+        if (!landscapeMode) return;
+        syncRotateClass();
+        setupBoardSize();
+        scheduleBoardSize();
+    }
+
+    function initRotate() {
+        if (!rotateBtn) return;
+        rotateBtn.addEventListener('click', function () {
+            setLandscapeMode(!landscapeMode);
+        });
+        updateRotateButton();
+
+        const onChange = function () {
+            resyncLandscape();
+        };
+        if (landscapeQuery && landscapeQuery.addEventListener) {
+            landscapeQuery.addEventListener('change', onChange);
+        } else if (landscapeQuery && landscapeQuery.addListener) {
+            landscapeQuery.addListener(onChange);
+        }
+        /* No persistence on purpose: the mode lives in this document only, so
+           leaving Backgammon always brings the app back in portrait. */
+    }
+
     function initFullscreen() {
         if (!app.requestFullscreen || !document.fullscreenEnabled) {
             fullscreenBtn.hidden = true;
@@ -1624,14 +1693,21 @@
         });
     }
 
-    window.addEventListener('resize', scheduleBoardSize);
+    window.addEventListener('resize', function () {
+        resyncLandscape();
+        scheduleBoardSize();
+    });
     window.addEventListener('orientationchange', function () {
-        window.setTimeout(scheduleBoardSize, 150);
+        window.setTimeout(function () {
+            resyncLandscape();
+            scheduleBoardSize();
+        }, 150);
     });
 
     function init() {
         buildBoard();
         updateMuteButton();
+        initRotate();
         initFullscreen();
         initBackNavigation();
 

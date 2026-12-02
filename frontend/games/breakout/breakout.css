@@ -53,15 +53,16 @@
     --bp-focus: #7ec8e3;
 }
 
-html,
-body {
+html {
     height: 100%;
 }
 
+/* The app owns the whole visual viewport (height: 100dvh), so the body must
+   use the same unit and must not centre it: on iOS 100% (layout viewport) and
+   dvh (visual viewport) differ, and centring would shift the game down. */
 body {
-    display: flex;
-    align-items: center;
-    justify-content: center;
+    display: block;
+    height: 100dvh;
     background-color: var(--bp-bg);
     color: var(--bp-text);
     font-family: var(--bp-font);
@@ -97,6 +98,7 @@ body {
     width: 100%;
     max-width: 560px;
     height: 100dvh;
+    margin: 0 auto;
     padding: max(36px, calc(env(safe-area-inset-top, 0px) + 16px)) 14px max(36px, calc(env(safe-area-inset-bottom, 0px) + 12px));
     background-color: var(--bp-surface);
 }
@@ -643,7 +645,12 @@ body {
 }
 
 @media (min-width: 600px) {
+    /* Wide screens keep the centred game card; body and viewport units agree
+       here, so the centring cannot shift the layout. */
     body {
+        display: flex;
+        align-items: center;
+        justify-content: center;
         padding: 20px;
     }
 

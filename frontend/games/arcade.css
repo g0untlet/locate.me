@@ -42,19 +42,18 @@
     --arc-shadow: 0 20px 40px rgba(0, 0, 0, 0.35);
 }
 
-html,
-body {
+html {
     height: 100%;
 }
 
+/* Normal document flow: the hub is taller than a phone viewport, and a
+   vertically centred flex item would clip its top (the header) above the
+   scroll origin — visible on iOS, where the visible viewport is shorter. */
 body {
-    display: flex;
-    align-items: center;
-    justify-content: center;
+    min-height: 100%;
     background-color: var(--arc-bg);
     color: var(--arc-text);
     font-family: var(--arc-font);
-    overflow: auto;
     touch-action: manipulation;
     -webkit-tap-highlight-color: transparent;
 }
@@ -66,6 +65,7 @@ body {
     width: 100%;
     max-width: 900px;
     min-height: 100dvh;
+    margin: 0 auto;
     padding: max(28px, calc(env(safe-area-inset-top, 0px) + 16px)) 18px max(28px, calc(env(safe-area-inset-bottom, 0px) + 16px));
     background-color: var(--arc-surface);
 }
@@ -308,9 +308,9 @@ body {
     position: relative;
     width: 52%;
     height: 120px;
-    border: 2px solid #334155;
+    border: 2px solid #33506a;
     border-radius: 8px;
-    background: #0f172a;
+    background: linear-gradient(160deg, #2b4459, #22384c 60%);
     box-shadow: 0 10px 22px rgba(2, 6, 23, 0.4);
 }
 
@@ -320,7 +320,7 @@ body {
     bottom: 0;
     left: 50%;
     width: 6px;
-    background: #1e293b;
+    background: #22384c;
     transform: translateX(-50%);
 }
 
@@ -331,15 +331,15 @@ body {
     height: 0;
     border-left: 11px solid transparent;
     border-right: 11px solid transparent;
-    border-top: 44px solid #1e3a4f;
+    border-top: 44px solid #5e93b1;
 }
 
 .art-bg-point--a { left: 10%; }
-.art-bg-point--b { left: 28%; border-top-color: #0f172a; }
+.art-bg-point--b { left: 28%; border-top-color: #0b1220; }
 .art-bg-point--c { left: 46%; }
-.art-bg-point--d { left: 54%; border-top-color: #0f172a; }
+.art-bg-point--d { left: 54%; border-top-color: #0b1220; }
 .art-bg-point--e { left: 72%; }
-.art-bg-point--f { left: 90%; border-top-color: #0f172a; }
+.art-bg-point--f { left: 90%; border-top-color: #0b1220; }
 
 .art-checker {
     position: absolute;
