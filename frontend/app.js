@@ -12,7 +12,8 @@ import { maybeShowReleaseNotes, openReleaseNotes } from './js/ui/release-notes.j
 import { initSettingsPage } from './js/pages/settings.js';
 import { initAuthPage } from './js/pages/auth.js';
 import { clearSession } from './js/auth.js';
-import { initLocatePage, resetLocatePage } from './js/pages/locate.js';
+import { refreshProfile } from './js/profile.js';
+import { initLocatePage, resetLocatePage, refreshReadyGreeting } from './js/pages/locate.js';
 import {
     fetchAndRenderHistory,
     showHistorySkeleton,
@@ -76,6 +77,8 @@ function initNavigation() {
                 // Leaving history page: reset to list view so next visit starts fresh
                 onHistoryPageHidden();
                 setHistoryView('list');
+                // Keep the idle Locate greeting on the current time slot.
+                refreshReadyGreeting();
             }
         });
     });
@@ -181,6 +184,10 @@ document.addEventListener('DOMContentLoaded', async () => {
     // path instead of blocking it.
     const authPage = initAuthPage({ getActiveUserId });
 
+    // Warm the cached nickname for the Locate greeting. Called after the auth
+    // gate so a 401 can open the login panel; errors stay silent.
+    refreshProfile();
+
     // Identity changes from the auth panel (login, claim, register, demo) or
     // from the Settings user-id field refresh the per-user UI/state.
     window.addEventListener('locateme:identity-changed', (event) => {
@@ -201,6 +208,8 @@ document.addEventListener('DOMContentLoaded', async () => {
             clearSession();
             silentBadgeSync(userId, checkBackendStatus);
             updateDemoModeNote();
+            // The cleared session also drops the cached nickname immediately.
+            refreshReadyGreeting();
             authPage.evaluate();
         },
         getActiveUserId,

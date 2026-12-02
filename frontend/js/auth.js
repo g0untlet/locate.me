@@ -11,7 +11,7 @@ const SESSION_KEY = 'locate-me.auth';
 const DEMO_USER_ID = 'user123';
 
 /* Mirrors app.js: the stored userId, or the shared demo identity. */
-function activeUserId() {
+export function activeUserId() {
     const saved = localStorage.getItem('userId');
     return (saved && saved.trim() !== '') ? saved.trim() : DEMO_USER_ID;
 }

@@ -9,6 +9,7 @@ import {
     NO_SIGNAL_WARN as COMPASS_NO_SIGNAL_WARN
 } from '../ui/compass.js';
 import { t } from '../i18n.js';
+import { getProfileName } from '../profile.js';
 import {
     getWeatherIconSvg,
     getWeatherText,
@@ -294,6 +295,46 @@ function setStatusVisible(visible) {
     const container = document.getElementById('locate-status-container');
     if (container) container.classList.toggle('hidden', !visible);
 }
+
+/* ==========================================================================
+   Initial status: a time-of-day greeting (device clock), followed by the
+   account's nickname when one is set. Four locales all append the name, so it
+   is composed here rather than baked into the translation.
+   Morning 05:00–11:59, afternoon 12:00–17:59, evening 18:00–04:59.
+   ========================================================================== */
+function greetingKey(now) {
+    const hour = now.getHours();
+    if (hour >= 5 && hour < 12) return 'locate.greeting.morning';
+    if (hour >= 12 && hour < 18) return 'locate.greeting.afternoon';
+    return 'locate.greeting.evening';
+}
+
+function readyGreeting() {
+    const greeting = t(greetingKey(new Date()));
+    const name = getProfileName();
+    return name ? `${greeting}, ${name}` : greeting;
+}
+
+function showReadyGreeting() {
+    const statusText = document.getElementById('status');
+    if (!statusText) return;
+    statusText.innerText = readyGreeting();
+    statusText.className = 'status-ready';
+}
+
+/* Only upgrades the greeting while the status line is still idle – never
+   overwrites a GPS, preview or save message. */
+export function refreshReadyGreeting() {
+    const statusText = document.getElementById('status');
+    if (!statusText || !statusText.classList.contains('status-ready')) return;
+    statusText.innerText = readyGreeting();
+}
+
+window.addEventListener('locateme:profile-changed', refreshReadyGreeting);
+
+document.addEventListener('visibilitychange', () => {
+    if (!document.hidden) refreshReadyGreeting();
+});
 
 /* Empty-state outline: shown whenever no view is active, so the page never
    looks blank during idle, a GPS search or an error. */
@@ -1493,6 +1534,9 @@ export function initLocatePage(deps) {
 
         sendPositionToBackend(payload, deps);
     });
+
+    // Initial status line: time-of-day greeting (with the nickname if cached).
+    showReadyGreeting();
 }
 
 /* ==========================================================================
@@ -1524,11 +1568,7 @@ export function resetLocatePage() {
     renderPlaceInfo(null);
     resetSaveOptions();
 
-    const statusText = document.getElementById('status');
-    if (statusText) {
-        statusText.innerText = t('locate.ready');
-        statusText.className = 'status-ready';
-    }
+    showReadyGreeting();
 
     const fetchBtn = document.getElementById('btn-fetch-location');
     if (fetchBtn) fetchBtn.textContent = t('locate.fetchLocation');
