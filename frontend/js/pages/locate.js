@@ -367,7 +367,7 @@ function fillAddress(container, data) {
     if (!container) return;
     container.innerHTML = `
         ${getLocationIconSvg(data.osmCategory, data.osmType)}
-        <span>${formatShortAddress(data)}</span>
+        <span>${escapeHtml(formatShortAddress(data))}</span>
     `;
     container.title = data.displayName || t('common.noDetailedAddress');
 }

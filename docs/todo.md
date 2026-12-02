@@ -56,4 +56,3 @@ before the cutover if self-recovery is required first).
 - [ ] Decide Swagger UI exposure in PROD
   (`quarkus.swagger-ui.always-include=true`).
 - [ ] Consider Caddy edge rate limiting (TI-002) before public auth traffic.
-- [ ] Review the 30-day JWT lifespan after the frontend exists.
