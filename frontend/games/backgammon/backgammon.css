@@ -1,0 +1,1189 @@
+/* ==========================================================================
+   locate.me – Backgammon easter egg
+   Standalone styling derived from the locate.me palette. No app imports.
+   ========================================================================== */
+
+* {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+}
+
+:root {
+    color-scheme: light;
+    --bg-bg: #cbd5e1;
+    --bg-surface: #ffffff;
+    --bg-surface-subtle: #f8fafc;
+    --bg-text: #1e293b;
+    --bg-text-strong: #000000;
+    --bg-muted: #64748b;
+    --bg-border: #e2e8f0;
+    --bg-primary: #72b2dc;
+    --bg-primary-hover: #5fa3cf;
+    --bg-primary-dark: #1a5f8c;
+    --bg-primary-tint: #e0f2fe;
+    --bg-on-primary: #ffffff;
+    --bg-shadow: 0 20px 40px rgba(15, 23, 42, 0.10);
+    --bg-field-text: #e2e8f0;
+    --bg-focus: #1a5f8c;
+    /* Board prop: three mutually distinct tones (rail = board background,
+       two alternating point colours). Theme independent, like the old field. */
+    --bg-rail-hi: #2b4459;
+    --bg-rail: #22384c;
+    --bg-rail-lo: #1b2f42;
+    --bg-rail-edge: #33506a;
+    --bg-point-a: #5e93b1;
+    --bg-point-b: #0b1220;
+    --bg-point-a-num: rgba(2, 6, 23, 0.55);
+    --bg-point-b-num: rgba(226, 232, 240, 0.62);
+    --bg-bar-fill: linear-gradient(180deg, #2b4459, #22384c);
+    --bg-tray-fill: linear-gradient(180deg, #2b4459, #22384c);
+    --bg-human: #e0f2fe;
+    --bg-human-edge: #1c4f6e;
+    --bg-ai: #fcd34d;
+    --bg-ai-edge: #8a4b09;
+    --bg-font: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    --bg-mono: ui-monospace, SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace;
+}
+
+:root[data-theme="dark"] {
+    color-scheme: dark;
+    --bg-bg: #020617;
+    --bg-surface: #1e293b;
+    --bg-surface-subtle: #0f172a;
+    --bg-text: #e2e8f0;
+    --bg-text-strong: #f8fafc;
+    --bg-muted: #94a3b8;
+    --bg-border: #334155;
+    --bg-primary: #72b2dc;
+    --bg-primary-hover: #5fa3cf;
+    --bg-primary-dark: #7ec8e3;
+    --bg-primary-tint: #1e3a4f;
+    --bg-shadow: 0 20px 40px rgba(0, 0, 0, 0.35);
+    --bg-focus: #7ec8e3;
+}
+
+html {
+    height: 100%;
+}
+
+/* The app owns the whole visual viewport (height: 100dvh), so the body must
+   use the same unit and must not centre it: on iOS 100% (layout viewport) and
+   dvh (visual viewport) differ, and centring would shift the game down. */
+body {
+    display: block;
+    height: 100dvh;
+    background-color: var(--bg-bg);
+    color: var(--bg-text);
+    font-family: var(--bg-font);
+    overflow: hidden;
+    touch-action: manipulation;
+    -webkit-tap-highlight-color: transparent;
+}
+
+.hidden {
+    display: none !important;
+}
+
+[hidden] {
+    display: none !important;
+}
+
+.bg-sr-only {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    padding: 0;
+    margin: -1px;
+    overflow: hidden;
+    clip: rect(0, 0, 0, 0);
+    white-space: nowrap;
+    border: 0;
+}
+
+.bg-app {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    width: 100%;
+    max-width: 900px;
+    height: 100dvh;
+    margin: 0 auto;
+    padding: max(36px, calc(env(safe-area-inset-top, 0px) + 16px)) 14px max(36px, calc(env(safe-area-inset-bottom, 0px) + 12px));
+    background-color: var(--bg-surface);
+}
+
+.bg-app:fullscreen {
+    width: 100vw;
+    max-width: none;
+    height: 100dvh;
+    border-radius: 0;
+}
+
+/* ==========================================================================
+   Header
+   ========================================================================== */
+.bg-header {
+    display: grid;
+    grid-template-columns: auto 1fr auto;
+    align-items: center;
+    gap: 8px;
+    min-height: 36px;
+}
+
+.bg-back {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    min-width: 36px;
+    min-height: 36px;
+    color: var(--bg-muted);
+    font-size: 0.72rem;
+    font-weight: 600;
+    text-decoration: none;
+    border-radius: 8px;
+    transition: color 0.15s ease;
+}
+
+.bg-back svg {
+    width: 18px;
+    height: 18px;
+    flex-shrink: 0;
+}
+
+.bg-back:hover,
+.bg-back:focus-visible {
+    color: var(--bg-primary-dark);
+}
+
+.bg-title {
+    color: var(--bg-primary-dark);
+    font-family: var(--bg-mono);
+    font-size: 1.02rem;
+    font-weight: 700;
+    letter-spacing: 0.16em;
+    text-align: center;
+    text-transform: uppercase;
+    white-space: nowrap;
+}
+
+.bg-actions {
+    display: flex;
+    align-items: center;
+    gap: 2px;
+}
+
+.bg-icon-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 36px;
+    height: 36px;
+    padding: 0;
+    border: 1px solid transparent;
+    border-radius: 10px;
+    background: transparent;
+    color: var(--bg-muted);
+    cursor: pointer;
+    transition: background-color 0.15s ease, color 0.15s ease, border-color 0.15s ease;
+}
+
+.bg-icon-btn svg {
+    width: 18px;
+    height: 18px;
+}
+
+.bg-icon-btn:hover,
+.bg-icon-btn:focus-visible {
+    background-color: var(--bg-primary-tint);
+    border-color: var(--bg-border);
+    color: var(--bg-primary-dark);
+}
+
+#bg-rotate[aria-pressed="true"] {
+    border-color: var(--bg-primary);
+    background-color: var(--bg-primary-tint);
+    color: var(--bg-primary-dark);
+}
+
+/* ==========================================================================
+   HUD / dice / records
+   ========================================================================== */
+.bg-hud {
+    display: grid;
+    grid-template-columns: auto 1fr auto;
+    align-items: center;
+    gap: 8px;
+    min-height: 28px;
+}
+
+.bg-turn {
+    display: flex;
+    align-items: center;
+    gap: 5px;
+    color: var(--bg-text);
+    font-size: 0.7rem;
+    font-weight: 700;
+    white-space: nowrap;
+}
+
+.bg-turn-dot {
+    width: 10px;
+    height: 10px;
+    flex: 0 0 auto;
+    border: 1px solid var(--bg-human-edge);
+    border-radius: 50%;
+    background: var(--bg-human);
+    box-shadow: 0 0 8px rgba(114, 178, 220, 0.6);
+}
+
+.bg-turn-dot.is-ai {
+    border-color: var(--bg-ai-edge);
+    background: var(--bg-ai);
+    box-shadow: 0 0 8px rgba(252, 211, 77, 0.55);
+}
+
+.bg-status {
+    min-width: 0;
+    overflow: hidden;
+    color: var(--bg-muted);
+    font-size: 0.7rem;
+    line-height: 1.25;
+    text-align: center;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.bg-pips {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+}
+
+.bg-pip {
+    display: inline-flex;
+    align-items: center;
+    gap: 3px;
+    padding: 2px 6px;
+    border: 1px solid var(--bg-border);
+    border-radius: 999px;
+    background: var(--bg-surface-subtle);
+    color: var(--bg-muted);
+    font-family: var(--bg-mono);
+    font-size: 0.58rem;
+    white-space: nowrap;
+}
+
+.bg-pip b {
+    color: var(--bg-text);
+    font-size: 0.68rem;
+}
+
+.bg-pip-dot,
+.bg-pip-label {
+    flex: 0 0 auto;
+}
+
+.bg-pip-label {
+    margin-right: 1px;
+}
+
+.bg-pip-dot {
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background: var(--bg-human);
+    border: 1px solid var(--bg-human-edge);
+}
+
+.bg-pip-dot--ai {
+    background: var(--bg-ai);
+    border-color: var(--bg-ai-edge);
+}
+
+.bg-dicebar {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-height: 32px;
+}
+
+.bg-dice {
+    display: flex;
+    align-items: center;
+    gap: 5px;
+    flex: 0 0 auto;
+}
+
+.bg-die {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    grid-template-rows: repeat(3, 1fr);
+    gap: 2px;
+    width: 30px;
+    height: 30px;
+    padding: 4px;
+    border: 1px solid #cbd5e1;
+    border-radius: 7px;
+    background: #f8fafc;
+    box-shadow: 0 2px 5px rgba(2, 6, 23, 0.25);
+}
+
+.bg-die span {
+    border-radius: 50%;
+    background: transparent;
+}
+
+.bg-die span.is-pip {
+    background: #0f172a;
+}
+
+.bg-die.is-empty {
+    border-style: dashed;
+    background: transparent;
+    box-shadow: none;
+}
+
+.bg-die.is-empty span {
+    background: transparent;
+}
+
+.bg-die--small {
+    width: 23px;
+    height: 23px;
+    padding: 3px;
+    border-radius: 6px;
+}
+
+.bg-remaining {
+    display: flex;
+    align-items: center;
+    gap: 3px;
+    min-width: 0;
+    flex-wrap: wrap;
+}
+
+.bg-die-chip {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 21px;
+    height: 21px;
+    padding: 0 4px;
+    border: 1px solid var(--bg-border);
+    border-radius: 5px;
+    background: var(--bg-surface-subtle);
+    color: var(--bg-text);
+    font-family: var(--bg-mono);
+    font-size: 0.62rem;
+    font-weight: 700;
+}
+
+.bg-doubles {
+    color: var(--bg-primary-dark);
+    font-family: var(--bg-mono);
+    font-size: 0.6rem;
+    font-weight: 800;
+    letter-spacing: 0.08em;
+    white-space: nowrap;
+}
+
+.bg-records {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    min-width: 0;
+    margin-left: auto;
+}
+
+.bg-record {
+    display: flex;
+    min-width: 0;
+    flex-direction: column;
+    align-items: flex-end;
+    gap: 1px;
+    font-size: 0.5rem;
+    line-height: 1.1;
+    white-space: nowrap;
+}
+
+.bg-record-label {
+    color: var(--bg-muted);
+    font-weight: 700;
+    letter-spacing: 0.08em;
+}
+
+.bg-record b {
+    max-width: 96px;
+    overflow: hidden;
+    color: var(--bg-text);
+    font-family: var(--bg-mono);
+    font-size: 0.6rem;
+    text-overflow: ellipsis;
+}
+
+/* ==========================================================================
+   Board
+   ========================================================================== */
+.bg-board-wrap {
+    display: flex;
+    flex: 1 1 auto;
+    align-items: center;
+    justify-content: center;
+    min-height: 0;
+}
+
+.bg-board {
+    --bg-checker-size: 16px;
+    --bg-bar-w: clamp(16px, 4.5%, 26px);
+    --bg-tray-w: clamp(20px, 6%, 34px);
+    display: grid;
+    grid-template-columns: repeat(6, minmax(0, 1fr)) var(--bg-bar-w) repeat(6, minmax(0, 1fr)) var(--bg-tray-w);
+    grid-template-rows: 1fr 1fr;
+    width: 100%;
+    max-width: 780px;
+    aspect-ratio: 1.55 / 1;
+    overflow: hidden;
+    padding: clamp(6px, 1.8%, 12px);
+    border: 1px solid var(--bg-rail-edge);
+    border-radius: 12px;
+    background: linear-gradient(160deg, var(--bg-rail-hi), var(--bg-rail) 55%, var(--bg-rail-lo));
+    box-shadow:
+        0 14px 32px rgba(2, 6, 23, 0.35),
+        inset 0 1px 0 rgba(255, 255, 255, 0.10),
+        inset 0 0 0 1px rgba(2, 6, 23, 0.35);
+}
+
+.bg-point {
+    position: relative;
+    min-width: 0;
+    min-height: 0;
+    overflow: hidden;
+    padding: 0;
+    border: 0;
+    background: transparent;
+    color: inherit;
+    cursor: pointer;
+    touch-action: manipulation;
+    --bg-point-num: var(--bg-point-b-num);
+}
+
+.bg-point::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    z-index: 0;
+    background: var(--bg-point-a);
+    clip-path: polygon(0 0, 100% 0, 50% 100%);
+}
+
+.bg-point--bottom::before {
+    background: var(--bg-point-b);
+    clip-path: polygon(0 100%, 100% 100%, 50% 0);
+}
+
+.bg-point--alt::before {
+    background: var(--bg-point-b);
+}
+
+.bg-point--bottom.bg-point--alt::before {
+    background: var(--bg-point-a);
+}
+
+.bg-point--bottom.bg-point--alt {
+    --bg-point-num: var(--bg-point-a-num);
+}
+
+.bg-point--top:not(.bg-point--alt) {
+    --bg-point-num: var(--bg-point-a-num);
+}
+
+.bg-point::after {
+    content: '';
+    position: absolute;
+    z-index: 5;
+    left: 50%;
+    width: 24%;
+    aspect-ratio: 1;
+    border-radius: 50%;
+    background: var(--bg-primary);
+    box-shadow:
+        0 0 0 2px rgba(2, 6, 23, 0.55),
+        0 0 0 5px rgba(114, 178, 220, 0.35),
+        0 0 12px rgba(114, 178, 220, 0.9);
+    opacity: 0;
+    transform: translateX(-50%) scale(0.7);
+    transition: opacity 0.12s ease, transform 0.12s ease;
+}
+
+.bg-point--top::after {
+    bottom: 7%;
+}
+
+.bg-point--bottom::after {
+    top: 7%;
+}
+
+.bg-point.is-target::after {
+    opacity: 1;
+    transform: translateX(-50%) scale(1);
+}
+
+.bg-point.is-selected {
+    box-shadow: inset 0 0 0 2px var(--bg-primary), inset 0 0 18px rgba(114, 178, 220, 0.3);
+}
+
+.bg-point:focus-visible {
+    outline: 2px solid var(--bg-focus);
+    outline-offset: -2px;
+}
+
+.bg-point-number {
+    position: absolute;
+    left: 50%;
+    z-index: 4;
+    color: var(--bg-point-num);
+    font-family: var(--bg-mono);
+    font-size: clamp(0.4rem, 1.1vw, 0.58rem);
+    line-height: 1;
+    pointer-events: none;
+    transform: translateX(-50%);
+}
+
+.bg-point--top .bg-point-number {
+    top: 3px;
+}
+
+.bg-point--bottom .bg-point-number {
+    bottom: 3px;
+}
+
+.bg-stack {
+    position: absolute;
+    inset: 0;
+    z-index: 2;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    padding: 9% 0;
+    pointer-events: none;
+}
+
+.bg-point--top .bg-stack {
+    justify-content: flex-start;
+}
+
+.bg-point--bottom .bg-stack {
+    justify-content: flex-end;
+}
+
+.bg-checker {
+    width: var(--bg-checker-size);
+    height: var(--bg-checker-size);
+    flex: 0 0 auto;
+    border: 2px solid var(--bg-human-edge);
+    border-radius: 50%;
+    background: radial-gradient(circle at 35% 28%, #ffffff, var(--bg-human) 70%);
+    box-shadow:
+        0 2px 4px rgba(2, 6, 23, 0.55),
+        inset 0 1px 1px rgba(255, 255, 255, 0.6),
+        0 0 0 1px rgba(2, 6, 23, 0.25);
+}
+
+.bg-checker--ai {
+    border-color: var(--bg-ai-edge);
+    background: radial-gradient(circle at 35% 28%, #fff7d6, var(--bg-ai) 70%);
+}
+
+.bg-checker + .bg-checker {
+    margin-top: calc(var(--bg-checker-size) * -0.55);
+}
+
+/* Bar */
+.bg-bar {
+    position: relative;
+    z-index: 3;
+    grid-column: 7;
+    grid-row: 1 / 3;
+    display: flex;
+    flex-direction: column;
+    border-right: 1px solid rgba(94, 147, 177, 0.35);
+    border-left: 1px solid rgba(94, 147, 177, 0.35);
+    background: var(--bg-bar-fill);
+}
+
+.bg-bar-zone {
+    position: relative;
+    flex: 1;
+    min-height: 0;
+    padding: 0;
+    border: 0;
+    background: transparent;
+    color: inherit;
+    cursor: pointer;
+    touch-action: manipulation;
+}
+
+.bg-bar-zone--ai {
+    border-bottom: 1px solid rgba(94, 147, 177, 0.35);
+}
+
+.bg-bar-zone:focus-visible {
+    outline: 2px solid var(--bg-focus);
+    outline-offset: -2px;
+}
+
+.bg-bar-zone.is-selected {
+    box-shadow: inset 0 0 0 2px var(--bg-primary), inset 0 0 18px rgba(114, 178, 220, 0.3);
+}
+
+.bg-bar-zone .bg-stack {
+    padding: 8% 0;
+}
+
+.bg-bar-zone .bg-checker {
+    width: calc(var(--bg-checker-size) * 0.85);
+    height: calc(var(--bg-checker-size) * 0.85);
+}
+
+.bg-bar-zone .bg-checker + .bg-checker {
+    margin-top: calc(var(--bg-checker-size) * -0.47);
+}
+
+.bg-bar-count {
+    position: absolute;
+    left: 50%;
+    z-index: 4;
+    padding: 1px 3px;
+    border-radius: 4px;
+    background: rgba(2, 6, 23, 0.75);
+    color: var(--bg-field-text);
+    font-family: var(--bg-mono);
+    font-size: 0.55rem;
+    line-height: 1;
+    opacity: 0;
+    pointer-events: none;
+    transform: translateX(-50%);
+}
+
+.bg-bar-zone .bg-bar-count.is-visible {
+    opacity: 1;
+}
+
+.bg-bar-zone--ai .bg-bar-count {
+    bottom: 4px;
+}
+
+.bg-bar-zone--human .bg-bar-count {
+    top: 4px;
+}
+
+/* Bear-off trays */
+.bg-tray {
+    position: relative;
+    z-index: 3;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 2px;
+    padding: 4px 2px;
+    border: 0;
+    border-left: 1px solid rgba(94, 147, 177, 0.35);
+    background: var(--bg-tray-fill);
+    color: var(--bg-field-text);
+    cursor: pointer;
+    touch-action: manipulation;
+}
+
+.bg-tray--ai {
+    grid-column: 14;
+    grid-row: 1;
+    border-bottom: 1px solid rgba(94, 147, 177, 0.35);
+}
+
+.bg-tray--human {
+    grid-column: 14;
+    grid-row: 2;
+}
+
+.bg-tray-label {
+    color: rgba(226, 232, 240, 0.55);
+    font-family: var(--bg-mono);
+    font-size: 0.45rem;
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    writing-mode: vertical-rl;
+    transform: rotate(180deg);
+}
+
+.bg-tray-count {
+    color: var(--bg-field-text);
+    font-family: var(--bg-mono);
+    font-size: 0.8rem;
+    font-weight: 700;
+}
+
+.bg-tray.is-target {
+    box-shadow: inset 0 0 0 2px var(--bg-primary), inset 0 0 18px rgba(114, 178, 220, 0.35);
+}
+
+.bg-tray:focus-visible {
+    outline: 2px solid var(--bg-focus);
+    outline-offset: -2px;
+}
+
+/* ==========================================================================
+   Action buttons
+   ========================================================================== */
+.bg-controls {
+    display: grid;
+    grid-template-columns: 1.35fr 1fr 1fr;
+    gap: 8px;
+}
+
+.bg-btn {
+    min-height: 44px;
+    padding: 8px 10px;
+    border: 1px solid var(--bg-border);
+    border-radius: 12px;
+    background: var(--bg-surface-subtle);
+    color: var(--bg-text);
+    cursor: pointer;
+    font-family: var(--bg-mono);
+    font-size: 0.65rem;
+    font-weight: 800;
+    letter-spacing: 0.05em;
+    text-transform: uppercase;
+    transition: background-color 0.15s ease, color 0.15s ease, border-color 0.15s ease, opacity 0.15s ease;
+}
+
+.bg-btn:hover:not(:disabled),
+.bg-btn:focus-visible {
+    border-color: var(--bg-primary);
+    background: var(--bg-primary-tint);
+    color: var(--bg-primary-dark);
+}
+
+.bg-btn--primary {
+    border-color: var(--bg-primary);
+    background: var(--bg-primary);
+    color: var(--bg-on-primary);
+}
+
+.bg-btn--primary:hover:not(:disabled),
+.bg-btn--primary:focus-visible {
+    background: var(--bg-primary-hover);
+    color: var(--bg-on-primary);
+}
+
+.bg-btn--ghost {
+    min-height: 38px;
+    border-color: transparent;
+    background: transparent;
+    color: var(--bg-muted);
+}
+
+.bg-btn:disabled {
+    opacity: 0.35;
+    cursor: default;
+}
+
+.bg-btn:focus-visible,
+.bg-mode-btn:focus-visible {
+    outline: 2px solid var(--bg-focus);
+    outline-offset: 2px;
+}
+
+.bg-footer {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    min-height: 38px;
+}
+
+.bg-mode {
+    display: inline-flex;
+    padding: 2px;
+    border: 1px solid var(--bg-border);
+    border-radius: 10px;
+    background: var(--bg-surface-subtle);
+}
+
+.bg-mode-btn {
+    min-height: 30px;
+    padding: 4px 10px;
+    border: 0;
+    border-radius: 8px;
+    background: transparent;
+    color: var(--bg-muted);
+    cursor: pointer;
+    font-family: var(--bg-mono);
+    font-size: 0.58rem;
+    font-weight: 800;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+}
+
+.bg-mode-btn.is-active {
+    background: var(--bg-primary-tint);
+    color: var(--bg-primary-dark);
+}
+
+/* ==========================================================================
+   Overlay
+   ========================================================================== */
+.bg-overlay {
+    position: fixed;
+    z-index: 30;
+    inset: 0;
+    display: grid;
+    place-items: center;
+    padding: 18px;
+    background: rgba(2, 6, 23, 0.60);
+    -webkit-backdrop-filter: blur(3px);
+    backdrop-filter: blur(3px);
+}
+
+.bg-overlay-card {
+    width: min(88%, 340px);
+    padding: 22px 18px 18px;
+    border: 1px solid var(--bg-border);
+    border-radius: 18px;
+    background: var(--bg-surface);
+    box-shadow: var(--bg-shadow);
+    text-align: center;
+}
+
+.bg-overlay-kicker {
+    color: var(--bg-primary-dark);
+    font-size: 0.62rem;
+    font-weight: 800;
+    letter-spacing: 0.2em;
+    text-transform: uppercase;
+}
+
+.bg-overlay-title {
+    margin-top: 6px;
+    color: var(--bg-text-strong);
+    font-family: var(--bg-mono);
+    font-size: 1.35rem;
+    font-weight: 800;
+    letter-spacing: 0.06em;
+    line-height: 1.15;
+    text-transform: uppercase;
+}
+
+.bg-overlay-text {
+    margin-top: 8px;
+    color: var(--bg-muted);
+    font-size: 0.8rem;
+    line-height: 1.4;
+}
+
+.bg-primary {
+    width: 100%;
+    min-height: 46px;
+    margin-top: 16px;
+    padding: 10px 18px;
+    border: 1px solid var(--bg-primary);
+    border-radius: 11px;
+    background: var(--bg-primary);
+    color: var(--bg-on-primary);
+    cursor: pointer;
+    font-family: var(--bg-mono);
+    font-size: 0.8rem;
+    font-weight: 800;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+}
+
+.bg-primary:hover,
+.bg-primary:focus-visible {
+    background: var(--bg-primary-hover);
+}
+
+.bg-primary:focus-visible {
+    outline: 2px solid var(--bg-focus);
+    outline-offset: 2px;
+}
+
+/* ==========================================================================
+   Landscape composition
+   Two variants share one layout: a native landscape viewport (browser tab,
+   desktop, unlocked device) adds .is-landscape only; the installed PWA is
+   portrait-locked by the manifest, so the rotate button adds .is-rotated and
+   swaps the viewport axes with a transform. Nothing is persisted: leaving the
+   page restores the app's normal portrait orientation.
+   ========================================================================== */
+.bg-app.is-landscape {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) clamp(150px, 28%, 200px);
+    grid-template-rows: auto auto auto minmax(0, 1fr) auto;
+    grid-template-areas:
+        "board header"
+        "board hud"
+        "board dice"
+        "board controls"
+        "board footer";
+    gap: 6px 10px;
+    padding: max(10px, env(safe-area-inset-top, 0px)) max(34px, env(safe-area-inset-right, 0px)) max(10px, env(safe-area-inset-bottom, 0px)) max(34px, env(safe-area-inset-left, 0px));
+}
+
+.bg-app.is-landscape .bg-header {
+    grid-area: header;
+    grid-template-columns: auto 1fr auto;
+    align-items: start;
+    gap: 4px;
+    min-height: 30px;
+}
+
+.bg-app.is-landscape .bg-title {
+    display: none;
+}
+
+.bg-app.is-landscape .bg-back {
+    min-width: 30px;
+    min-height: 30px;
+}
+
+.bg-app.is-landscape .bg-back span {
+    display: none;
+}
+
+.bg-app.is-landscape .bg-actions {
+    gap: 0;
+}
+
+.bg-app.is-landscape .bg-icon-btn {
+    width: 32px;
+    height: 32px;
+}
+
+.bg-app.is-landscape .bg-icon-btn svg {
+    width: 16px;
+    height: 16px;
+}
+
+.bg-app.is-landscape .bg-hud {
+    grid-area: hud;
+    grid-template-columns: auto auto;
+    grid-template-areas:
+        "turn pips"
+        "status status";
+    align-items: center;
+    gap: 2px 6px;
+    min-height: 0;
+}
+
+.bg-app.is-landscape .bg-turn {
+    grid-area: turn;
+    font-size: 0.64rem;
+}
+
+.bg-app.is-landscape .bg-status {
+    grid-area: status;
+    overflow: visible;
+    font-size: 0.62rem;
+    text-align: left;
+    white-space: normal;
+}
+
+.bg-app.is-landscape .bg-pips {
+    grid-area: pips;
+    grid-column: auto;
+    flex-wrap: nowrap;
+    justify-content: flex-end;
+}
+
+.bg-app.is-landscape .bg-dicebar {
+    grid-area: dice;
+    flex-wrap: wrap;
+    align-content: flex-start;
+    gap: 4px;
+    min-height: 0;
+}
+
+/* The community/best cards are secondary on a phone: dropping them keeps the
+   side column short enough that the action buttons never get squeezed. */
+.bg-app.is-landscape .bg-records {
+    display: none;
+}
+
+.bg-app.is-landscape .bg-board-wrap {
+    grid-area: board;
+    min-width: 0;
+    min-height: 0;
+}
+
+.bg-app.is-landscape .bg-controls {
+    grid-area: controls;
+    grid-template-columns: 1fr 1fr;
+    align-content: start;
+    gap: 6px;
+}
+
+.bg-app.is-landscape .bg-controls .bg-btn--primary {
+    grid-column: 1 / -1;
+}
+
+.bg-app.is-landscape .bg-footer {
+    grid-area: footer;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 4px;
+    min-height: 0;
+}
+
+.bg-app.is-landscape .bg-mode {
+    justify-content: center;
+}
+
+.bg-app.is-landscape .bg-btn {
+    min-height: 34px;
+    padding: 4px 8px;
+    font-size: 0.58rem;
+}
+
+.bg-app.is-landscape .bg-btn--ghost {
+    min-height: 26px;
+}
+
+.bg-app.is-landscape .bg-mode-btn {
+    min-height: 24px;
+    font-size: 0.54rem;
+}
+
+/* Rotated: the portrait-locked PWA keeps a portrait viewport, so the screen
+   is rotated 90° counter-clockwise into it. The physical top edge (status bar)
+   maps to the rotated right edge, the physical bottom (home indicator) to the
+   left, hence the swapped safe-area insets. */
+.bg-app.is-landscape.is-rotated {
+    position: fixed;
+    top: 50%;
+    left: 50%;
+    width: 100dvh;
+    height: 100vw;
+    max-width: none;
+    padding: max(10px, env(safe-area-inset-right, 0px)) max(34px, env(safe-area-inset-top, 0px)) max(10px, env(safe-area-inset-left, 0px)) max(34px, env(safe-area-inset-bottom, 0px));
+    border: 0;
+    border-radius: 0;
+    box-shadow: none;
+    transform: translate(-50%, -50%) rotate(-90deg);
+    transform-origin: center center;
+}
+
+/* ==========================================================================
+   Responsive / fullscreen
+   ========================================================================== */
+@media (max-width: 620px) {
+    .bg-hud {
+        grid-template-columns: auto minmax(0, 1fr);
+    }
+
+    .bg-pips {
+        grid-column: 1 / -1;
+        justify-content: center;
+    }
+
+    .bg-status {
+        overflow: visible;
+        text-align: right;
+        white-space: normal;
+    }
+
+    .bg-dicebar {
+        flex-wrap: wrap;
+    }
+
+    .bg-records {
+        width: 100%;
+        justify-content: flex-end;
+        margin-left: 0;
+    }
+
+    .bg-record b {
+        max-width: 120px;
+    }
+}
+
+@media (max-width: 370px) {
+    .bg-back span {
+        display: none;
+    }
+
+    .bg-title {
+        font-size: 0.92rem;
+        letter-spacing: 0.1em;
+    }
+
+    .bg-pip {
+        padding: 2px 4px;
+    }
+
+    .bg-pip-label {
+        display: none;
+    }
+
+    .bg-btn {
+        font-size: 0.6rem;
+    }
+
+    .bg-mode-btn {
+        padding: 4px 7px;
+        font-size: 0.54rem;
+    }
+}
+
+@media (max-height: 700px) {
+    .bg-app {
+        gap: 6px;
+        padding-top: max(36px, calc(env(safe-area-inset-top, 0px) + 16px));
+        padding-bottom: max(32px, calc(env(safe-area-inset-bottom, 0px) + 8px));
+    }
+
+    .bg-btn {
+        min-height: 40px;
+    }
+
+    .bg-footer {
+        min-height: 34px;
+    }
+
+    .bg-mode-btn {
+        min-height: 28px;
+    }
+}
+
+@media (min-width: 600px) {
+    /* Wide screens keep the centred game card; body and viewport units agree
+       here, so the centring cannot shift the layout. */
+    body {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        padding: 20px;
+    }
+
+    .bg-app {
+        height: min(920px, calc(100dvh - 40px));
+        padding: max(20px, calc(env(safe-area-inset-top, 0px) + 16px)) 20px max(32px, calc(env(safe-area-inset-bottom, 0px) + 20px));
+        border: 1px solid var(--bg-border);
+        border-radius: 24px;
+        box-shadow: var(--bg-shadow);
+    }
+
+    .bg-app:fullscreen {
+        padding: max(20px, calc(env(safe-area-inset-top, 0px) + 16px)) 24px max(32px, calc(env(safe-area-inset-bottom, 0px) + 20px));
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after {
+        transition-duration: 0.01ms !important;
+        animation-duration: 0.01ms !important;
+    }
+}

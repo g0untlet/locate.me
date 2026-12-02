@@ -10,8 +10,8 @@
     <meta name="apple-mobile-web-app-title" content="locate.me">
     <title>locate.me</title>
     <script>
-        const APP_VERSION = '0.5.0_rc5';
-        const APP_BUILD   = '20261126';
+        const APP_VERSION = '0.5.0_rc6';
+        const APP_BUILD   = '20261130';
         document.documentElement.dataset.appVersion = APP_VERSION;
         document.documentElement.dataset.theme = localStorage.getItem('theme') || 'light';
         document.documentElement.lang = localStorage.getItem('lang') || 'en';
@@ -430,9 +430,10 @@
                                 data-i18n-aria-label="releaseNotes.open"
                                 data-i18n-title="releaseNotes.open"></button>
                         <a href="https://www.locate-me.net/" target="_blank" rel="noopener" class="attribution-link">locate-me.net</a>
-                        <a id="breakout-link" href="games/breakout/index.html"
+                        <a id="arcade-link" href="games/index.html"
                            class="attribution-link"
-                           title="Play Breakout" aria-label="Play Breakout">Breakout</a>
+                           title="Open the locate.me arcade"
+                           aria-label="Open the locate.me arcade">Arcade</a>
                     </div>
                     <div id="backend-info" class="attribution-block" style="border-top: none; margin-top: 6px; padding-top: 0;"></div>
                 </div>
@@ -443,11 +444,11 @@
                     /* Easter egg: hand the current app theme to the standalone
                        game without coupling the game to the app's state. */
                     (function () {
-                        var link = document.getElementById('breakout-link');
+                        var link = document.getElementById('arcade-link');
                         if (!link) return;
                         link.addEventListener('click', function () {
                             var theme = document.documentElement.dataset.theme === 'dark' ? 'dark' : 'light';
-                            link.href = 'games/breakout/index.html#theme=' + theme;
+                            link.href = 'games/index.html#theme=' + theme;
                         });
                     })();
                 </script>

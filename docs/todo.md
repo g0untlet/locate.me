@@ -22,7 +22,7 @@ before the cutover if self-recovery is required first).
   `AUTH_LEGACY_USERID_AUTH=false` once the users have claimed.
   `LegacyFallbackDisabledIT` already covers the backend side.
 - [ ] **DEV acceptance of slice 1 + Breakout community high score / frontend
-  0.5.0_rc5** (pending): claim, login, register and demo on a real device;
+  0.5.0_rc6** (pending): claim, login, register and demo on a real device;
   401/expiry; Settings id saved on blur/Enter/hide; What's New and the nickname
   label; Breakout loads the personal/community cards, submits a new best and
   falls back to dashes offline.
