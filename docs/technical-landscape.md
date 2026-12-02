@@ -92,6 +92,7 @@ Browser (PWA) --HTTPS--> Caddy2 --/api--> Quarkus REST (Boundary /api)
 | `js/release-notes.js` | App-local latest-release notes (EN/DE/ES/FR) for the “What's new” dialog |
 | `js/config.js` | API base URL resolution (dev port vs. relative proxy paths) |
 | `js/auth.js` | Bearer-token session storage (`token`, `expiresAt`, `userId`); expired/malformed sessions and sessions of another identity are dropped |
+| `js/profile.js` | Cached account display name: `GET /users/me` once per launch when a session exists, stored per identity in `locate-me.profile` and only trusted for the active identity while its session exists, for the Locate greeting; cleared on identity change/session expiry and refreshed after login/claim/register |
 | `js/api.js` | Fetch wrappers for all REST endpoints; adds the bearer token, keeps `?userId=` as the service-worker cache key and turns a 401 into the session-expired event; the public auth endpoints never send a token |
 | `js/state.js` | Central mutable state (maps, cached fix, history data) |
 | `js/utils.js` | Formatting helpers (relative/weekday dates, address, weather text/icons, UV level, elevation, travel-time formatting + walk/bike/drive icons), the shared place-detail renderer (`buildPlaceInfoRows` — phone/website/opening hours/wheelchair rows used by the saver card, the places-list accordion and the History card) plus `escapeHtml`, and compass helpers (`bearingDegrees`, `compassPoint`, `directionShort`, `directionName` — client-side port of the backend `Geoboxing`, localizes the 8-point direction; `arrowRotation`/`shortestPathRotation` for heading-relative arrow angles; `distanceMeters` haversine for the live-movement gate) |
@@ -140,7 +141,7 @@ when a bearer token is present.
 
 | Storage | Usage |
 |------------------|---------|
-| Local Storage | `userId` (active user), `theme` (light/dark), `locate-me.auth` (`{token, userId, expiresAt}` bearer session), `lang`, release-notes/install flags, `locate.me.lastFix.<userId>`, and the games' own `locate-me.breakout.highscore` / `locate-me.breakout.muted` and `locate-me.backgammon.highscore` / `locate-me.backgammon.muted` (high scores are offline fallbacks once the backend answered) |
+| Local Storage | `userId` (active user), `theme` (light/dark), `locate-me.auth` (`{token, userId, expiresAt}` bearer session), `locate-me.profile` (`{userId, name}` cached display name, only trusted for the active identity), `lang`, release-notes/install flags, `locate.me.lastFix.<userId>`, and the games' own `locate-me.breakout.highscore` / `locate-me.breakout.muted` and `locate-me.backgammon.highscore` / `locate-me.backgammon.muted` (high scores are offline fallbacks once the backend answered) |
 
 ---
 
@@ -582,7 +583,7 @@ Stateless signed JWT bearer tokens (RS256, `quarkus-smallrye-jwt` +
 a token; protected requests send `Authorization: Bearer <token>`. Claims are only
 `sub` (the permanent userId), `iat`, `exp`, `iss` (`locate.me`), `aud`
 (`locate.me-pwa`), `groups` (USER/ADMIN) and `ver` (the account's credential
-generation). Lifetime is `auth.jwt.lifespan` (default 30 days); issuer/audience are
+generation). Lifetime is `auth.jwt.lifespan` (default 90 days); issuer/audience are
 verified (`mp.jwt.verify.issuer/audiences`). There are no sessions, cookies, refresh
 tokens or logout, and no token-revocation list.
 
@@ -745,7 +746,7 @@ update if needed. Self-service email recovery remains deferred (`/auth/password-
   token gets 401 even though its `groups` claim is still valid.
 - `user123` is not an account: it cannot be listed, reset or deactivated.
 - The admin endpoints are not rate-limited (they require a valid admin token).
-- Tokens live 30 days (`auth.jwt.lifespan`) and there is no logout endpoint; a client
+- Tokens live 90 days (`auth.jwt.lifespan`) and there is no logout endpoint; a client
   "logs out" by discarding its token. Token theft is bounded by deactivation and reset,
   not by expiry alone.
 - Errors use `{"error":"…"}`: 400 invalid input, 401 missing/expired/stale token or a
@@ -969,7 +970,7 @@ is rotated.
 | `allowed.user.ids` (+ `%dev`, `%test`) | **Bootstrap only**: read on **every startup** by `LegacyUsers` to create missing unmigrated accounts (trim, ignore blanks, case-insensitive de-dupe, skip `user123`). Adding an ID imports it at the next restart; removing one never deletes, disables or revokes an existing account. Never authorizes a request |
 | `auth.admin.user.ids` (+ `%dev`, `%test`) | Ops-controlled ADMIN bootstrap (`${AUTH_ADMIN_USER_IDS:}`): grants ADMIN to existing accounts, never creates or demotes |
 | `auth.claim.enabled` (`${AUTH_CLAIM_ENABLED:true}`) | Operational gate for the one-time legacy claim. `false` → `POST /api/auth/claim` returns 503; login, registration and migration-status keep working. PROD keeps it `false` until the frontend migration UI is live |
-| `auth.jwt.issuer`, `auth.jwt.audience`, `auth.jwt.lifespan` | Token issuance: `locate.me`, `locate.me-pwa`, 30 days |
+| `auth.jwt.issuer`, `auth.jwt.audience`, `auth.jwt.lifespan` | Token issuance: `locate.me`, `locate.me-pwa`, 90 days (changing it only affects newly issued tokens) |
 | `mp.jwt.verify.issuer`, `mp.jwt.verify.audiences` | Token verification on every bearer request |
 | `%dev/%test.smallrye.jwt.sign.key.location`, `%dev/%test.mp.jwt.verify.publickey.location` | Dev/test RS256 key pair (`jwt/dev-*.pem`, `jwt/test-*.pem`); PROD `smallrye.jwt.sign.key.location=${JWT_SIGN_KEY_LOCATION}`, `mp.jwt.verify.publickey.location=${JWT_PUBLIC_KEY_LOCATION}` |
 | `auth.legacy-userid-auth` | `true` while the frontend still sends `?userId=`; allows only the demo user and **unmigrated** legacy accounts. Set to `false` after the frontend migration |

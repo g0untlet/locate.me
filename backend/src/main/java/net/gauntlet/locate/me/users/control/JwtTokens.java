@@ -40,7 +40,7 @@ public class JwtTokens {
     @ConfigProperty(name = "auth.jwt.audience", defaultValue = "locate.me-pwa")
     String audience;
 
-    @ConfigProperty(name = "auth.jwt.lifespan", defaultValue = "30d")
+    @ConfigProperty(name = "auth.jwt.lifespan", defaultValue = "90d")
     Duration lifespan;
 
     /**

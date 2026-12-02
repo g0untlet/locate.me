@@ -112,6 +112,23 @@ export async function apiMigrationStatus(userId) {
 }
 
 /* ==========================================================================
+   GET /api/users/me
+   Returns the safe profile projection of the signed-in account, including
+   the optional display name. Requires a bearer token; authorizedFetch clears
+   the session and emits locateme:session-expired on a 401.
+   ========================================================================== */
+export async function apiGetMe() {
+    const response = await authorizedFetch(`${API_BASE_URL}${API_PATH}/users/me`);
+    if (response.status === 429) throw tooManyRequestsError(response);
+    if (!response.ok) {
+        const error = new Error(`Server returned status ${response.status}`);
+        error.status = response.status;
+        throw error;
+    }
+    return response.json();
+}
+
+/* ==========================================================================
    GET /api/system/info
    Returns: { artifactId, version, startupTime }
    Throws on network error or non-ok response.

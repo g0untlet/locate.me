@@ -8,7 +8,7 @@ import {
     getLocateSavedMap, setLocateSavedMap,
     getLocateSavedMarker, setLocateSavedMarker
 } from '../state.js';
-import { formatShortAddress, formatRelativeDate, posMatchesFilter, shareLocation, showCopied } from '../utils.js';
+import { formatShortAddress, formatRelativeDate, posMatchesFilter, shareLocation, showCopied, escapeHtml } from '../utils.js';
 import { t } from '../i18n.js';
 
 const OSM_TILE_URL = 'https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png';
@@ -100,7 +100,9 @@ export function renderMapMarkers() {
         const shortAddr    = formatShortAddress(pos);
         const dateFormatted = formatRelativeDate(pos.timestamp);
         const mapsUrl      = `https://www.google.com/maps/search/?api=1&query=${lat},${lon}`;
-        const escapedAddr  = shortAddr.replace(/"/g, '&quot;');
+        // Addresses come from OSM/Geoapify and are rendered as HTML (popup,
+        // data attribute); escape them at the sink like the history card does.
+        const escapedAddr  = escapeHtml(shortAddr);
 
         const numberedIcon = L.divIcon({
             className: 'history-pin-wrapper',
@@ -113,7 +115,7 @@ export function renderMapMarkers() {
         marker.bindPopup(
             `<div class="map-popup">` +
             `<span class="map-popup-index">#${index + 1}</span>` +
-            `<span class="map-popup-address">${shortAddr}</span>` +
+            `<span class="map-popup-address">${escapedAddr}</span>` +
             `<span class="map-popup-date">${dateFormatted}</span>` +
             `<button class="map-popup-share" data-lat="${lat}" data-lon="${lon}" data-address="${escapedAddr}" data-maps-url="${mapsUrl}">` +
             `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">` +
