@@ -18,6 +18,7 @@
     --arc-text-strong: #000000;
     --arc-muted: #64748b;
     --arc-border: #e2e8f0;
+    --arc-card-border: #b8c4d2;
     --arc-primary: #72b2dc;
     --arc-primary-dark: #1a5f8c;
     --arc-primary-tint: #e0f2fe;
@@ -36,6 +37,7 @@
     --arc-text-strong: #f8fafc;
     --arc-muted: #94a3b8;
     --arc-border: #334155;
+    --arc-card-border: #4b5f77;
     --arc-primary: #72b2dc;
     --arc-primary-dark: #7ec8e3;
     --arc-primary-tint: #1e3a4f;
@@ -167,7 +169,7 @@ body {
     min-width: 0;
     flex-direction: column;
     overflow: hidden;
-    border: 1px solid var(--arc-border);
+    border: 1.5px solid var(--arc-card-border);
     border-radius: 18px;
     background-color: var(--arc-surface-subtle);
     color: inherit;
@@ -192,7 +194,7 @@ body {
     position: relative;
     height: 190px;
     overflow: hidden;
-    border-bottom: 1px solid rgba(114, 178, 220, 0.18);
+    border-bottom: 1.5px solid rgba(114, 178, 220, 0.42);
     background:
         radial-gradient(circle at 50% 20%, rgba(114, 178, 220, 0.12), transparent 58%),
         linear-gradient(180deg, #0f1b31, #08101f);
@@ -296,7 +298,8 @@ body {
     box-shadow: 0 0 14px rgba(126, 200, 227, 0.9);
 }
 
-/* Backgammon cabinet art */
+/* Backgammon cabinet art: a self-contained SVG board (rail, 24 points in two
+   rows, centre bar and checker stacks) plus a drawn pair of dice. */
 .arcade-art--backgammon {
     display: flex;
     align-items: center;
@@ -304,75 +307,19 @@ body {
     gap: 12px;
 }
 
-.art-bg-board {
-    position: relative;
-    width: 52%;
-    height: 120px;
-    border: 2px solid #33506a;
-    border-radius: 8px;
-    background: linear-gradient(160deg, #2b4459, #22384c 60%);
-    box-shadow: 0 10px 22px rgba(2, 6, 23, 0.4);
+.art-bg-svg {
+    width: 58%;
+    max-width: 240px;
+    max-height: 150px;
+    height: auto;
+    filter: drop-shadow(0 10px 18px rgba(2, 6, 23, 0.5));
 }
 
-.art-bg-bar {
-    position: absolute;
-    top: 0;
-    bottom: 0;
-    left: 50%;
-    width: 6px;
-    background: #22384c;
-    transform: translateX(-50%);
-}
-
-.art-bg-point {
-    position: absolute;
-    top: 6px;
-    width: 0;
-    height: 0;
-    border-left: 11px solid transparent;
-    border-right: 11px solid transparent;
-    border-top: 44px solid #5e93b1;
-}
-
-.art-bg-point--a { left: 10%; }
-.art-bg-point--b { left: 28%; border-top-color: #0b1220; }
-.art-bg-point--c { left: 46%; }
-.art-bg-point--d { left: 54%; border-top-color: #0b1220; }
-.art-bg-point--e { left: 72%; }
-.art-bg-point--f { left: 90%; border-top-color: #0b1220; }
-
-.art-checker {
-    position: absolute;
-    left: 20%;
-    bottom: 10px;
-    width: 20px;
-    height: 20px;
-    border: 2px solid #334155;
-    border-radius: 50%;
-    background: #e0f2fe;
-    box-shadow: 0 1px 3px rgba(2, 6, 23, 0.4);
-}
-
-.art-checker--two { bottom: 26px; }
-.art-checker--warm {
-    right: 18%;
-    left: auto;
-    top: 12px;
-    bottom: auto;
-    background: #fcd34d;
-}
-
-.art-die {
-    display: grid;
-    place-items: center;
-    width: 46px;
-    height: 46px;
-    border-radius: 10px;
-    background: #f8fafc;
-    color: #0b1220;
-    font-size: 1.4rem;
-    box-shadow: 0 6px 16px rgba(2, 6, 23, 0.5);
-    transform: rotate(-8deg);
+.art-dice {
+    width: 26%;
+    max-width: 62px;
+    height: auto;
+    filter: drop-shadow(0 6px 12px rgba(2, 6, 23, 0.5));
 }
 
 @media (max-width: 640px) {

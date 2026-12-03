@@ -18,7 +18,7 @@
             if (meta) meta.setAttribute('content', dark ? '#1e293b' : '#cbd5e1');
         })();
     </script>
-    <link rel="stylesheet" href="backgammon.css?v=0.5.0_rc6_3">
+    <link rel="stylesheet" href="backgammon.css?v=0.5.0_rc6_6">
 </head>
 <body>
     <div class="bg-app" id="bg-app">
@@ -104,7 +104,10 @@
                 <button class="bg-mode-btn is-active" id="bg-mode-ai" type="button" aria-pressed="true">vs AI</button>
                 <button class="bg-mode-btn" id="bg-mode-local" type="button" aria-pressed="false">2 Players</button>
             </div>
-            <button class="bg-btn bg-btn--ghost" id="bg-new" type="button">New Game</button>
+            <div class="bg-footer-actions">
+                <button class="bg-btn bg-btn--ghost" id="bg-quick" type="button">Quick</button>
+                <button class="bg-btn bg-btn--ghost" id="bg-new" type="button">New Game</button>
+            </div>
         </div>
 
         <div class="bg-overlay" id="bg-overlay" role="dialog" aria-modal="true" aria-labelledby="bg-overlay-title" hidden>
@@ -119,6 +122,6 @@
         <div class="bg-sr-only" id="bg-announcer" aria-live="polite"></div>
     </div>
 
-    <script src="backgammon.js?v=0.5.0_rc6_2" defer></script>
+    <script src="backgammon.js?v=0.5.0_rc6_5" defer></script>
 </body>
 </html>

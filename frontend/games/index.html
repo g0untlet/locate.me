@@ -18,7 +18,7 @@
             if (meta) meta.setAttribute('content', dark ? '#1e293b' : '#cbd5e1');
         })();
     </script>
-    <link rel="stylesheet" href="arcade.css?v=0.5.0_rc6_3">
+    <link rel="stylesheet" href="arcade.css?v=0.5.0_rc6_4">
 </head>
 <body>
     <div class="arcade-app">
@@ -37,7 +37,7 @@
         <main class="arcade-main">
             <section class="arcade-hero">
                 <p class="arcade-eyebrow">YOU FOUND THE BACK ROOM</p>
-                <h2>Two cabinets. No coins required.</h2>
+                <h2>Two cabinets.<br>No coins required.</h2>
                 <p class="arcade-sub">A small arcade hidden inside locate.me. Pick a cabinet.</p>
             </section>
 
@@ -64,19 +64,90 @@
                 <a class="arcade-card" data-game-link href="backgammon/index.html"
                    aria-label="Play Backgammon">
                     <div class="arcade-art arcade-art--backgammon" aria-hidden="true">
-                        <div class="art-bg-board">
-                            <span class="art-bg-point art-bg-point--a"></span>
-                            <span class="art-bg-point art-bg-point--b"></span>
-                            <span class="art-bg-point art-bg-point--c"></span>
-                            <span class="art-bg-point art-bg-point--d"></span>
-                            <span class="art-bg-point art-bg-point--e"></span>
-                            <span class="art-bg-point art-bg-point--f"></span>
-                            <span class="art-bg-bar"></span>
-                            <span class="art-checker art-checker--light"></span>
-                            <span class="art-checker art-checker--light art-checker--two"></span>
-                            <span class="art-checker art-checker--warm"></span>
-                        </div>
-                        <span class="art-die">⚄</span>
+                        <svg class="art-bg-svg" viewBox="0 0 190 110" aria-hidden="true">
+                            <defs><linearGradient id="bgRail" x1="0" y1="0" x2="0.8" y2="1"><stop offset="0" stop-color="#2b4459"/><stop offset="1" stop-color="#1b2f42"/></linearGradient></defs>
+                            <rect x="0.75" y="0.75" width="188.5" height="108.5" rx="9" fill="url(#bgRail)" stroke="#33506a" stroke-width="1.5"/>
+                            <rect x="8" y="8" width="174" height="94" rx="2" fill="#22384c"/>
+                            <polygon points="8.00,8 21.50,8 14.75,58" fill="#5e93b1"/>
+                            <polygon points="8.00,102 21.50,102 14.75,52" fill="#0b1220"/>
+                            <polygon points="21.50,8 35.00,8 28.25,58" fill="#0b1220"/>
+                            <polygon points="21.50,102 35.00,102 28.25,52" fill="#5e93b1"/>
+                            <polygon points="35.00,8 48.50,8 41.75,58" fill="#5e93b1"/>
+                            <polygon points="35.00,102 48.50,102 41.75,52" fill="#0b1220"/>
+                            <polygon points="48.50,8 62.00,8 55.25,58" fill="#0b1220"/>
+                            <polygon points="48.50,102 62.00,102 55.25,52" fill="#5e93b1"/>
+                            <polygon points="62.00,8 75.50,8 68.75,58" fill="#5e93b1"/>
+                            <polygon points="62.00,102 75.50,102 68.75,52" fill="#0b1220"/>
+                            <polygon points="75.50,8 89.00,8 82.25,58" fill="#0b1220"/>
+                            <polygon points="75.50,102 89.00,102 82.25,52" fill="#5e93b1"/>
+                            <polygon points="101.00,8 114.50,8 107.75,58" fill="#5e93b1"/>
+                            <polygon points="101.00,102 114.50,102 107.75,52" fill="#0b1220"/>
+                            <polygon points="114.50,8 128.00,8 121.25,58" fill="#0b1220"/>
+                            <polygon points="114.50,102 128.00,102 121.25,52" fill="#5e93b1"/>
+                            <polygon points="128.00,8 141.50,8 134.75,58" fill="#5e93b1"/>
+                            <polygon points="128.00,102 141.50,102 134.75,52" fill="#0b1220"/>
+                            <polygon points="141.50,8 155.00,8 148.25,58" fill="#0b1220"/>
+                            <polygon points="141.50,102 155.00,102 148.25,52" fill="#5e93b1"/>
+                            <polygon points="155.00,8 168.50,8 161.75,58" fill="#5e93b1"/>
+                            <polygon points="155.00,102 168.50,102 161.75,52" fill="#0b1220"/>
+                            <polygon points="168.50,8 182.00,8 175.25,58" fill="#0b1220"/>
+                            <polygon points="168.50,102 182.00,102 175.25,52" fill="#5e93b1"/>
+                            <rect x="89.00" y="8" width="12" height="94" fill="#2b4459"/>
+                            <line x1="89.00" y1="8" x2="89.00" y2="102" stroke="rgba(94,147,177,.45)" stroke-width=".8"/>
+                            <line x1="101.00" y1="8" x2="101.00" y2="102" stroke="rgba(94,147,177,.45)" stroke-width=".8"/>
+                            <circle cx="15.75" cy="17.20" r="6.00" fill="rgba(2,6,23,.5)"/>
+                            <circle cx="14.75" cy="16.00" r="5.60" fill="#e0f2fe" stroke="#1c4f6e" stroke-width="1.2"/>
+                            <circle cx="15.75" cy="24.59" r="6.00" fill="rgba(2,6,23,.5)"/>
+                            <circle cx="14.75" cy="23.39" r="5.60" fill="#e0f2fe" stroke="#1c4f6e" stroke-width="1.2"/>
+                            <circle cx="15.75" cy="31.98" r="6.00" fill="rgba(2,6,23,.5)"/>
+                            <circle cx="14.75" cy="30.78" r="5.60" fill="#e0f2fe" stroke="#1c4f6e" stroke-width="1.2"/>
+                            <circle cx="15.75" cy="39.38" r="6.00" fill="rgba(2,6,23,.5)"/>
+                            <circle cx="14.75" cy="38.18" r="5.60" fill="#e0f2fe" stroke="#1c4f6e" stroke-width="1.2"/>
+                            <circle cx="56.25" cy="17.20" r="6.00" fill="rgba(2,6,23,.5)"/>
+                            <circle cx="55.25" cy="16.00" r="5.60" fill="#fcd34d" stroke="#8a4b09" stroke-width="1.2"/>
+                            <circle cx="56.25" cy="24.59" r="6.00" fill="rgba(2,6,23,.5)"/>
+                            <circle cx="55.25" cy="23.39" r="5.60" fill="#fcd34d" stroke="#8a4b09" stroke-width="1.2"/>
+                            <circle cx="108.75" cy="17.20" r="6.00" fill="rgba(2,6,23,.5)"/>
+                            <circle cx="107.75" cy="16.00" r="5.60" fill="#fcd34d" stroke="#8a4b09" stroke-width="1.2"/>
+                            <circle cx="108.75" cy="24.59" r="6.00" fill="rgba(2,6,23,.5)"/>
+                            <circle cx="107.75" cy="23.39" r="5.60" fill="#fcd34d" stroke="#8a4b09" stroke-width="1.2"/>
+                            <circle cx="108.75" cy="31.98" r="6.00" fill="rgba(2,6,23,.5)"/>
+                            <circle cx="107.75" cy="30.78" r="5.60" fill="#fcd34d" stroke="#8a4b09" stroke-width="1.2"/>
+                            <circle cx="108.75" cy="39.38" r="6.00" fill="rgba(2,6,23,.5)"/>
+                            <circle cx="107.75" cy="38.18" r="5.60" fill="#fcd34d" stroke="#8a4b09" stroke-width="1.2"/>
+                            <circle cx="15.75" cy="95.20" r="6.00" fill="rgba(2,6,23,.5)"/>
+                            <circle cx="14.75" cy="94.00" r="5.60" fill="#fcd34d" stroke="#8a4b09" stroke-width="1.2"/>
+                            <circle cx="15.75" cy="87.81" r="6.00" fill="rgba(2,6,23,.5)"/>
+                            <circle cx="14.75" cy="86.61" r="5.60" fill="#fcd34d" stroke="#8a4b09" stroke-width="1.2"/>
+                            <circle cx="15.75" cy="80.42" r="6.00" fill="rgba(2,6,23,.5)"/>
+                            <circle cx="14.75" cy="79.22" r="5.60" fill="#fcd34d" stroke="#8a4b09" stroke-width="1.2"/>
+                            <circle cx="42.75" cy="95.20" r="6.00" fill="rgba(2,6,23,.5)"/>
+                            <circle cx="41.75" cy="94.00" r="5.60" fill="#e0f2fe" stroke="#1c4f6e" stroke-width="1.2"/>
+                            <circle cx="42.75" cy="87.81" r="6.00" fill="rgba(2,6,23,.5)"/>
+                            <circle cx="41.75" cy="86.61" r="5.60" fill="#e0f2fe" stroke="#1c4f6e" stroke-width="1.2"/>
+                            <circle cx="135.75" cy="95.20" r="6.00" fill="rgba(2,6,23,.5)"/>
+                            <circle cx="134.75" cy="94.00" r="5.60" fill="#e0f2fe" stroke="#1c4f6e" stroke-width="1.2"/>
+                            <circle cx="135.75" cy="87.81" r="6.00" fill="rgba(2,6,23,.5)"/>
+                            <circle cx="134.75" cy="86.61" r="5.60" fill="#e0f2fe" stroke="#1c4f6e" stroke-width="1.2"/>
+                            <circle cx="135.75" cy="80.42" r="6.00" fill="rgba(2,6,23,.5)"/>
+                            <circle cx="134.75" cy="79.22" r="5.60" fill="#e0f2fe" stroke="#1c4f6e" stroke-width="1.2"/>
+                        </svg>
+                        <svg class="art-dice" viewBox="0 0 64 46" aria-hidden="true">
+                            <g transform="rotate(-9 15 24)">
+                                <rect x="1" y="8" width="30" height="30" rx="7" fill="#f8fafc" stroke="#cbd5e1" stroke-width="1"/>
+                                <circle cx="8" cy="15" r="2.6" fill="#0f172a"/>
+                                <circle cx="24" cy="15" r="2.6" fill="#0f172a"/>
+                                <circle cx="16" cy="23" r="2.6" fill="#0f172a"/>
+                                <circle cx="8" cy="31" r="2.6" fill="#0f172a"/>
+                                <circle cx="24" cy="31" r="2.6" fill="#0f172a"/>
+                            </g>
+                            <g transform="rotate(7 46 20)">
+                                <rect x="31" y="2" width="30" height="30" rx="7" fill="#f1f5f9" stroke="#cbd5e1" stroke-width="1"/>
+                                <circle cx="38" cy="9" r="2.6" fill="#0f172a"/>
+                                <circle cx="46" cy="17" r="2.6" fill="#0f172a"/>
+                                <circle cx="54" cy="25" r="2.6" fill="#0f172a"/>
+                            </g>
+                        </svg>
                     </div>
                     <div class="arcade-card-body">
                         <p class="arcade-card-kicker">CABINET 02</p>

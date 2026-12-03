@@ -330,6 +330,73 @@
     }
 
     /* ------------------------------------------------------------------
+       Quick game: deal a balanced mid-game position by replaying random legal
+       turns through the same move generator the game uses, so every deal is a
+       legal, plausible board (stacks, blots, the odd checker already off).
+       ------------------------------------------------------------------ */
+    function rollSet() {
+        const first = randomDie();
+        const second = randomDie();
+        return first === second ? [first, first, first, first] : [first, second];
+    }
+
+    function dealRandomBoard(turns) {
+        let board = {
+            points: setupPoints(),
+            bar: { human: 0, ai: 0 },
+            off: { human: 0, ai: 0 }
+        };
+        let player = HUMAN;
+
+        for (let turn = 0; turn < turns; turn++) {
+            let remaining = rollSet();
+            let guard = 0;
+            while (remaining.length && guard < 8) {
+                const moves = getLegalMoves(board, player, remaining);
+                if (!moves.length) break;
+                const move = moves[Math.floor(Math.random() * moves.length)];
+                board = applyMoveToBoard(board, player, move);
+                const dieIndex = remaining.indexOf(move.die);
+                if (dieIndex >= 0) remaining.splice(dieIndex, 1);
+                if (board.off[player] >= 15) return null;
+                guard += 1;
+            }
+            player = other(player);
+        }
+        return board;
+    }
+
+    function dealQuickGame() {
+        for (let attempt = 0; attempt < 60; attempt++) {
+            const turns = 12 + Math.floor(Math.random() * 13);
+            const board = dealRandomBoard(turns);
+            if (!board) continue;
+            /* A deal is only worth finishing when neither side sits on the bar,
+               the game is not decided, both sides are still far from bearing
+               off and the pip counts are close. */
+            if (board.bar.human > 0 || board.bar.ai > 0) continue;
+            if (board.off.human + board.off.ai > 8) continue;
+            const humanPips = pipCount(board, HUMAN);
+            const aiPips = pipCount(board, AI);
+            if (humanPips < 40 || aiPips < 40) continue;
+            if (Math.abs(humanPips - aiPips) > 25) continue;
+            return { board: board, turns: turns, humanPips: humanPips, aiPips: aiPips };
+        }
+        return null;
+    }
+
+    function pipLeadText(humanPips, aiPips) {
+        const diff = Math.abs(humanPips - aiPips);
+        if (diff <= 4) return 'the pips are level';
+        if (state.mode === 'ai') {
+            return humanPips < aiPips
+                ? 'you are ' + diff + ' pips ahead'
+                : 'you are ' + diff + ' pips behind';
+        }
+        return (humanPips < aiPips ? 'P1 leads' : 'P2 leads') + ' by ' + diff + ' pips';
+    }
+
+    /* ------------------------------------------------------------------
        AI heuristic
        ------------------------------------------------------------------ */
     function evaluateBoard(board, player) {
@@ -508,6 +575,7 @@
     const undoBtn = $('bg-undo');
     const endBtn = $('bg-end');
     const newBtn = $('bg-new');
+    const quickBtn = $('bg-quick');
     const modeAiBtn = $('bg-mode-ai');
     const modeLocalBtn = $('bg-mode-local');
     const muteBtn = $('bg-mute');
@@ -532,6 +600,7 @@
 
     const state = {
         mode: 'ai',
+        challenge: false,
         points: setupPoints(),
         bar: { human: 0, ai: 0 },
         off: { human: 0, ai: 0 },
@@ -1193,6 +1262,7 @@
     function newGame(mode) {
         clearTimers();
         state.mode = mode || state.mode;
+        state.challenge = false;
         state.points = setupPoints();
         state.bar = { human: 0, ai: 0 };
         state.off = { human: 0, ai: 0 };
@@ -1209,6 +1279,37 @@
         state.status = (state.mode === 'ai' ? 'Your turn' : 'Player 1 turn') + ' — roll the dice.';
         hideOverlay();
         render();
+    }
+
+    function newQuickGame(mode) {
+        const deal = dealQuickGame();
+        if (!deal) {
+            /* Never leave the player without a game: fall back to the setup. */
+            newGame(mode);
+            return;
+        }
+        clearTimers();
+        state.mode = mode || state.mode;
+        state.challenge = true;
+        state.points = deal.board.points;
+        state.bar = deal.board.bar;
+        state.off = deal.board.off;
+        state.turn = HUMAN;
+        state.phase = 'roll';
+        state.dice = [];
+        state.remaining = [];
+        state.legalMoves = [];
+        state.selected = null;
+        state.history = [];
+        state.winner = null;
+        state.result = null;
+        state.newBest = false;
+        const lead = pipLeadText(deal.humanPips, deal.aiPips);
+        state.status = 'Quick game — ' + deal.turns + ' turns in, ' + lead + '. Roll the dice.';
+        hideOverlay();
+        render();
+        announce('Quick game dealt. ' + deal.turns + ' turns in, ' + lead + '. ' +
+            turnHeading() + '.');
     }
 
     function setMode(mode) {
@@ -1503,9 +1604,12 @@
         const result = state.result;
         const winnerName = winnerHeadline(winner);
         const score = result.type * 1000 + result.margin;
+        /* Quick games start mid-way, so a win says nothing about skill and a
+           gammon would dwarf every full game: practice only, never scored. */
+        const scored = state.mode === 'ai' && winner === HUMAN && !state.challenge;
         let newBest = false;
 
-        if (state.mode === 'ai' && winner === HUMAN) {
+        if (scored) {
             const previous = state.high;
             if (score > state.high) {
                 state.high = score;
@@ -1520,7 +1624,10 @@
         sfx.win();
 
         let text = winnerName + ' — ' + result.label + '.';
-        if (state.mode === 'ai' && winner === HUMAN) {
+        if (state.challenge) {
+            text += ' Practice game — not counted.';
+            if (result.margin > 0) text += ' ' + result.margin + ' pips left for the loser.';
+        } else if (state.mode === 'ai' && winner === HUMAN) {
             text += ' Score: ' + formatBest(score) + '.';
             if (newBest) text += ' New personal best!';
             text += ' Community: ' + formatBest(state.community.score) +
@@ -1533,7 +1640,11 @@
             ? (winner === HUMAN ? 'YOU WIN' : 'AI WINS')
             : 'GAME OVER';
         showOverlay(kicker, winnerName, text, 'PLAY AGAIN', function () {
-            newGame(state.mode);
+            if (state.challenge) {
+                newQuickGame(state.mode);
+            } else {
+                newGame(state.mode);
+            }
         });
         announce(winnerName + '. ' + result.label + '.');
     }
@@ -1577,6 +1688,9 @@
     newBtn.addEventListener('click', function () {
         newGame(state.mode);
     });
+    quickBtn.addEventListener('click', function () {
+        newQuickGame(state.mode);
+    });
     modeAiBtn.addEventListener('click', function () {
         setMode('ai');
     });
@@ -1597,6 +1711,16 @@
         ? window.matchMedia('(orientation: landscape)')
         : null;
     let landscapeMode = false;
+
+    /* `100dvh` can report the large viewport while the browser UI is still
+       visible (Chrome Android / iOS Safari), which pushed the footer out of
+       sight. Measure the visual viewport instead and let the CSS use it. */
+    function syncViewportHeight() {
+        const viewport = window.visualViewport;
+        const height = Math.round(viewport ? viewport.height : window.innerHeight);
+        if (!height) return;
+        document.documentElement.style.setProperty('--bg-vh', height + 'px');
+    }
 
     function updateRotateButton() {
         const label = landscapeMode ? 'Rotate to portrait' : 'Rotate to landscape';
@@ -1694,18 +1818,29 @@
     }
 
     window.addEventListener('resize', function () {
+        syncViewportHeight();
         resyncLandscape();
         scheduleBoardSize();
     });
     window.addEventListener('orientationchange', function () {
         window.setTimeout(function () {
+            syncViewportHeight();
             resyncLandscape();
             scheduleBoardSize();
         }, 150);
     });
+    if (window.visualViewport) {
+        /* The browser UI collapsing/expanding changes the visual viewport
+           without a window resize on some browsers. */
+        window.visualViewport.addEventListener('resize', function () {
+            syncViewportHeight();
+            scheduleBoardSize();
+        });
+    }
 
     function init() {
         buildBoard();
+        syncViewportHeight();
         updateMuteButton();
         initRotate();
         initFullscreen();
