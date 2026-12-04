@@ -62,6 +62,10 @@ export async function checkBackendStatus(showToast = false) {
         statusDot.parentElement.title = t('header.applicationOnline');
         if (showToast) showStatusToast('online');
         renderBackendInfo(info);
+        // Broadcast the backend metadata so feature-gated UI (the History ->
+        // World tab) follows the backend feature flag on every health check,
+        // not only at startup. A failed probe keeps the last known flag.
+        window.dispatchEvent(new CustomEvent('locateme:backend-info', { detail: info }));
     } catch (error) {
         // A 429 (rate limit) means the backend is up, just throttled – keep the
         // status dot online instead of falsely reporting it as offline.

@@ -2396,6 +2396,7 @@ html.i18n-loading .app-container {
     width: 100%;
     margin-bottom: 12px;
     flex-shrink: 0;
+    flex-wrap: wrap;
 }
 
 .view-toggle-btn {
@@ -2445,6 +2446,89 @@ html.i18n-loading .app-container {
     overflow: hidden;
     border: 1px solid var(--border-color);
     min-height: 300px;
+}
+
+/* ==========================================================================
+   World Map (History -> World)
+   Anonymous city pins over the full-height map; the state panel (loading /
+   empty / error / login) is an overlay so the map container keeps its size.
+   ========================================================================== */
+.world-view {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    width: 100%;
+    flex: 1;
+    min-height: 300px;
+}
+
+.world-caption {
+    margin: 0;
+    font-size: 0.75rem;
+    color: var(--text-muted);
+    text-align: center;
+    flex-shrink: 0;
+}
+
+.world-stage {
+    position: relative;
+    flex: 1;
+    min-height: 260px;
+    border-radius: 12px;
+    overflow: hidden;
+    border: 1px solid var(--border-color);
+}
+
+.world-map {
+    position: absolute;
+    inset: 0;
+}
+
+.world-state {
+    position: absolute;
+    inset: 0;
+    z-index: 1000;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 12px;
+    padding: 24px;
+    text-align: center;
+    background: var(--bg-color);
+    color: var(--text-muted);
+}
+
+.world-state-text {
+    max-width: 280px;
+    font-size: 0.9rem;
+    line-height: 1.4;
+}
+
+.world-state-btn {
+    padding: 8px 18px;
+    font-size: 0.82rem;
+    font-weight: 600;
+    color: white;
+    background-color: var(--primary-color);
+    border: none;
+    border-radius: 8px;
+    cursor: pointer;
+    transition: var(--transition);
+}
+
+.world-state-btn:hover {
+    background-color: var(--primary-hover);
+}
+
+/* City pin: a small dot, deliberately unlike the numbered history pins. */
+.world-pin {
+    width: 14px;
+    height: 14px;
+    border-radius: 50%;
+    background-color: var(--primary-color);
+    border: 2px solid var(--card-bg);
+    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.35);
 }
 
 /* Leaflet popup customisation */

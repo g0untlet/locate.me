@@ -6,6 +6,7 @@ import { initI18n } from './js/i18n.js';
 import { checkBackendStatus } from './js/ui/status.js';
 import { silentBadgeSync } from './js/ui/badge.js';
 import { setHistoryView, initMapListeners } from './js/ui/map.js';
+import { initWorldMap } from './js/ui/world.js';
 import { initInstallPrompt } from './js/ui/install.js';
 import { requestHeadingPermission } from './js/ui/compass.js';
 import { maybeShowReleaseNotes, openReleaseNotes } from './js/ui/release-notes.js';
@@ -183,6 +184,11 @@ document.addEventListener('DOMContentLoaded', async () => {
     // which mode applies; failures keep the app on its current (legacy/demo)
     // path instead of blocking it.
     const authPage = initAuthPage({ getActiveUserId });
+
+    // World map (History > World): the tab follows the backend feature flag
+    // (features.worldMap from /system/info); its login prompt reuses the
+    // account panel, so this must run after initAuthPage.
+    initWorldMap({ onLogin: () => authPage.open() });
 
     // Warm the cached nickname for the Locate greeting. Called after the auth
     // gate so a 401 can open the login panel; errors stay silent.

@@ -7,8 +7,13 @@
 // --- History Map State ---
 let _historyMap = null;           // Leaflet map instance (lazy init)
 let _historyMapData = [];         // Last fetched positions, shared with map renderer
-let _currentHistoryView = 'list'; // 'list' | 'map'
+let _currentHistoryView = 'list'; // 'list' | 'map' | 'world'
 let _historyFilter = { tag: '', text: '' }; // Active history filter { tag, text } (shared List <-> Map)
+
+// --- World Map State (anonymous city pins, History > World) ---
+let _worldMap = null;             // Leaflet map instance (lazy init)
+let _worldMapData = null;         // null = not fetched yet; [] = fetched, no cities
+let _worldFeatureEnabled = false; // Backend feature flag (world.map.enabled)
 
 // --- Locate Page State ---
 let _cachedLocatePosition = null; // Enriched preview payload from GET /positions/current (+ GPS accuracy) for the Save-Button
@@ -29,6 +34,16 @@ export function setCurrentHistoryView(val)   { _currentHistoryView = val; }
 
 export function getHistoryFilter()       { return _historyFilter; }
 export function setHistoryFilter(val)    { _historyFilter = val; }
+
+// --- World Map Getter/Setter ---
+export function getWorldMap()                { return _worldMap; }
+export function setWorldMap(val)             { _worldMap = val; }
+
+export function getWorldMapData()            { return _worldMapData; }
+export function setWorldMapData(val)         { _worldMapData = val; }
+
+export function isWorldFeatureEnabled()      { return _worldFeatureEnabled; }
+export function setWorldFeatureEnabled(val)  { _worldFeatureEnabled = val; }
 
 // --- Locate Page Getter/Setter ---
 export function getCachedLocatePosition()      { return _cachedLocatePosition; }

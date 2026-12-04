@@ -10,89 +10,89 @@
    ========================================================================== */
 
 export const RELEASE_NOTES = {
-    version: '0.5.0_rc5',
-    date: '2026-11-26',
+    version: '0.5.0_rc7',
+    date: '2026-12-04',
     en: {
-        tagline: 'Your places stay — now with a real account.',
+        tagline: 'Your history now has a world map.',
         items: [
             {
-                title: 'Secure your existing account',
-                text: 'Set a password and a recovery email once for your existing user ID, so nobody else can use it.'
+                title: 'New World tab',
+                text: 'History gains a third view next to List and Map that opens a world map.'
             },
             {
-                title: 'New users',
-                text: 'Create your own account right in the app — no need to ask for an ID anymore.'
+                title: 'Anonymous city pins',
+                text: 'Every pin is a city where locate.me has been used, built only from the anonymous places cache — no user data and no timestamps.'
             },
             {
-                title: 'Your locations stay yours',
-                text: 'Your user ID stays the same and keeps every saved place; it simply becomes your login name.'
+                title: 'Tap for the city',
+                text: 'Tapping a pin shows the city and country; the map fills up as the app is used.'
             },
             {
-                title: 'Breakout with a community high score',
-                text: 'The hidden Breakout game now keeps your personal best on your account and shows the best score and nickname of the whole community.'
+                title: 'Login required',
+                text: 'The world map is visible to logged-in accounts; in the demo you are asked to log in.'
             }
         ]
     },
     de: {
-        tagline: 'Deine Orte bleiben — jetzt mit einem echten Konto.',
+        tagline: 'Deine Historie hat jetzt eine Weltkarte.',
         items: [
             {
-                title: 'Bestehendes Konto absichern',
-                text: 'Lege einmalig ein Passwort und eine Wiederherstellungs-E-Mail für deine bestehende Benutzer-ID fest, damit niemand sonst sie nutzen kann.'
+                title: 'Neuer Tab „Welt“',
+                text: 'Der Verlauf bekommt neben Liste und Karte eine dritte Ansicht, die eine Weltkarte öffnet.'
             },
             {
-                title: 'Neue Nutzer',
-                text: 'Erstelle dein eigenes Konto direkt in der App — du musst keine ID mehr anfragen.'
+                title: 'Anonyme Städte-Pins',
+                text: 'Jeder Pin ist eine Stadt, in der locate.me genutzt wurde — nur aus dem anonymen Places-Cache, ohne Benutzerdaten und ohne Zeitstempel.'
             },
             {
-                title: 'Deine Orte bleiben deine',
-                text: 'Deine Benutzer-ID bleibt gleich und behält alle gespeicherten Orte; sie wird nur dein Anmeldename.'
+                title: 'Tippen zeigt die Stadt',
+                text: 'Ein Tipp auf einen Pin zeigt Stadt und Land; die Ansicht füllt sich mit der Nutzung.'
             },
             {
-                title: 'Breakout mit Community-Highscore',
-                text: 'Das versteckte Breakout-Spiel speichert deinen persönlichen Rekord jetzt im Konto und zeigt den besten Score und Namen der ganzen Community.'
+                title: 'Anmeldung nötig',
+                text: 'Die Weltkarte sehen angemeldete Konten; in der Demo wirst du zum Anmelden aufgefordert.'
             }
         ]
     },
     es: {
-        tagline: 'Tus lugares se quedan — ahora con una cuenta de verdad.',
+        tagline: 'Tu historial ahora tiene un mapa mundial.',
         items: [
             {
-                title: 'Protege tu cuenta actual',
-                text: 'Define una vez una contraseña y un correo de recuperación para tu ID actual, para que nadie más pueda usarlo.'
+                title: 'Nueva pestaña Mundo',
+                text: 'El historial recibe una tercera vista junto a Lista y Mapa que abre un mapa mundial.'
             },
             {
-                title: 'Nuevos usuarios',
-                text: 'Crea tu propia cuenta desde la app; ya no hace falta pedir un ID.'
+                title: 'Pines anónimos de ciudades',
+                text: 'Cada pin es una ciudad donde se ha usado locate.me, creado solo con la caché anónima de lugares, sin datos de usuario ni fechas.'
             },
             {
-                title: 'Tus lugares siguen siendo tuyos',
-                text: 'Tu ID de usuario sigue igual y conserva todos los lugares guardados; solo pasa a ser tu nombre de inicio de sesión.'
+                title: 'Toca para ver la ciudad',
+                text: 'Al tocar un pin se muestran la ciudad y el país; la vista se llena a medida que se usa la app.'
             },
             {
-                title: 'Breakout con récord comunitario',
-                text: 'El Breakout oculto ahora guarda tu mejor marca en tu cuenta y muestra la mejor puntuación y el nombre de toda la comunidad.'
+                title: 'Inicio de sesión necesario',
+                text: 'El mapa mundial está disponible para cuentas con sesión iniciada; en la demo se te pedirá iniciar sesión.'
             }
         ]
     },
     fr: {
-        tagline: 'Vos lieux restent — désormais avec un vrai compte.',
+        tagline: 'Votre historique a désormais une carte mondiale.',
         items: [
             {
-                title: 'Sécurisez votre compte existant',
-                text: 'Définissez une fois un mot de passe et un e-mail de récupération pour votre ID actuel, afin que personne d’autre ne puisse l’utiliser.'
+                title: 'Nouvel onglet Monde',
+                text: 'L’historique gagne une troisième vue à côté de Liste et Carte, qui ouvre une carte mondiale.'
             },
             {
-                title: 'Nouveaux utilisateurs',
-                text: 'Créez votre propre compte directement dans l’app — plus besoin de demander un ID.'
+                title: 'Épingles de villes anonymes',
+                text: 'Chaque épingle est une ville où locate.me a été utilisé, construite uniquement à partir du cache anonyme des lieux — sans données utilisateur ni horodatage.'
             },
             {
-                title: 'Vos lieux restent les vôtres',
-                text: 'Votre ID utilisateur reste le même et conserve tous les lieux enregistrés ; il devient simplement votre identifiant de connexion.'
+                title: 'Touchez pour voir la ville',
+                text: 'Toucher une épingle affiche la ville et le pays ; la vue se remplit au fil de l’utilisation.'
             },
             {
-                title: 'Breakout avec un record communautaire',
-                text: 'Le Breakout caché enregistre désormais votre meilleur score dans votre compte et affiche le meilleur score et le pseudo de toute la communauté.'
+                title: 'Connexion requise',
+                text: 'La carte mondiale est visible pour les comptes connectés ; en mode démo, il vous sera demandé de vous connecter.'
             }
         ]
     }

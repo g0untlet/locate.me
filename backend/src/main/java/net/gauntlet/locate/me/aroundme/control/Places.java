@@ -3,6 +3,8 @@
 //==============================================================================
 package net.gauntlet.locate.me.aroundme.control;
 
+import java.math.BigDecimal;
+import java.math.RoundingMode;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -35,6 +37,14 @@ public class Places {
     static final System.Logger LOG = System.getLogger(Places.class.getName());
 
     public record CityCount(String city, long places) {
+    }
+
+    /**
+     * One world-map pin: a city label with the average origin of the fetches
+     * that produced its cache rows. The origin is the user's request position,
+     * so the pin marks where locate.me was used rather than where its POIs lie.
+     */
+    public record WorldCity(String city, String country, double latitude, double longitude) {
     }
 
     @Inject
@@ -75,6 +85,14 @@ public class Places {
     @ConfigProperty(name = "aroundme.read-from-cache")
     boolean readFromCache;
 
+    @Inject
+    @ConfigProperty(name = "world.map.min-places", defaultValue = "1")
+    int worldMinPlaces;
+
+    @Inject
+    @ConfigProperty(name = "world.map.coordinate-decimals", defaultValue = "2")
+    int worldCoordinateDecimals;
+
     // Secondary categories from aroundme.exclude-categories that must not be
     // returned or stored. Lazily parsed once per Places instance.
     Set<String> excludedSecondaryCategories;
@@ -108,6 +126,35 @@ public class Places {
                 .getResultList().stream()
                 .map(row -> new CityCount((String) row[0], (Long) row[1]))
                 .toList();
+    }
+
+    /**
+     * Cities for the anonymous world map: one entry per (city, country) with the
+     * mean fetch origin of its cache rows. Rows are grouped by country as well so
+     * same-named cities in different countries stay separate, and the rounded
+     * coordinates keep a single visit from pinpointing a user's exact position.
+     * City-less rows are omitted; the min-places threshold suppresses one-off
+     * drive-by entries when configured above 1.
+     */
+    public List<WorldCity> worldCities() {
+        LOG.log(System.Logger.Level.DEBUG, "Listing cached cities for the world map");
+        return this.em.createQuery(
+                "SELECT p.city, p.country, AVG(p.fetchLat), AVG(p.fetchLon) FROM Place p "
+                        + "WHERE p.city IS NOT NULL AND p.city <> '' "
+                        + "GROUP BY p.city, p.country HAVING COUNT(p) >= :minPlaces "
+                        + "ORDER BY p.city, p.country",
+                Object[].class)
+                .setParameter("minPlaces", this.worldMinPlaces)
+                .getResultList().stream()
+                .map(row -> new WorldCity((String) row[0], (String) row[1],
+                        roundCoordinate((Double) row[2]), roundCoordinate((Double) row[3])))
+                .toList();
+    }
+
+    double roundCoordinate(double value) {
+        return BigDecimal.valueOf(value)
+                .setScale(this.worldCoordinateDecimals, RoundingMode.HALF_UP)
+                .doubleValue();
     }
 
     public List<Place> findNear(double lat, double lon, String acceptLanguage) {
