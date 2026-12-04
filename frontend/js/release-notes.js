@@ -21,11 +21,11 @@ export const RELEASE_NOTES = {
             },
             {
                 title: 'Anonymous city pins',
-                text: 'Every pin is a city where locate.me has been used, built only from the anonymous places cache — no user data and no timestamps.'
+                text: 'Every pin is a city where locate.me has been used, built only from the anonymous places cache — tap it for the city and country.'
             },
             {
-                title: 'Tap for the city',
-                text: 'Tapping a pin shows the city and country; the map fills up as the app is used.'
+                title: 'Browse by country',
+                text: 'Country chips zoom the map into one country and its cities; All returns to the whole world.'
             },
             {
                 title: 'Login required',
@@ -42,11 +42,11 @@ export const RELEASE_NOTES = {
             },
             {
                 title: 'Anonyme Städte-Pins',
-                text: 'Jeder Pin ist eine Stadt, in der locate.me genutzt wurde — nur aus dem anonymen Places-Cache, ohne Benutzerdaten und ohne Zeitstempel.'
+                text: 'Jeder Pin ist eine Stadt, in der locate.me genutzt wurde — nur aus dem anonymen Places-Cache; ein Tipp zeigt Stadt und Land.'
             },
             {
-                title: 'Tippen zeigt die Stadt',
-                text: 'Ein Tipp auf einen Pin zeigt Stadt und Land; die Ansicht füllt sich mit der Nutzung.'
+                title: 'Nach Ländern stöbern',
+                text: 'Die Länder-Chips zoomen die Karte in ein Land und seine Städte; „Alle“ zeigt wieder die ganze Welt.'
             },
             {
                 title: 'Anmeldung nötig',
@@ -63,11 +63,11 @@ export const RELEASE_NOTES = {
             },
             {
                 title: 'Pines anónimos de ciudades',
-                text: 'Cada pin es una ciudad donde se ha usado locate.me, creado solo con la caché anónima de lugares, sin datos de usuario ni fechas.'
+                text: 'Cada pin es una ciudad donde se ha usado locate.me, creado solo con la caché anónima de lugares; al tocarlo se muestran la ciudad y el país.'
             },
             {
-                title: 'Toca para ver la ciudad',
-                text: 'Al tocar un pin se muestran la ciudad y el país; la vista se llena a medida que se usa la app.'
+                title: 'Explora por país',
+                text: 'Los chips de países acercan el mapa a un país y sus ciudades; Todos vuelve al mundo entero.'
             },
             {
                 title: 'Inicio de sesión necesario',
@@ -84,11 +84,11 @@ export const RELEASE_NOTES = {
             },
             {
                 title: 'Épingles de villes anonymes',
-                text: 'Chaque épingle est une ville où locate.me a été utilisé, construite uniquement à partir du cache anonyme des lieux — sans données utilisateur ni horodatage.'
+                text: 'Chaque épingle est une ville où locate.me a été utilisé, construite uniquement à partir du cache anonyme des lieux ; touchez-la pour voir la ville et le pays.'
             },
             {
-                title: 'Touchez pour voir la ville',
-                text: 'Toucher une épingle affiche la ville et le pays ; la vue se remplit au fil de l’utilisation.'
+                title: 'Parcourir par pays',
+                text: 'Les pastilles de pays zooment la carte sur un pays et ses villes ; Tous revient au monde entier.'
             },
             {
                 title: 'Connexion requise',

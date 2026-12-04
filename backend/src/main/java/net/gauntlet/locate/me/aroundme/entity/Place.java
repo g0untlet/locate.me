@@ -86,6 +86,12 @@ public class Place {
     @Column(length = 255)
     String country;
 
+    // Geoapify ISO 3166-1 alpha-2 code, lower case. Lets the world map group by
+    // country independently of the localized `country` label above.
+    @Size(max = 2)
+    @Column(name = "country_code", length = 2)
+    String countryCode;
+
     @Size(max = 64)
     @Column(length = 64)
     String phone;
@@ -250,6 +256,15 @@ public class Place {
 
     public Place country(String country) {
         this.country = country;
+        return this;
+    }
+
+    public String countryCode() {
+        return this.countryCode;
+    }
+
+    public Place countryCode(String countryCode) {
+        this.countryCode = countryCode;
         return this;
     }
 

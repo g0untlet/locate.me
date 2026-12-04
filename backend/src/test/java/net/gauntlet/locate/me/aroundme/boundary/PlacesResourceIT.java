@@ -89,6 +89,7 @@ public class PlacesResourceIT {
         assertThat(geohash).hasSize(9);
         assertThat(countPlaces()).isEqualTo(1);
         assertThat(storedRawJson()).contains("\"place_id\"").contains("\"name\"");
+        assertThat(placeById(PLACE_ID).countryCode()).isEqualTo("de");
     }
 
     @Test
@@ -638,6 +639,7 @@ public class PlacesResourceIT {
                 .add("properties", Json.createObjectBuilder()
                         .add("name", name)
                         .add("country", "Germany")
+                        .add("country_code", "de")
                         .add("city", "Munich")
                         .add("postcode", "81675")
                         .add("street", "Einsteinstraße")

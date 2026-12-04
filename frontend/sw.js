@@ -16,7 +16,7 @@ importScripts('https://storage.googleapis.com/workbox-cdn/releases/7.3.0/workbox
 const SHELL = ['/', '/index.html', '/games/index.html', '/games/breakout/index.html', '/games/backgammon/index.html'];
 const ASSETS = [
     '/app.js?v=0.5.0_rc7_1',
-    '/css/style.css?v=0.5.0_rc7_1',
+    '/css/style.css?v=0.5.0_rc7_2',
     '/games/arcade.css?v=0.5.0_rc6_4',
     '/games/breakout/breakout.css?v=0.5.0_rc6_3', '/games/breakout/breakout.js?v=0.5.0_rc5_1',
     '/games/backgammon/backgammon.css?v=0.5.0_rc6_6', '/games/backgammon/backgammon.js?v=0.5.0_rc6_5',

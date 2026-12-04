@@ -153,6 +153,9 @@
     "history.directionTitle": "Richtung: {direction}",
 
     "world.caption": "Städte, in denen locate.me genutzt wurde",
+    "world.all": "Alle",
+    "world.countries": "Länder",
+    "world.unknownCountry": "Unbekannt",
     "world.loading": "Städte werden geladen…",
     "world.empty": "Noch keine Städte — die Karte füllt sich, sobald locate.me genutzt wird.",
     "world.error": "Die Weltkarte konnte nicht geladen werden.",

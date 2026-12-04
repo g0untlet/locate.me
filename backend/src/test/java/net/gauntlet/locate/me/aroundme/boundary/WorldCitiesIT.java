@@ -36,12 +36,15 @@ class WorldCitiesIT extends AuthTestBase {
     }
 
     @Test
-    void listsOneRoundedPinPerCityFromTheFetchOrigins() {
-        cachePlace("muc-1", "Munich", "Germany", 48.1, 11.5);
-        cachePlace("muc-2", "Munich", "Germany", 48.2, 11.6);
-        cachePlace("ber-1", "Berlin", "Germany", 52.5, 13.4);
-        cachePlace("nowhere-1", "Nowhere", null, 10.0, 20.0);
-        cachePlace("nocity-1", null, "Germany", 48.15, 11.55);
+    void listsOneRoundedPinPerCityAndMergesLocalizedCountryNames() {
+        // Same city and country code, but cached once in English and once in
+        // German: the code-based grouping must produce a single Munich pin.
+        cachePlace("muc-1", "Munich", "Germany", "de", 48.1, 11.5);
+        cachePlace("muc-2", "Munich", "Deutschland", "de", 48.2, 11.6);
+        cachePlace("ber-1", "Berlin", "Germany", "de", 52.5, 13.4);
+        cachePlace("legacy-1", "Reykjavík", "Iceland", null, 64.1, -21.9);
+        cachePlace("nowhere-1", "Nowhere", null, null, 10.0, 20.0);
+        cachePlace("nocity-1", null, "Germany", "de", 48.15, 11.55);
 
         String token = register("tusrworld", PASSWORD, "world@example.test");
 
@@ -50,21 +53,31 @@ class WorldCitiesIT extends AuthTestBase {
                 .then().statusCode(200)
                 .extract().jsonPath().getList("");
 
-        assertThat(cities).hasSize(3);
-        assertThat(cities.get(0)).containsEntry("city", "Berlin").containsEntry("country", "Germany");
-        assertThat(cities.get(1)).containsEntry("city", "Munich").containsEntry("country", "Germany");
+        assertThat(cities).hasSize(4);
+        assertThat(cities.get(0)).containsEntry("city", "Berlin")
+                .containsEntry("country", "Germany")
+                .containsEntry("countryCode", "de");
         // The two Munich rows have different fetch origins: the pin is their
         // mean, rounded to two decimals. It is the fetch origin (48.15/11.55),
         // not the POI position 0/0 written by cachePlace().
+        assertThat(cities.get(1)).containsEntry("city", "Munich")
+                .containsEntry("countryCode", "de");
         assertThat(number(cities.get(1), "latitude")).isCloseTo(48.15, within(0.0001));
         assertThat(number(cities.get(1), "longitude")).isCloseTo(11.55, within(0.0001));
-        // A city without a country is kept and the key is omitted.
-        assertThat(cities.get(2)).containsEntry("city", "Nowhere").doesNotContainKey("country");
+        // A city without any country data is kept and both keys are omitted.
+        assertThat(cities.get(2)).containsEntry("city", "Nowhere")
+                .doesNotContainKey("country")
+                .doesNotContainKey("countryCode");
+        // A legacy row without a code keeps the cached country label; the
+        // countryCode key is omitted instead of serialized as null.
+        assertThat(cities.get(3)).containsEntry("city", "Reykjavík")
+                .containsEntry("country", "Iceland")
+                .doesNotContainKey("countryCode");
     }
 
     @Test
     void requiresALoginToken() {
-        cachePlace("muc-1", "Munich", "Germany", 48.1, 11.5);
+        cachePlace("muc-1", "Munich", "Germany", "de", 48.1, 11.5);
 
         given().when().get("/api/places/cities").then().statusCode(401);
         given().auth().oauth2("not-a-token").when().get("/api/places/cities").then().statusCode(401);
@@ -72,7 +85,8 @@ class WorldCitiesIT extends AuthTestBase {
         given().queryParam("userId", "validUser").when().get("/api/places/cities").then().statusCode(401);
     }
 
-    private void cachePlace(String placeId, String city, String country, double fetchLat, double fetchLon) {
+    private void cachePlace(String placeId, String city, String country, String countryCode,
+                            double fetchLat, double fetchLon) {
         Place place = new Place()
                 .placeId(placeId)
                 .cachedAt(Instant.now())
@@ -83,7 +97,8 @@ class WorldCitiesIT extends AuthTestBase {
                 .fetchLon(fetchLon)
                 .name("Place " + placeId)
                 .city(city)
-                .country(country);
+                .country(country)
+                .countryCode(countryCode);
         QuarkusTransaction.requiringNew().run(() -> this.em.persist(place));
     }
 

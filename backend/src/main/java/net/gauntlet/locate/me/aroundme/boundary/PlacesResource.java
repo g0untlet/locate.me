@@ -148,6 +148,9 @@ public class PlacesResource {
         if (city.country() != null) {
             builder.add("country", city.country());
         }
+        if (city.countryCode() != null) {
+            builder.add("countryCode", city.countryCode());
+        }
         return builder.build();
     }
 }

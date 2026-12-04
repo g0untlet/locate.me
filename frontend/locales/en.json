@@ -153,6 +153,9 @@
     "history.directionTitle": "Direction: {direction}",
 
     "world.caption": "Cities where locate.me has been used",
+    "world.all": "All",
+    "world.countries": "Countries",
+    "world.unknownCountry": "Unknown",
     "world.loading": "Loading cities…",
     "world.empty": "No cities yet — the map fills up as locate.me is used.",
     "world.error": "The world map could not be loaded.",
