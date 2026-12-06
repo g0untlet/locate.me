@@ -401,7 +401,7 @@ Geoapify `place_id`; re-fetching the same POI updates the row.
 | `postcode` String | `postcode` | VARCHAR(32) | |
 | `city` String | `city` | VARCHAR(255) | |
 | `country` String | `country` | VARCHAR(255) | localized Geoapify country name (language of the fetch) |
-| `countryCode` String | `country_code` | VARCHAR(2) | Geoapify ISO 3166-1 alpha-2 code, lower case, `null` for legacy rows; normalised/validated in `Places.toPlace` — groups the world map by country regardless of the localized name |
+| `countryCode` String | `country_code` | VARCHAR(2) | Geoapify ISO 3166-1 alpha-2 code, lower case, `null` for legacy rows; normalised/validated in `Places.toPlace` and backfilled from `raw_json` by `V9` — groups the world map by country regardless of the localized name |
 | `phone` String | `phone` | VARCHAR(64) | |
 | `website` String | `website` | VARCHAR(512) | |
 | `openingHours` String | `opening_hours` | VARCHAR(512) | |
@@ -514,7 +514,15 @@ Since 0.4.0 the schema is managed by **Flyway** (`quarkus-flyway`); Hibernate ru
   - `V8__add_country_code_to_places.sql` — nullable `places.country_code VARCHAR(2)`
     (Geoapify ISO 3166-1 alpha-2, lower case). Used to group the anonymous world map
     by country independently of the localized `country` label; rows written before
-    the migration are filled by their next upsert.
+    the migration are backfilled by `V9` from `raw_json` (or by their next upsert
+    when no usable payload exists).
+  - `V9__backfill_places_country_code.sql` — fills `places.country_code` for rows
+    cached before V8 from the stored Geoapify `raw_json`. H2 2.4.240 has no JSON
+    path functions (`JSON_VALUE`/`JSON_QUERY`), so the migration extracts the value
+    with a conservative regex (`REGEXP_SUBSTR`/`REGEXP_LIKE` on the CLOB); it never
+    parses JSON, only touches `NULL`/empty codes (idempotent, never overwrites) and
+    skips anything that is not exactly two ASCII letters. Rows without a match keep
+    the country-name fallback.
 - **Existing databases** (DEV/PROD, already populated): on the first 0.4.0 start Flyway
   baselines them at version 1 (`quarkus.flyway.baseline-on-migrate=true`,
   `quarkus.flyway.baseline-version=1`). `V1__baseline.sql` is skipped and existing data is
