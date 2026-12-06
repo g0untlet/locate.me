@@ -3,18 +3,16 @@
 Planned work only, grouped by area. When an item is implemented, add its row to
 [`changelog.md`](./changelog.md) and delete the item here in the same change.
 
-State: backend 0.5.0 is live on PROD in legacy mode (2026-12-05; schema V8,
-JWT key pair provisioned, 38 legacy accounts imported, claim gate closed).
-The PROD frontend is still 0.4.5. Suggested order: frontend 0.5.0 release →
-claim/cutover (slice 3) → slice 2 → slice 4.
+State: backend 0.5.0 is live on PROD in legacy mode (2026-12-05; schema V9
+since 2026-12-06, JWT key pair provisioned, 38 legacy accounts imported, claim
+gate closed). Flyway V9 (`places.country_code` backfill) is applied on DEV and
+PROD and the world-map data is complete. The DEV smoke test of frontend
+0.5.0_rc7 (including the World tab and all four languages) passed on
+2026-12-06. The PROD frontend is still 0.4.5. Suggested order: frontend 0.5.0
+release → claim/cutover (slice 3) → slice 2 → slice 4.
 
 ## Frontend
 
-- [ ] **DEV acceptance of frontend 0.5.0_rc7** (pending): auth gate (claim,
-  login, register, demo), 401/expiry, Settings id saved on blur/Enter/hide,
-  What's New, the Locate greeting with the account nickname, Arcade and
-  Backgammon, Breakout's community high score (submit + offline dashes) and the
-  World map view (pins, filter, drill-down) against the 0.5.0 backend.
 - [ ] **Frontend 0.5.0 release build**: after acceptance, drop the `_rcX`
   suffix from `APP_VERSION` and `RELEASE_NOTES.version`, set the final
   `APP_BUILD`, bump every changed `?v=` in `frontend/index.html` and the
@@ -40,9 +38,9 @@ claim/cutover (slice 3) → slice 2 → slice 4.
 
 ## Backend
 
-- [ ] **Slice 4 — email-based password reset**: `V9__create_password_reset_tokens`
-  (`V8` is taken by the places country code), hashed single-use tokens with a
-  30-minute expiry, `quarkus-mailer` SMTP delivery, implement
+- [ ] **Slice 4 — email-based password reset**: `V10__create_password_reset_tokens`
+  (`V8` is the places country code, `V9` its backfill), hashed single-use tokens
+  with a 30-minute expiry, `quarkus-mailer` SMTP delivery, implement
   `/auth/password-reset/*`, frontend reset page. Until this ships, the only
   recovery is the admin reset, which creates a password the admin knows and
   must hand over out of band.

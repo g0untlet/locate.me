@@ -28,7 +28,7 @@
 - Saved locations are stored in a history.
 - The history can be viewed as a list or on a map.
 - Users can delete locations from their history.
-- The list can be filtered by a single predefined tag (single-select chips) and/or a free-text search over the address and the comment; the two combine with AND and apply to the list and the map alike. A chip in the collapsed filter header shows the active filter(s) and clears tag and text in one tap, and only appears while a filter is set.
+- The list can be filtered by a single tag (single-select chips) that is actually set on the loaded entries and/or a free-text search over the address and the comment; the two combine with AND and apply to the list and the map alike. The tag chips are derived from the entries every time they are loaded — canonical order (`HOME`, `WORK`, …), legacy/custom tags included and matched case-insensitively — and the TAG row is hidden when no entry carries a tag; deleting an entry updates the chips, and if the active tag disappears the filter is cleared. A chip in the collapsed filter header shows the active filter(s) and clears tag and text in one tap, and only appears while a filter is set.
 - For each saved location, the straight-line distance and the estimated travel times for walking, biking and driving are displayed.
 
 ### 1.4. Weather Information
