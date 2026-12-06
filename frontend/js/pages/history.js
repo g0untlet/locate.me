@@ -594,6 +594,21 @@ function buildHistoryCard(pos, index, activeUserId, listContainer, { checkBacken
                     });
                     updateHistoryBadge(remainingCards.length);
 
+                    // The available tag chips follow the remaining entries. If
+                    // the active tag disappeared with the deleted card, drop the
+                    // filter so the remaining cards are not left hidden.
+                    const remainingTags = usedHistoryTags(
+                        [...remainingCards].map(remainingCard => remainingCard._pos));
+                    renderHistoryTagChips(remainingTags);
+
+                    const activeTag = getHistoryFilter().tag;
+                    if (activeTag && !remainingTags.some(tag => tag.toLowerCase() === activeTag.toLowerCase())) {
+                        resetSearchBar();
+                        if (remainingCards.length > 0) {
+                            applyFilter({ tag: '', text: '' });
+                        }
+                    }
+
                     if (remainingCards.length === 0) {
                         listContainer.innerHTML = `<div style="text-align:center; width:100%; color:var(--text-muted); font-size:0.9rem; padding:20px 0;">${t('history.noLocations', { userId: activeUserId })}</div>`;
                     }
@@ -675,9 +690,9 @@ function initPullToRefresh(deps) {
     }
 
     page.addEventListener('touchstart', (e) => {
-        // Map-View: Pull-to-Refresh aus, damit Pinch-Zoom/Pan der Leaflet-Karte
-        // keinen Reload auslöst. In der List-View bleibt PTR aktiv.
-        if (getCurrentHistoryView() === 'map') return;
+        // Map/World view: Pull-to-Refresh aus, damit Pinch-Zoom/Pan der
+        // Leaflet-Karte keinen Reload auslöst. Nur in der List-View aktiv.
+        if (getCurrentHistoryView() !== 'list') return;
         if (refreshing) return;
         if (list.scrollTop > 0) return;
         startY  = e.touches[0].clientY;
@@ -685,7 +700,7 @@ function initPullToRefresh(deps) {
     }, { passive: true });
 
     page.addEventListener('touchmove', (e) => {
-        if (getCurrentHistoryView() === 'map') return;
+        if (getCurrentHistoryView() !== 'list') return;
         if (!pulling || refreshing) return;
         const pullY = e.touches[0].clientY - startY;
         if (pullY <= 0) { pulling = false; return; }
@@ -762,6 +777,57 @@ function getSelectedHistoryTag() {
     return selected ? selected.getAttribute('data-tag') : '';
 }
 
+/**
+ * Distinct tags actually present on the loaded positions, in the saver's
+ * canonical order (PREDEFINED_TAGS), followed by legacy/custom tags sorted
+ * alphabetically. Comparison is case-insensitive; predefined values keep their
+ * canonical upper-case spelling (a legacy "home" row shows as HOME), unknown
+ * values are shown exactly as stored.
+ */
+function usedHistoryTags(data) {
+    const byKey = new Map();
+    (data || []).forEach(pos => {
+        const raw = String((pos && pos.tag) || '').trim();
+        if (!raw) return;
+        const canonical = PREDEFINED_TAGS.find(tag => tag.toLowerCase() === raw.toLowerCase()) || raw;
+        if (!byKey.has(canonical.toLowerCase())) byKey.set(canonical.toLowerCase(), canonical);
+    });
+
+    const predefined = PREDEFINED_TAGS.filter(tag => byKey.has(tag.toLowerCase()));
+    const extra = [...byKey.values()]
+        .filter(tag => !PREDEFINED_TAGS.some(predefinedTag => predefinedTag.toLowerCase() === tag.toLowerCase()))
+        .sort((a, b) => a.localeCompare(b));
+    return predefined.concat(extra);
+}
+
+/**
+ * Rebuilds the tag chips from `tags` and hides the whole TAG row when the
+ * loaded entries carry none. A selection that still exists survives the
+ * rebuild (used after a deletion); a normal fetch calls resetSearchBar()
+ * afterwards, which clears it as before.
+ */
+function renderHistoryTagChips(tags) {
+    const tagsEl = document.getElementById('history-filter-tags');
+    if (!tagsEl) return;
+
+    const selected = getSelectedHistoryTag().toLowerCase();
+    tagsEl.innerHTML = '';
+    tags.forEach(tag => {
+        const chip = document.createElement('button');
+        chip.type = 'button';
+        chip.className = 'tag-chip';
+        chip.setAttribute('data-tag', tag);
+        chip.textContent = tag;
+        if (selected && tag.toLowerCase() === selected) {
+            chip.classList.add('tag-chip--selected');
+        }
+        tagsEl.appendChild(chip);
+    });
+
+    const row = document.getElementById('history-filter-tag-row');
+    if (row) row.classList.toggle('hidden', tags.length === 0);
+}
+
 function ensureSearchBar() {
     if (document.getElementById('history-search-bar')) return;
 
@@ -796,7 +862,7 @@ function ensureSearchBar() {
         </div>
         <div class="save-options-body">
             <div class="save-options-inner">
-                <div class="save-options-row">
+                <div class="save-options-row" id="history-filter-tag-row">
                     <span class="label">${t('label.tag')}</span>
                     <div id="history-filter-tags" class="tag-chips"></div>
                 </div>
@@ -842,15 +908,9 @@ function ensureSearchBar() {
     });
 
     // Tag-Chips (Single-Select wie im Locate-Save-Screen): aktiven Chip
-    // erneut antippen, um den Tag-Filter zu entfernen.
-    PREDEFINED_TAGS.forEach(tag => {
-        const chip = document.createElement('button');
-        chip.type = 'button';
-        chip.className = 'tag-chip';
-        chip.setAttribute('data-tag', tag);
-        chip.textContent = tag;
-        tagsEl.appendChild(chip);
-    });
+    // erneut antippen, um den Tag-Filter zu entfernen. Die Chips selbst werden
+    // aus den tatsächlich gesetzten Tags der geladenen Einträge erzeugt
+    // (renderHistoryTagChips), nicht aus der vollständigen Tag-Liste.
 
     // Liest die UI-Steuerungen aus, schreibt sie in den State (Map-View liest
     // denselben State), wendet den Filter an und aktualisiert die Summary.
@@ -997,6 +1057,9 @@ export function fetchAndRenderHistory(deps) {
                     listContainer.innerHTML = `<div style="text-align:center; width:100%; color:var(--text-muted); font-size:0.9rem; padding:20px 0;">${t('history.noLocations', { userId: activeUserId })}</div>`;
                     updateHistoryBadge(0);
                     setHistoryMapData([]);
+                    // A bar created by an earlier render must not keep stale chips.
+                    renderHistoryTagChips([]);
+                    resetSearchBar();
                     return;
                 }
 
@@ -1017,8 +1080,10 @@ export function fetchAndRenderHistory(deps) {
                     }
                 });
 
-                // Suchfeld einmalig anlegen, Term nach Reload zurücksetzen
+                // Suchfeld einmalig anlegen; Tag-Chips nur für tatsächlich
+                // gesetzte Tags, Term nach Reload zurücksetzen.
                 ensureSearchBar();
+                renderHistoryTagChips(usedHistoryTags(data));
                 resetSearchBar();
 
                 // Seed the live origin with the fix this render used, so the

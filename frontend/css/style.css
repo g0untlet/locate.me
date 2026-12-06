@@ -2396,6 +2396,7 @@ html.i18n-loading .app-container {
     width: 100%;
     margin-bottom: 12px;
     flex-shrink: 0;
+    flex-wrap: wrap;
 }
 
 .view-toggle-btn {
@@ -2445,6 +2446,149 @@ html.i18n-loading .app-container {
     overflow: hidden;
     border: 1px solid var(--border-color);
     min-height: 300px;
+}
+
+/* ==========================================================================
+   World Map (History -> World)
+   Anonymous city pins in a bounded map card, with localized country chips
+   below; the state panel (loading / empty / error / login) is an overlay so
+   the map container keeps its size.
+   ========================================================================== */
+.world-view {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    width: 100%;
+    flex: 1;
+    min-height: 300px;
+}
+
+.world-caption {
+    margin: 0;
+    font-size: 0.75rem;
+    color: var(--text-muted);
+    text-align: center;
+    flex-shrink: 0;
+}
+
+/* Country chips: wrapping grid below the map card; scrolls if a user has many. */
+.world-countries {
+    display: flex;
+    flex-wrap: wrap;
+    align-content: flex-start;
+    gap: 6px;
+    width: 100%;
+    flex: 0 1 auto;
+    min-height: 0;
+    max-height: 30vh;
+    padding-block: 2px;
+    overflow-y: auto;
+    overscroll-behavior-y: contain;
+    scrollbar-width: thin;
+}
+
+.world-country-chip {
+    display: inline-flex;
+    align-items: center;
+    flex-shrink: 0;
+    padding: 5px 12px;
+    font-size: 0.75rem;
+    font-weight: 600;
+    line-height: 1.2;
+    white-space: nowrap;
+    color: var(--text-muted);
+    background-color: var(--card-bg);
+    border: 1px solid var(--border-color);
+    border-radius: 999px;
+    cursor: pointer;
+    transition: var(--transition);
+}
+
+.world-country-chip:hover {
+    color: var(--text-color);
+    background-color: var(--surface-subtle);
+}
+
+.world-country-chip--active,
+.world-country-chip--active:hover {
+    color: var(--primary-color);
+    background-color: var(--primary-tint);
+    border-color: var(--primary-color);
+}
+
+.world-country-chip:focus-visible {
+    outline: 2px solid var(--primary-color);
+    outline-offset: 1px;
+}
+
+.world-stage {
+    position: relative;
+    flex: 1 1 auto;
+    min-height: 280px;
+    /* The world at zoom 0 is ~256 px square: a bounded card keeps it from
+       floating in a tall empty box, and the country grid below uses the rest. */
+    max-height: 380px;
+    border-radius: 12px;
+    overflow: hidden;
+    border: 1px solid var(--border-color);
+}
+
+.world-map {
+    position: absolute;
+    inset: 0;
+}
+
+/* The full world at zoom 0 does not fill a tall container: blend the
+   letterboxing into the app instead of Leaflet's default grey. */
+.world-map.leaflet-container {
+    background: var(--bg-color);
+}
+
+.world-state {
+    position: absolute;
+    inset: 0;
+    z-index: 1000;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 12px;
+    padding: 24px;
+    text-align: center;
+    background: var(--bg-color);
+    color: var(--text-muted);
+}
+
+.world-state-text {
+    max-width: 280px;
+    font-size: 0.9rem;
+    line-height: 1.4;
+}
+
+.world-state-btn {
+    padding: 8px 18px;
+    font-size: 0.82rem;
+    font-weight: 600;
+    color: white;
+    background-color: var(--primary-color);
+    border: none;
+    border-radius: 8px;
+    cursor: pointer;
+    transition: var(--transition);
+}
+
+.world-state-btn:hover {
+    background-color: var(--primary-hover);
+}
+
+/* City pin: a small dot, deliberately unlike the numbered history pins. */
+.world-pin {
+    width: 14px;
+    height: 14px;
+    border-radius: 50%;
+    background-color: var(--primary-color);
+    border: 2px solid var(--card-bg);
+    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.35);
 }
 
 /* Leaflet popup customisation */
@@ -2707,9 +2851,9 @@ html.i18n-loading .app-container {
     stroke: currentColor;
 }
 
-/* Suchfeld ausblenden wenn Map-View aktiv (history-map nicht hidden) */
-#history-map:not(.hidden) ~ * .history-search-bar,
-#page-history:has(#history-map:not(.hidden)) .history-search-bar {
+/* Hide the history filter outside the list view (map and world) */
+#page-history:has(#history-map:not(.hidden)) .history-search-bar,
+#page-history:has(#world-view:not(.hidden)) .history-search-bar {
     display: none;
 }
 

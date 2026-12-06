@@ -130,6 +130,7 @@
 
     "history.list": "List",
     "history.map": "Map",
+    "history.world": "World",
     "history.maps": "Maps",
     "history.share": "Share",
     "history.delete": "Delete",
@@ -150,6 +151,17 @@
     "history.estimatedTime": "Estimated {mode}",
     "history.timeAria": "{mode}: {time}",
     "history.directionTitle": "Direction: {direction}",
+
+    "world.caption": "Cities where locate.me has been used",
+    "world.all": "All",
+    "world.countries": "Countries",
+    "world.unknownCountry": "Unknown",
+    "world.loading": "Loading cities…",
+    "world.empty": "No cities yet — the map fills up as locate.me is used.",
+    "world.error": "The world map could not be loaded.",
+    "world.retry": "Retry",
+    "world.loginRequired": "Log in to see where locate.me has been used.",
+    "world.loginAction": "Log in",
 
     "travel.walk": "walking time",
     "travel.bike": "biking time",

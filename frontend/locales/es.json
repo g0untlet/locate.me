@@ -130,6 +130,7 @@
 
     "history.list": "Lista",
     "history.map": "Mapa",
+    "history.world": "Mundo",
     "history.maps": "Mapa",
     "history.share": "Compartir",
     "history.delete": "Eliminar",
@@ -150,6 +151,17 @@
     "history.estimatedTime": "Tiempo estimado ({mode})",
     "history.timeAria": "{mode}: {time}",
     "history.directionTitle": "Dirección: {direction}",
+
+    "world.caption": "Ciudades donde se ha usado locate.me",
+    "world.all": "Todos",
+    "world.countries": "Países",
+    "world.unknownCountry": "Desconocido",
+    "world.loading": "Cargando ciudades…",
+    "world.empty": "Aún no hay ciudades: el mapa se llena a medida que se usa locate.me.",
+    "world.error": "No se pudo cargar el mapa mundial.",
+    "world.retry": "Reintentar",
+    "world.loginRequired": "Inicia sesión para ver dónde se ha usado locate.me.",
+    "world.loginAction": "Iniciar sesión",
 
     "travel.walk": "a pie",
     "travel.bike": "en bicicleta",

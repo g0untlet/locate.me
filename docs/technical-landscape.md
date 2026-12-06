@@ -96,7 +96,7 @@ Browser (PWA) --HTTPS--> Caddy2 --/api--> Quarkus REST (Boundary /api)
 | `js/api.js` | Fetch wrappers for all REST endpoints; adds the bearer token, keeps `?userId=` as the service-worker cache key and turns a 401 into the session-expired event; the public auth endpoints never send a token |
 | `js/state.js` | Central mutable state (maps, cached fix, history data) |
 | `js/utils.js` | Formatting helpers (relative/weekday dates, address, weather text/icons, UV level, elevation, travel-time formatting + walk/bike/drive icons), the shared place-detail renderer (`buildPlaceInfoRows` — phone/website/opening hours/wheelchair rows used by the saver card, the places-list accordion and the History card) plus `escapeHtml`, and compass helpers (`bearingDegrees`, `compassPoint`, `directionShort`, `directionName` — client-side port of the backend `Geoboxing`, localizes the 8-point direction; `arrowRotation`/`shortestPathRotation` for heading-relative arrow angles; `distanceMeters` haversine for the live-movement gate) |
-| `js/ui/` | Reusable UI: `status.js`, `badge.js`, `toast.js`, `map.js` (Leaflet wrapper), `install.js` (PWA install banner / iOS hint), `compass.js` (shared device-heading source: `deviceorientation` + `deviceorientationabsolute` with tilt-compensated `computeYawDeg`, `subscribeHeading`/`getHeading`/`hasHeading`, `requestHeadingPermission` for the iOS motion-sensor gate), `release-notes.js` (once-per-version “What's new” dialog with first-launch and install-banner guards) |
+| `js/ui/` | Reusable UI: `status.js`, `badge.js`, `toast.js`, `map.js` (Leaflet wrapper), `world.js` (anonymous World map: own Leaflet instance, rounded city pins with escaped "City, Country" popups, localized country chips (`Intl.DisplayNames`, code-based grouping with cached-name/Unknown fallbacks), country filter + fit, loading/empty/error/login overlay, feature flag + login handling), `install.js` (PWA install banner / iOS hint), `compass.js` (shared device-heading source: `deviceorientation` + `deviceorientationabsolute` with tilt-compensated `computeYawDeg`, `subscribeHeading`/`getHeading`/`hasHeading`, `requestHeadingPermission` for the iOS motion-sensor gate), `release-notes.js` (once-per-version “What's new” dialog with first-launch and install-banner guards) |
 | `js/pages/` | Screens: `locate.js`, `history.js`, `settings.js`, `auth.js` (claim/login/register/demo gate; deps injected) |
 | `games/` | Hidden Arcade hub (`index.html`, `arcade.css`), linked from Settings → VERSION; cabinet cards for Breakout and Backgammon, theme handoff to the game pages |
 | `games/breakout/` | Standalone Breakout easter egg (`index.html`, `breakout.js`, `breakout.css`), linked from the Arcade hub; imports nothing from the app, reads `userId` / `locate-me.auth` directly and calls the game highscore endpoint (GET on start, POST on a new best) best-effort — dashes on failure — while keeping a local fallback high score |
@@ -141,7 +141,7 @@ when a bearer token is present.
 
 | Storage | Usage |
 |------------------|---------|
-| Local Storage | `userId` (active user), `theme` (light/dark), `locate-me.auth` (`{token, userId, expiresAt}` bearer session), `locate-me.profile` (`{userId, name}` cached display name, only trusted for the active identity), `lang`, release-notes/install flags, `locate.me.lastFix.<userId>`, and the games' own `locate-me.breakout.highscore` / `locate-me.breakout.muted` and `locate-me.backgammon.highscore` / `locate-me.backgammon.muted` (high scores are offline fallbacks once the backend answered) |
+| Local Storage | `userId` (active user), `theme` (light/dark), `locate-me.auth` (`{token, userId, expiresAt}` bearer session), `locate-me.profile` (`{userId, name}` cached display name, only trusted for the active identity), `locate-me.worldMap` (last known World-tab feature flag), `lang`, release-notes/install flags, `locate.me.lastFix.<userId>`, and the games' own `locate-me.breakout.highscore` / `locate-me.breakout.muted` and `locate-me.backgammon.highscore` / `locate-me.backgammon.muted` (high scores are offline fallbacks once the backend answered) |
 
 ---
 
@@ -216,10 +216,10 @@ net.gauntlet.locate.me
 |----------|----------|
 | `Positions` | Orchestrates enrich (preview: geocoding + current weather + short hourly forecast assembly) and persist-only create, delete, queries and per-user counts; sole `EntityManager` access. The address label is composed from the Nominatim address parts (road + house number, city with `town`/`village`/`municipality` fallback, country), so POI names from the geocoding response never reach the client; Nominatim's `name` is not stored as `osmName` (that field is reserved for user-picked Geoapify places) |
 | `DistanceCalculator` | Haversine distance + walking/biking/driving time estimation (static util). Walking and biking use a fixed speed × circuity factor; driving uses a continuous speed curve that ramps from city speed (22 km/h) to cruise speed (90 km/h) over the trip length (24 km scale), plus a start/stop cost and a congestion allowance on top of free-flow routing — no distance bands, so the estimate is strictly monotone |
-| `SystemInfo` | Application metadata (artifactId, version, startupTime) |
+| `SystemInfo` | Application metadata (artifactId, version, startupTime) plus the `features` block the frontend uses to render feature-gated UI (`worldMap` ← `world.map.enabled`) |
 | `GeocodingClient` | MicroProfile REST client → Nominatim reverse geocoding (`format`, `zoom`, `layer` configurable) |
 | `WeatherClient` | MicroProfile REST client → Open-Meteo forecast (current + `hourly`, `forecast_hours`, `timezone`) |
-| `Places` | Cache-first lookup: geoboxing query (cache hit) or one Geoapify fetch per `\|`-separated category group + combined upsert (miss); discards features without a usable Geoapify name; deduplicates by place ID and sorts by distance; cache-entry count; sole `EntityManager` access for places |
+| `Places` | Cache-first lookup: geoboxing query (cache hit) or one Geoapify fetch per `\|`-separated category group + combined upsert (miss); discards features without a usable Geoapify name; deduplicates by place ID and sorts by distance; cache-entry count; world-map aggregate (`worldCities`: `(city, COALESCE(countryCode, country))` → mean `fetchLat`/`fetchLon`, `MAX(countryCode)`, rounded, min-places threshold, merges localized country-name variants of the same city); sole `EntityManager` access for places |
 | `GeoapifyPlacesClient` | MicroProfile REST client → Geoapify Places API (`/v2/places`) |
 | `Geoboxing` | Bounding-box spans (`deltaLat`/`deltaLon`) + haversine distance (static util) |
 | `ClientLanguage` | `Accept-Language` → lowercased 2-letter ISO-639-1 code (static util) |
@@ -241,7 +241,7 @@ net.gauntlet.locate.me
 | `PositionsResource` | REST `/positions`: create, delete, list, current, stats (admin); identity via `CurrentUser` (token subject, demo or unmigrated legacy id); delete is ownership-checked; adminKey check via `AdminKeyVerifier` |
 | `SystemBoundary` | REST `/system` → `/info` |
 | `DatabaseHealthCheck` | SmallRye readiness check (`SELECT 1`) |
-| `PlacesResource` | REST `/places`: GET list (cache-first or grouped Geoapify fetch) and stats (admin); identity via `CurrentUser`; adminKey check via `AdminKeyVerifier`; adds response-only `distance` |
+| `PlacesResource` | REST `/places`: GET list (cache-first or grouped Geoapify fetch), stats (admin) and cities (world map, a city-level aggregate that requires a login token, `pwa-standard`, 404 while the feature is off); identity via `CurrentUser`; adminKey check via `AdminKeyVerifier`; adds response-only `distance` |
 | `AuthResource` | REST `/auth`: register, login, legacy claim, migration-status; password-reset endpoints are 501 placeholders; rate limiting via `AuthRateLimits` |
 | `UsersResource` | REST `/users`: self-service `/me` (profile, password, recovery email) requires a token; `/users[/{userId}]` CRUD requires ADMIN |
 | `GameScoresResource` | REST `/games/{game}/highscore`: public GET (personal + community view), POST records the caller's best via `CurrentUser` (token, demo or unmigrated legacy id) and returns the refreshed views; nickname resolved through `UserAccounts.displayName` with `anonymous` fallback; `pwa-standard` / `pwa-critical` buckets |
@@ -277,7 +277,7 @@ Common errors: 400 invalid/missing `userId` or body; 401 unknown user, migrated 
 
 ## SystemBoundary (`/system`)
 
-| GET | `/api/system/info` | 200 `{artifactId, version, startupTime}` — deliberately **not** rate-limited so the frontend health/status probe never trips a 429 |
+| GET | `/api/system/info` | 200 `{artifactId, version, startupTime, features:{worldMap}}` — deliberately **not** rate-limited so the frontend health/status probe never trips a 429; `features.worldMap` mirrors `world.map.enabled` and drives the History tab visibility |
 
 ## PlacesResource (`/places`)
 
@@ -285,8 +285,9 @@ Common errors: 400 invalid/missing `userId` or body; 401 unknown user, migrated 
 |----------|----------|----------|
 | GET | `/api/places?userId=&lat=&lon=` | 200 places cached around the coordinate, served nearest-first; the `Accept-Language` header (optional) selects the Geoapify `lang`; cache-first lookup via a geoboxing box (`aroundme.cache-radius`), one Geoapify request per category group + combined upsert on cache miss; each place includes a response-only `distance` (meters) and `direction` (8-point compass `N/NE/E/SE/S/SW/W/NW`, empty when distance < 1 m) |
 | GET | `/api/places/stats?adminKey=` | 200 `{"count", "perCity":[{"city", "places"}, ...]}` — places-cache entry count plus per-city breakdown (`perCity` ordered by `city`; places without a city count toward `count` but are omitted from `perCity`); requires `adminKey` == `admin.key` (env `ADMIN_KEY`), otherwise 401; **not** rate-limited |
+| GET | `/api/places/cities` | 200 `[{"city", "country?", "countryCode?", "latitude", "longitude"}, ...]` — world map: one rounded pin per `(city, country-code-or-name)` at the mean fetch origin of its cache rows (rounded to `world.map.coordinate-decimals`, 2 ≈ 1 km), city-less rows skipped, `country`/`countryCode` omitted when absent, no user/timestamp/count; ordered by city; requires a **login token** (`@Authenticated`; demo and unmigrated legacy ids → 401); `pwa-standard`; 404 while `world.map.enabled=false` |
 
-Common errors: 400 invalid/missing `userId` or `lat`/`lon`; 401 unknown user or migrated account without a token (or invalid/missing `adminKey` on `/stats`); 429 per-user rate limit exceeded (`pwa-standard`: reads) — `Retry-After` header + JSON body `{"error":"TOO_MANY_REQUESTS","status":429}`; 503 Geoapify unavailable (all category-group requests failed).
+Common errors: 400 invalid/missing `userId` or `lat`/`lon`; 401 unknown user or migrated account without a token (or invalid/missing `adminKey` on `/stats`), and on `/cities` any request without a valid login token (the demo user and unmigrated legacy ids included); 404 on `/cities` while `world.map.enabled=false`; 429 per-user rate limit exceeded (`pwa-standard`: reads) — `Retry-After` header + JSON body `{"error":"TOO_MANY_REQUESTS","status":429}`; 503 Geoapify unavailable (all category-group requests failed).
 
 ## AuthResource (`/auth`, public)
 
@@ -399,7 +400,8 @@ Geoapify `place_id`; re-fetching the same POI updates the row.
 | `houseNumber` String | `house_number` | VARCHAR(64) | |
 | `postcode` String | `postcode` | VARCHAR(32) | |
 | `city` String | `city` | VARCHAR(255) | |
-| `country` String | `country` | VARCHAR(255) | |
+| `country` String | `country` | VARCHAR(255) | localized Geoapify country name (language of the fetch) |
+| `countryCode` String | `country_code` | VARCHAR(2) | Geoapify ISO 3166-1 alpha-2 code, lower case, `null` for legacy rows; normalised/validated in `Places.toPlace` and backfilled from `raw_json` by `V9` — groups the world map by country regardless of the localized name |
 | `phone` String | `phone` | VARCHAR(64) | |
 | `website` String | `website` | VARCHAR(512) | |
 | `openingHours` String | `opening_hours` | VARCHAR(512) | |
@@ -473,7 +475,7 @@ DEV/tests: in-memory (`jdbc:h2:mem:locator_dev`, `jdbc:h2:mem:locator_test`). Cr
 | Table | Purpose |
 |---------|---------|
 | `positions` | All saved positions |
-| `places` | Deduplicated cache of Geoapify POIs (keyed by place_id) |
+| `places` | Deduplicated cache of Geoapify POIs (keyed by place_id), incl. the ISO country code used by the world map |
 | `users` | Normal user accounts and their authentication state |
 | `user_roles` | Roles per account (element collection; cascades on user deletion) |
 | `game_highscores` | Personal best per `(user_id, game)`; the community best is derived from these rows |
@@ -509,6 +511,18 @@ Since 0.4.0 the schema is managed by **Flyway** (`quarkus-flyway`); Hibernate ru
     `(user_id, game)` constraint and `idx_game_highscores_game_score (game, score)`;
     no FK to `users` (demo and legacy scores, account deactivation). `game` is a
     plain text key, so more games need no further migration.
+  - `V8__add_country_code_to_places.sql` — nullable `places.country_code VARCHAR(2)`
+    (Geoapify ISO 3166-1 alpha-2, lower case). Used to group the anonymous world map
+    by country independently of the localized `country` label; rows written before
+    the migration are backfilled by `V9` from `raw_json` (or by their next upsert
+    when no usable payload exists).
+  - `V9__backfill_places_country_code.sql` — fills `places.country_code` for rows
+    cached before V8 from the stored Geoapify `raw_json`. H2 2.4.240 has no JSON
+    path functions (`JSON_VALUE`/`JSON_QUERY`), so the migration extracts the value
+    with a conservative regex (`REGEXP_SUBSTR`/`REGEXP_LIKE` on the CLOB); it never
+    parses JSON, only touches `NULL`/empty codes (idempotent, never overwrites) and
+    skips anything that is not exactly two ASCII letters. Rows without a match keep
+    the country-name fallback.
 - **Existing databases** (DEV/PROD, already populated): on the first 0.4.0 start Flyway
   baselines them at version 1 (`quarkus.flyway.baseline-on-migrate=true`,
   `quarkus.flyway.baseline-version=1`). `V1__baseline.sql` is skipped and existing data is
@@ -778,7 +792,7 @@ config namespace `quarkus.rate-limiter.*`) throttles requests **per user** to pr
 the backend from request flooding (e.g. a misbehaving client or a scripted attack).
 
 - **Buckets** — `pwa-standard` (reads: `GET /positions`, `GET /positions/current`,
-  `GET /places`, `GET /games/{game}/highscore`) and `pwa-critical` (writes/deletes:
+  `GET /places`, `GET /places/cities`, `GET /games/{game}/highscore`) and `pwa-critical` (writes/deletes:
   `POST /positions`, `DELETE /positions/{id}`, `POST /games/{game}/highscore`). Both
   are `shared=true` pools keyed by
   `UserIdIdentityResolver`: the verified token subject when authenticated, otherwise
@@ -990,6 +1004,9 @@ is rotated.
 | `aroundme.exclude-categories` | Comma-separated secondary POI categories to exclude (e.g. `playground`); applied on cache hits and fresh fetches |
 | `aroundme.max-places` | Maximum number of places returned per category group (default 20); total response cap = value × number of groups. `geoapify.limit` still controls the Geoapify fetch / cache size per group |
 | `aroundme.read-from-cache` | `false` (default) — every request fetches fresh from Geoapify, the H2 cache is still written but never read; `true` restores the cache-first geoboxing lookup (`Places.findNear`) |
+| `world.map.enabled` (`${WORLD_MAP_ENABLED:true}`) | Gates the anonymous World map: hides the History tab (`/system/info` → `features.worldMap`) **and** makes `GET /api/places/cities` answer 404, so the aggregate is unreadable while the feature is off |
+| `world.map.min-places` | Minimum number of cached places a city needs to appear on the world map (default 1); higher values suppress one-off drive-by entries (`HAVING COUNT(p) >= n`) |
+| `world.map.coordinate-decimals` | Decimals the world-map pin coordinates are rounded to (default 2 ≈ 1 km); the mean fetch origin is rounded in Java with `BigDecimal.HALF_UP` |
 | `quarkus.rate-limiter.buckets.pwa-standard.*` | Read bucket: `limits[0].permitted-uses=10`, `limits[0].period=30s`, `identity-resolver` (`security.UserIdIdentityResolver`), `shared=true` |
 | `quarkus.rate-limiter.buckets.pwa-critical.*` | Write/delete bucket: `limits[0].permitted-uses=5`, `limits[0].period=30s`, `identity-resolver` (same), `shared=true` |
 | `external-api.geoapify.requests`, `external-api.geoapify.period-seconds` | Global Geoapify bucket (default 2 calls/s; Geoapify allows 3/s per API key) |

@@ -24,6 +24,9 @@ public class SystemInfo {
     @ConfigProperty(name = "quarkus.application.version", defaultValue = "unknown")
     String version;
 
+    @ConfigProperty(name = "world.map.enabled", defaultValue = "true")
+    boolean worldMapEnabled;
+
     void onStart(@Observes StartupEvent ev) {
         this.startupTime = Instant.now();
         LOG.log(System.Logger.Level.INFO, "Application starting at {0}", this.startupTime);
@@ -34,6 +37,8 @@ public class SystemInfo {
                 .add("artifactId", this.artifactId)
                 .add("version", this.version)
                 .add("startupTime", this.startupTime.toString())
+                .add("features", Json.createObjectBuilder()
+                        .add("worldMap", this.worldMapEnabled))
                 .build();
     }
 }

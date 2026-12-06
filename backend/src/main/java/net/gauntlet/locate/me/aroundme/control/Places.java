@@ -3,12 +3,15 @@
 //==============================================================================
 package net.gauntlet.locate.me.aroundme.control;
 
+import java.math.BigDecimal;
+import java.math.RoundingMode;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Comparator;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Locale;
 import java.util.Optional;
 import java.util.Set;
 import java.util.stream.Collectors;
@@ -35,6 +38,16 @@ public class Places {
     static final System.Logger LOG = System.getLogger(Places.class.getName());
 
     public record CityCount(String city, long places) {
+    }
+
+    /**
+     * One world-map pin: a city label with the average origin of the fetches
+     * that produced its cache rows. The origin is the user's request position,
+     * so the pin marks where locate.me was used rather than where its POIs lie.
+     * {@code countryCode} is the Geoapify ISO alpha-2 code when the cache rows
+     * carry one; {@code country} is the localized fallback label.
+     */
+    public record WorldCity(String city, String country, String countryCode, double latitude, double longitude) {
     }
 
     @Inject
@@ -75,6 +88,14 @@ public class Places {
     @ConfigProperty(name = "aroundme.read-from-cache")
     boolean readFromCache;
 
+    @Inject
+    @ConfigProperty(name = "world.map.min-places", defaultValue = "1")
+    int worldMinPlaces;
+
+    @Inject
+    @ConfigProperty(name = "world.map.coordinate-decimals", defaultValue = "2")
+    int worldCoordinateDecimals;
+
     // Secondary categories from aroundme.exclude-categories that must not be
     // returned or stored. Lazily parsed once per Places instance.
     Set<String> excludedSecondaryCategories;
@@ -108,6 +129,46 @@ public class Places {
                 .getResultList().stream()
                 .map(row -> new CityCount((String) row[0], (Long) row[1]))
                 .toList();
+    }
+
+    /**
+     * Cities for the anonymous world map: one entry per (city, country) with the
+     * mean fetch origin of its cache rows. Rows are grouped by the ISO country
+     * code when present (falling back to the country name), so the same city
+     * cached under different localized country labels ("Germany"/"Deutschland")
+     * becomes a single pin; rows without a code stay separate by name. The rounded
+     * coordinates keep a single visit from pinpointing a user's exact position.
+     * City-less rows are omitted; the min-places threshold suppresses one-off
+     * drive-by entries when configured above 1.
+     */
+    public List<WorldCity> worldCities() {
+        LOG.log(System.Logger.Level.DEBUG, "Listing cached cities for the world map");
+        return this.em.createQuery(
+                "SELECT p.city, MAX(p.country), MAX(p.countryCode), AVG(p.fetchLat), AVG(p.fetchLon) "
+                        + "FROM Place p WHERE p.city IS NOT NULL AND p.city <> '' "
+                        + "GROUP BY p.city, COALESCE(p.countryCode, p.country) "
+                        + "HAVING COUNT(p) >= :minPlaces ORDER BY p.city",
+                Object[].class)
+                .setParameter("minPlaces", this.worldMinPlaces)
+                .getResultList().stream()
+                .map(row -> new WorldCity((String) row[0], (String) row[1], (String) row[2],
+                        roundCoordinate((Double) row[3]), roundCoordinate((Double) row[4])))
+                .toList();
+    }
+
+    /**
+     * Geoapify returns the ISO 3166-1 alpha-2 country code lower case. Anything
+     * that is not exactly two letters is treated as absent, so a malformed value
+     * can never fail the cache insert (the column is VARCHAR(2)).
+     */
+    static String countryCode(String value) {
+        return value != null && value.matches("[A-Za-z]{2}") ? value.toLowerCase(Locale.ROOT) : null;
+    }
+
+    double roundCoordinate(double value) {
+        return BigDecimal.valueOf(value)
+                .setScale(this.worldCoordinateDecimals, RoundingMode.HALF_UP)
+                .doubleValue();
     }
 
     public List<Place> findNear(double lat, double lon, String acceptLanguage) {
@@ -284,6 +345,7 @@ public class Places {
         place.postcode(string(props, "postcode"));
         place.city(string(props, "city"));
         place.country(string(props, "country"));
+        place.countryCode(countryCode(string(props, "country_code")));
         place.phone(phone(props));
         place.website(string(props, "website"));
         place.openingHours(string(props, "opening_hours"));

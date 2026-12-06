@@ -212,6 +212,26 @@ export async function apiGetPlaces(userId, lat, lon) {
 }
 
 /* ==========================================================================
+   GET /api/places/cities (World map)
+   Anonymous, city-level aggregate of the places cache: where locate.me has
+   been used, with rounded coordinates and no user data. Requires a login
+   token; authorizedFetch drops the session and emits
+   "locateme:session-expired" on a 401.
+   Returns: Array of { city, country?, latitude, longitude }.
+   Throws on network error or non-ok response.
+   ========================================================================== */
+export async function apiGetWorldCities() {
+    const response = await authorizedFetch(`${API_BASE_URL}${API_PATH}/places/cities`);
+    if (response.status === 429) throw tooManyRequestsError(response);
+    if (!response.ok) {
+        const error = new Error(`Server returned status ${response.status}`);
+        error.status = response.status;
+        throw error;
+    }
+    return response.json();
+}
+
+/* ==========================================================================
    POST /api/positions
    Speichert eine neue Position.
    Returns: gespeichertes position object inkl. Wetter-Daten vom Backend.

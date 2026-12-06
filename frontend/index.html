@@ -10,8 +10,8 @@
     <meta name="apple-mobile-web-app-title" content="locate.me">
     <title>locate.me</title>
     <script>
-        const APP_VERSION = '0.5.0_rc6';
-        const APP_BUILD   = '20261130';
+        const APP_VERSION = '0.5.0_rc7';
+        const APP_BUILD   = '20261204';
         document.documentElement.dataset.appVersion = APP_VERSION;
         document.documentElement.dataset.theme = localStorage.getItem('theme') || 'light';
         document.documentElement.lang = localStorage.getItem('lang') || 'en';
@@ -33,7 +33,7 @@
             window.dispatchEvent(new Event('locateme:installed'));
         });
     </script>
-    <link rel="stylesheet" href="css/style.css?v=0.5.0_rc4_1">
+    <link rel="stylesheet" href="css/style.css?v=0.5.0_rc7_2">
 
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css" integrity="sha512-h9FcoyWjHcOcmEVkxOfTLnmZFWIH0iZhZT1H2TbOq55xssQGEJHEaIm+PgoUaZbRvQTNTluNOEfb1ZRy6D3BOw==" crossorigin="anonymous" referrerpolicy="no-referrer">
     <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js" integrity="sha512-puJW3E/qXDqYp9IfhAI54BJEaWIfloJ7JWs7OeD5i6ruC9JZL1gERT1wjtwXFlh7CjE7ZJ+/vcRZRkIYIb6p4g==" crossorigin="anonymous" referrerpolicy="no-referrer"></script>
@@ -43,7 +43,7 @@
     <link rel="apple-touch-icon" href="icons/icon_192.png">
 </head>
 <body>
-    <script type="module" src="app.js?v=0.5.0_rc6_4"></script>
+    <script type="module" src="app.js?v=0.5.0_rc7_1"></script>
 
     <div class="app-container">
         <header class="app-header">
@@ -364,10 +364,26 @@
                     </svg>
                     <span data-i18n="history.map">Map</span>
                 </button>
+                <button id="toggle-world-btn" class="view-toggle-btn hidden" type="button">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                        <circle cx="12" cy="12" r="10"></circle>
+                        <line x1="2" y1="12" x2="22" y2="12"></line>
+                        <path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"></path>
+                    </svg>
+                    <span data-i18n="history.world">World</span>
+                </button>
             </div>
             <div id="history-list" class="history-list">
             </div>
             <div id="history-map" class="history-map hidden"></div>
+            <div id="world-view" class="world-view hidden">
+                <p class="world-caption" data-i18n="world.caption">Cities where locate.me has been used</p>
+                <div class="world-stage">
+                    <div id="world-map" class="world-map"></div>
+                    <div id="world-state" class="world-state hidden" role="status" aria-live="polite"></div>
+                </div>
+                <div id="world-countries" class="world-countries hidden" role="group" aria-label="Countries" data-i18n-aria-label="world.countries"></div>
+            </div>
         </section>
 
         <section id="page-settings" class="app-page hidden">
