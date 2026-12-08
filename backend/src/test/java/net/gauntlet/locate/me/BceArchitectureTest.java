@@ -75,6 +75,9 @@ public class BceArchitectureTest {
             .orShould().resideInAPackage("..game.boundary")
             .orShould().resideInAPackage("..game.control")
             .orShould().resideInAPackage("..game.entity")
+            .orShould().resideInAPackage("..notifications.boundary")
+            .orShould().resideInAPackage("..notifications.control")
+            .orShould().resideInAPackage("..notifications.entity")
             .orShould().resideInAPackage("..security");
 
     /* ------------------------------------------------------------------
