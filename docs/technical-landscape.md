@@ -170,12 +170,15 @@ net.gauntlet.locate.me
 ├── users/                      accounts + authentication feature (BCE)
 │   ├── boundary/   AuthResource, UsersResource
 │   ├── control/    UserAccounts, CurrentUser, LegacyUsers, LoginAttempts,
-│   │               JwtTokens, Passwords, UserIds, Emails, DemoUserPolicy
+│   │               JwtTokens, Passwords, UserIds, Emails, DemoUserPolicy,
+│   │               UserEvents
 │   └── entity/     User, UserRole, UserStatus
 ├── game/                       game high scores feature (BCE)
 │   ├── boundary/   GameScoresResource
 │   ├── control/    GameScores
 │   └── entity/     GameHighscore
+├── notifications/              operator notifications feature (BCE)
+│   └── control/   GotifyClient, NotificationDispatcher
 └── security/                   cross-cutting infrastructure (not a BCE component)
     UserIdIdentityResolver, TooManyRequestsMapper, ExternalApiRateLimits,
     AuthRateLimits, AuthErrors, AdminKeyVerifier
@@ -190,6 +193,7 @@ net.gauntlet.locate.me
 | `system` | Application info endpoint and startup timestamp |
 | `users` | Account lifecycle and authentication: registration, one-time legacy migration (`claim`), login, password/role/status state, ADMIN account operations, the shared demo policy, the legacy `allowed.user.ids` bootstrap and stateless JWT issuance |
 | `game` | Personal best per `(user, game)` and the community high score derived from those rows (highest score, earliest achievement on a tie); nickname resolved from the account at read time |
+| `notifications` | Operator push notifications: observes the asynchronous account events and posts them to a self-hosted Gotify server; no persistent state, no boundary |
 | `security` | Cross-cutting infrastructure: Bucket4j rate limiting (`UserIdIdentityResolver` segments the `pwa-*` buckets by token subject / `userId` query param / demo client address; `AuthRateLimits` protects the authentication endpoints; `TooManyRequestsMapper` custom 429 JSON body + `Retry-After` + INFO log), `AuthErrors` (shared JSON error shape) and `AdminKeyVerifier` (constant-time check of the `adminKey` query param against `admin.key` for the admin stats endpoints) |
 
 ---
@@ -218,6 +222,7 @@ net.gauntlet.locate.me
 | `DistanceCalculator` | Haversine distance + walking/biking/driving time estimation (static util). Walking and biking use a fixed speed × circuity factor; driving uses a continuous speed curve that ramps from city speed (22 km/h) to cruise speed (90 km/h) over the trip length (24 km scale), plus a start/stop cost and a congestion allowance on top of free-flow routing — no distance bands, so the estimate is strictly monotone |
 | `SystemInfo` | Application metadata (artifactId, version, startupTime) plus the `features` block the frontend uses to render feature-gated UI (`worldMap` ← `world.map.enabled`) |
 | `GeocodingClient` | MicroProfile REST client → Nominatim reverse geocoding (`format`, `zoom`, `layer` configurable) |
+| `GotifyClient` | MicroProfile REST client → Gotify `/message`; the application token travels in the `X-Gotify-Key` header, never in the URL |
 | `WeatherClient` | MicroProfile REST client → Open-Meteo forecast (current + `hourly`, `forecast_hours`, `timezone`) |
 | `Places` | Cache-first lookup: geoboxing query (cache hit) or one Geoapify fetch per `\|`-separated category group + combined upsert (miss); discards features without a usable Geoapify name; deduplicates by place ID and sorts by distance; cache-entry count; world-map aggregate (`worldCities`: `(city, COALESCE(countryCode, country))` → mean `fetchLat`/`fetchLon`, `MAX(countryCode)`, rounded, min-places threshold, merges localized country-name variants of the same city); sole `EntityManager` access for places |
 | `GeoapifyPlacesClient` | MicroProfile REST client → Geoapify Places API (`/v2/places`) |
@@ -232,7 +237,9 @@ net.gauntlet.locate.me
 | `UserIds` | Registration rules (`[a-z0-9_-]{3,32}`, lowercased, reserved list) and case-insensitive lookup normalization that never rewrites a legacy id |
 | `Emails` | Recovery-email trim/lowercase/format validation (≤254) |
 | `DemoUserPolicy` | The single definition of the exact shared demo identity `user123` |
+| `UserEvents` | Account lifecycle events (sealed `AccountEvent` hierarchy plus the bootstrap import) fired with `fireAsync`; payloads carry only the userId/count and timestamp, never credentials, recovery data or request state |
 | `GameScores` | Game-key validation (`[a-z0-9_-]{1,32}`, lower-cased), personal best lookup, community best (`ORDER BY score DESC, achievedAt ASC, userId ASC LIMIT 1`) and an upsert that only replaces a strictly higher score with the server timestamp; sole `EntityManager` access for `game_highscores` |
+| `NotificationDispatcher` | `@ObservesAsync` consumer of the account events; builds the Gotify message (title/body/priority), checks `enabled` + token, posts it with a 3 s connect / 5 s read budget and logs failures without the token; disabled by default |
 
 ## Boundary Components
 
@@ -583,6 +590,7 @@ ordering prefix).
 | Open-Meteo | REST/JSON | Current `temperature_2m`, `weather_code`, `uv_index`, `is_day`, `elevation`; hourly forecast `temperature_2m`, `weather_code`, `uv_index`, `precipitation_probability`, `is_day` (`forecast_hours`, `timezone=auto`) per position preview |
 | Nominatim (OSM) | REST/JSON | Reverse geocoding → address parts (house number, road, city, country); the POI `name`/`display_name` prefix is discarded |
 | Geoapify | REST/JSON | POI places around a coordinate (category groups, radius, limit, `lang`); one request per `\|`-separated category group |
+| Gotify (self-hosted) | REST/JSON | Operator push for account lifecycle events; `POST /message` with the `X-Gotify-Key` header, best-effort (a failure is only logged) |
 | OSM tile server | HTTPS | Map tiles (browser-direct, Leaflet) |
 | Google Maps | HTTPS | Share link from map popups (native share) |
 
@@ -870,8 +878,12 @@ DEBUG (the project package runs at DEBUG in DEV) the identity resolution adds
 `Identity resolved as … via bearer token | legacy fallback | demo user`, which makes
 the transition mode explicit.
 
+The notification dispatcher logs one INFO line per delivered Gotify message and a
+WARN with the status or exception (never the token) when delivery fails; a
+registration, claim or admin change never fails because Gotify is unavailable.
+
 Never logged: passwords, password hashes, reset tokens, JWTs, recovery email
-addresses, `admin.key` or signing keys. Request-supplied identifiers pass through
+addresses, `admin.key`, the Gotify token or signing keys. Request-supplied identifiers pass through
 `security.LogValues.safe` (CR/LF/TAB replaced, capped at 64 characters), so a crafted
 userId cannot forge log lines or flood the log. Failed logins are rate-limited, which
 also bounds their log volume.
@@ -985,6 +997,9 @@ is rotated.
 | `auth.admin.user.ids` (+ `%dev`, `%test`) | Ops-controlled ADMIN bootstrap (`${AUTH_ADMIN_USER_IDS:}`): grants ADMIN to existing accounts, never creates or demotes |
 | `auth.claim.enabled` (`${AUTH_CLAIM_ENABLED:true}`) | Operational gate for the one-time legacy claim. `false` → `POST /api/auth/claim` returns 503; login, registration and migration-status keep working. PROD keeps it `false` until the frontend migration UI is live |
 | `auth.jwt.issuer`, `auth.jwt.audience`, `auth.jwt.lifespan` | Token issuance: `locate.me`, `locate.me-pwa`, 90 days (changing it only affects newly issued tokens) |
+| `notification.gotify.enabled`, `notification.gotify.token` | Gotify operator notifications for account events: off by default; the token comes from the environment and is sent as `X-Gotify-Key`, never logged |
+| `notification.gotify.priority`, `notification.gotify.security-priority` | Gotify priorities (0-10): 5 for normal account events, 8 for password/recovery-email/role/status/deactivation/login-lock events |
+| `gotify_uri/mp-rest/url` (+ connect/read timeouts) | Gotify base URI including scheme and port; 3 s connect / 5 s read, so a slow Gotify never occupies the auth path |
 | `mp.jwt.verify.issuer`, `mp.jwt.verify.audiences` | Token verification on every bearer request |
 | `%dev/%test.smallrye.jwt.sign.key.location`, `%dev/%test.mp.jwt.verify.publickey.location` | Dev/test RS256 key pair (`jwt/dev-*.pem`, `jwt/test-*.pem`); PROD `smallrye.jwt.sign.key.location=${JWT_SIGN_KEY_LOCATION}`, `mp.jwt.verify.publickey.location=${JWT_PUBLIC_KEY_LOCATION}` |
 | `auth.legacy-userid-auth` | `true` while the frontend still sends `?userId=`; allows only the demo user and **unmigrated** legacy accounts. Set to `false` after the frontend migration |
@@ -993,7 +1008,7 @@ is rotated.
 | `auth.rate-limit.login.*`, `auth.rate-limit.registration.*`, `auth.rate-limit.claim.*`, `auth.rate-limit.migration-status.*`, `auth.rate-limit.demo.*` | Per-client authentication buckets: login 5/min, registration 3/h, claim 5/h, migration-status 10/min, demo 20/min |
 | `quarkus.http.proxy.proxy-address-forwarding` | `true` — trust the Caddy `X-Forwarded-For` so the per-client authentication limits see the real address |
 | `admin.key` (+ `%dev`, `%test`) | Single admin key for the stats endpoints: `${ADMIN_KEY:change-me}` (env-var overridable in prod), dev `dev-admin-key`, test `test-admin-key` |
-| `nominatim_uri/mp-rest/url`, `weather_uri/mp-rest/url` | REST client base URLs |
+| `nominatim_uri/mp-rest/url`, `weather_uri/mp-rest/url`, `gotify_uri/mp-rest/url` | REST client base URLs |
 | `nominatim.format`, `nominatim.zoom`, `nominatim.layer` | Nominatim reverse params: format (`jsonv2`), address granularity (`18`), layer filter (`address`; accepted `address,poi,railway,natural,manmade`; overridable via env `NOMINATIM_LAYER`). The layer filter does not hide POI names — a shop with a house number is served from the address layer — so `Positions` composes the label from the address parts, ignores `name` and uses `display_name` only as a fallback when no address part exists |
 | `weather.current-fields`, `weather.hourly-fields` | Comma-separated Open-Meteo fields for the current values and the hourly forecast (both include `is_day`) |
 | `weather.forecast-hours` | Number of future hourly forecast slices returned (default 4; the current hour is skipped) |

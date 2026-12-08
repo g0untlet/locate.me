@@ -114,6 +114,11 @@ The condition shown (current and for each forecast hour) is mapped from the WMO 
 - A city for the score is already part of the data model and the API for later use; the games do not send it, so it stays empty.
 - The endpoints are rate-limited, but scores are client-supplied and cannot be verified — there is no anti-cheat (acceptable for a private easter egg). The shared demo user and unmigrated legacy accounts may submit anonymously.
 
+### 1.11. Account Notifications (Operator)
+- The operator can receive Gotify push notifications for account lifecycle events: a new self-registration, a legacy claim, an admin-created account, a password change or admin reset, a recovery-email change, an admin status/role update, a deactivation, the first lock after repeated failed logins, and a startup summary when the legacy bootstrap imported accounts.
+- Notifications are asynchronous — they never delay or fail the account operation — and off by default. They are enabled with `GOTIFY_ENABLED=true`, a Gotify base URL and an application token; delivery is best-effort and a failure is only logged.
+- A message carries only the account's userId (and the imported count for the bootstrap summary) — never an email address, nickname, password, token or client IP.
+
 ## 2. User Interface
 
 The application is a single-page application (SPA) with three main views:

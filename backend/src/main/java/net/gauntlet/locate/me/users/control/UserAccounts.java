@@ -48,6 +48,9 @@ public class UserAccounts {
     @Inject
     LoginAttempts loginAttempts;
 
+    @Inject
+    UserEvents userEvents;
+
     public Optional<User> findByUserId(String userId) {
         String lookup = this.userIds.normalizeForLookup(userId);
         if (lookup == null) {
@@ -110,6 +113,7 @@ public class UserAccounts {
                 .updatedAt(now);
         persist(user);
         LOG.log(System.Logger.Level.INFO, "Registered new user {0}", userId);
+        this.userEvents.registered(user);
         return user;
     }
 
@@ -163,6 +167,7 @@ public class UserAccounts {
         }
         flush();
         LOG.log(System.Logger.Level.INFO, "Migrated legacy user {0}", user.userId());
+        this.userEvents.claimed(user);
         return user;
     }
 
@@ -215,6 +220,7 @@ public class UserAccounts {
                 .updatedAt(Instant.now());
         flush();
         LOG.log(System.Logger.Level.INFO, "Password changed for user {0}", target.userId());
+        this.userEvents.passwordChanged(target);
     }
 
     /**
@@ -236,6 +242,7 @@ public class UserAccounts {
                 .updatedAt(Instant.now());
         flush();
         LOG.log(System.Logger.Level.INFO, "Administrator reset the password for user {0}", target.userId());
+        this.userEvents.passwordReset(target);
     }
 
     public void changeRecoveryEmail(User target, User input) {
@@ -248,6 +255,7 @@ public class UserAccounts {
         target.email(email).updatedAt(Instant.now());
         flush();
         LOG.log(System.Logger.Level.INFO, "Recovery email changed for user {0}", target.userId());
+        this.userEvents.recoveryEmailChanged(target);
     }
 
     public User createByAdmin(User input) {
@@ -277,6 +285,7 @@ public class UserAccounts {
                 .updatedAt(now);
         persist(user);
         LOG.log(System.Logger.Level.INFO, "Administrator created user {0}", userId);
+        this.userEvents.adminCreated(user);
         return user;
     }
 
@@ -288,6 +297,9 @@ public class UserAccounts {
         UserStatus status = input.status() != null ? input.status() : target.status();
         Set<UserRole> roles = input.roles().isEmpty() ? target.roles() : input.roles();
         guardLastAdmin(target, status == UserStatus.ACTIVE && roles.contains(UserRole.ADMIN));
+
+        UserStatus previousStatus = target.status();
+        Set<UserRole> previousRoles = Set.copyOf(target.roles());
 
         if (input.name() != null) {
             target.name(normalizeName(input.name()));
@@ -303,7 +315,33 @@ public class UserAccounts {
         target.status(status).roles(roles).updatedAt(Instant.now());
         flush();
         LOG.log(System.Logger.Level.INFO, "Administrator updated user {0}", target.userId());
+        String detail = describeUpdate(previousStatus, previousRoles, target.status(), target.roles());
+        if (detail != null) {
+            this.userEvents.adminUpdated(target, detail);
+        }
         return target;
+    }
+
+    /**
+     * Summarizes only the changes an operator needs to see; name and recovery
+     * email changes stay out of the notification.
+     */
+    String describeUpdate(UserStatus previousStatus, Set<UserRole> previousRoles,
+                          UserStatus status, Set<UserRole> roles) {
+        String statusChange = previousStatus == status
+                ? null
+                : "status " + previousStatus + "→" + status;
+        String roleChange = previousRoles.equals(roles)
+                ? null
+                : "roles " + roleNames(previousRoles) + "→" + roleNames(roles);
+        if (statusChange != null && roleChange != null) {
+            return statusChange + "; " + roleChange;
+        }
+        return statusChange != null ? statusChange : roleChange;
+    }
+
+    String roleNames(Set<UserRole> roles) {
+        return String.join(",", roles.stream().map(Enum::name).sorted().toList());
     }
 
     /**
@@ -315,6 +353,7 @@ public class UserAccounts {
         target.status(UserStatus.DISABLED).updatedAt(Instant.now());
         flush();
         LOG.log(System.Logger.Level.INFO, "Deactivated user {0}", target.userId());
+        this.userEvents.deactivated(target);
     }
 
     long activeAdminCount() {

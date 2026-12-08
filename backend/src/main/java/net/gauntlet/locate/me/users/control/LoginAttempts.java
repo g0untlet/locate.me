@@ -34,6 +34,9 @@ public class LoginAttempts {
     @Inject
     EntityManager em;
 
+    @Inject
+    UserEvents userEvents;
+
     @ConfigProperty(name = "auth.login.max-failed-attempts", defaultValue = "5")
     int maxFailedAttempts;
 
@@ -41,19 +44,30 @@ public class LoginAttempts {
     List<Duration> cooldowns;
 
     public void recordFailure(String userId) {
-        QuarkusTransaction.requiringNew().run(() -> {
+        FirstLock firstLock = QuarkusTransaction.requiringNew().call(() -> {
             User user = managed(userId);
             if (user == null) {
-                return;
+                return null;
             }
             int attempts = user.failedLoginAttempts() + 1;
+            Instant now = Instant.now();
             user.failedLoginAttempts(attempts);
             if (attempts >= this.maxFailedAttempts) {
-                user.lockedUntil(Instant.now().plus(cooldown(attempts)));
+                user.lockedUntil(now.plus(cooldown(attempts)));
             }
-            user.updatedAt(Instant.now());
+            user.updatedAt(now);
             LOG.log(System.Logger.Level.INFO, "Failed login attempt {0} for user {1}", attempts, user.userId());
+            return attempts == this.maxFailedAttempts
+                    ? new FirstLock(user.userId(), user.lockedUntil())
+                    : null;
         });
+        if (firstLock != null) {
+            this.userEvents.locked(firstLock.userId(), firstLock.until());
+        }
+    }
+
+    /** Returned only for the attempt that first reaches the lock threshold. */
+    record FirstLock(String userId, Instant until) {
     }
 
     public void recordSuccess(String userId) {

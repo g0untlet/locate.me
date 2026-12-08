@@ -49,15 +49,21 @@ public class LegacyUsers {
     @Inject
     EntityManager em;
 
+    @Inject
+    UserEvents userEvents;
+
     void onStart(@Observes StartupEvent event) {
-        reconcile();
+        int created = reconcile();
+        if (created > 0) {
+            this.userEvents.bootstrapImported(created);
+        }
     }
 
-    public void reconcile() {
-        QuarkusTransaction.requiringNew().run(this::reconcileInTransaction);
+    public int reconcile() {
+        return QuarkusTransaction.requiringNew().call(this::reconcileInTransaction);
     }
 
-    void reconcileInTransaction() {
+    int reconcileInTransaction() {
         int created = 0;
         int skipped = 0;
         for (String userId : parseIds(this.legacyUserIds)) {
@@ -88,6 +94,7 @@ public class LegacyUsers {
         LOG.log(System.Logger.Level.INFO,
                 "Legacy user bootstrap finished: {0} created, {1} skipped, {2} admin role(s) granted",
                 created, skipped, granted);
+        return created;
     }
 
     int grantAdminRoles() {
