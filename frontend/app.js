@@ -6,7 +6,7 @@ import { initI18n } from './js/i18n.js';
 import { checkBackendStatus } from './js/ui/status.js';
 import { silentBadgeSync } from './js/ui/badge.js';
 import { setHistoryView, initMapListeners } from './js/ui/map.js';
-import { initWorldMap } from './js/ui/world.js';
+import { initWorldMap, showWorldMap } from './js/ui/world.js';
 import { initInstallPrompt } from './js/ui/install.js';
 import { requestHeadingPermission } from './js/ui/compass.js';
 import { maybeShowReleaseNotes, openReleaseNotes } from './js/ui/release-notes.js';
@@ -80,8 +80,21 @@ function initNavigation() {
                 setHistoryView('list');
                 // Keep the idle Locate greeting on the current time slot.
                 refreshReadyGreeting();
+                // The World page loads its map only when it is actually shown.
+                if (targetPageId === 'page-world') {
+                    showWorldMap();
+                }
             }
         });
+    });
+
+    // The backend flag can turn off at runtime: leave the World page. The nav
+    // entry itself is hidden by world.js; this only handles the navigation.
+    window.addEventListener('locateme:world-disabled', () => {
+        const worldPage = document.getElementById('page-world');
+        if (!worldPage || worldPage.classList.contains('hidden')) return;
+        const locateButton = document.querySelector('.nav-item[data-target="page-locate"]');
+        if (locateButton) locateButton.click();
     });
 }
 

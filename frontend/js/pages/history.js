@@ -690,9 +690,9 @@ function initPullToRefresh(deps) {
     }
 
     page.addEventListener('touchstart', (e) => {
-        // Map/World view: Pull-to-Refresh aus, damit Pinch-Zoom/Pan der
-        // Leaflet-Karte keinen Reload auslöst. Nur in der List-View aktiv.
-        if (getCurrentHistoryView() !== 'list') return;
+        // Map-View: Pull-to-Refresh aus, damit Pinch-Zoom/Pan der Leaflet-Karte
+        // keinen Reload auslöst. In der List-View bleibt PTR aktiv.
+        if (getCurrentHistoryView() === 'map') return;
         if (refreshing) return;
         if (list.scrollTop > 0) return;
         startY  = e.touches[0].clientY;
@@ -700,7 +700,7 @@ function initPullToRefresh(deps) {
     }, { passive: true });
 
     page.addEventListener('touchmove', (e) => {
-        if (getCurrentHistoryView() !== 'list') return;
+        if (getCurrentHistoryView() === 'map') return;
         if (!pulling || refreshing) return;
         const pullY = e.touches[0].clientY - startY;
         if (pullY <= 0) { pulling = false; return; }

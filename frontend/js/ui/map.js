@@ -2,8 +2,7 @@ import {
     getHistoryMap, setHistoryMap,
     getHistoryMapData,
     getHistoryFilter,
-    getCurrentHistoryView, setCurrentHistoryView,
-    isWorldFeatureEnabled,
+    setCurrentHistoryView,
     getLocateMap, setLocateMap,
     getLocateMarker, setLocateMarker,
     getLocateSavedMap, setLocateSavedMap,
@@ -11,43 +10,20 @@ import {
 } from '../state.js';
 import { formatShortAddress, formatRelativeDate, posMatchesFilter, shareLocation, showCopied, escapeHtml } from '../utils.js';
 import { t } from '../i18n.js';
-import { showWorldMap } from './world.js';
 
 const OSM_TILE_URL = 'https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png';
 const OSM_ATTRIBUTION = '© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors';
 
 /* ==========================================================================
-   History View: List <-> Map <-> World Toggle
+   History View: List <-> Map Toggle
    ========================================================================== */
 export function setHistoryView(view) {
-    const listEl   = document.getElementById('history-list');
-    const mapEl    = document.getElementById('history-map');
-    const worldEl  = document.getElementById('world-view');
-    const listBtn  = document.getElementById('toggle-list-btn');
-    const mapBtn   = document.getElementById('toggle-map-btn');
-    const worldBtn = document.getElementById('toggle-world-btn');
-    if (!listEl || !mapEl || !listBtn || !mapBtn) return;
-
-    // The World view only exists when the backend feature flag is on and the
-    // shell carries its markup (an older cached index.html may not).
-    const canShowWorld = !!worldEl && !!worldBtn && isWorldFeatureEnabled();
-    if (view === 'world' && !canShowWorld) view = 'list';
-
     setCurrentHistoryView(view);
-
-    if (view === 'world') {
-        listEl.classList.add('hidden');
-        mapEl.classList.add('hidden');
-        worldEl.classList.remove('hidden');
-        listBtn.classList.remove('view-toggle-btn--active');
-        mapBtn.classList.remove('view-toggle-btn--active');
-        worldBtn.classList.add('view-toggle-btn--active');
-        showWorldMap();
-        return;
-    }
-
-    if (worldEl) worldEl.classList.add('hidden');
-    if (worldBtn) worldBtn.classList.remove('view-toggle-btn--active');
+    const listEl  = document.getElementById('history-list');
+    const mapEl   = document.getElementById('history-map');
+    const listBtn = document.getElementById('toggle-list-btn');
+    const mapBtn  = document.getElementById('toggle-map-btn');
+    if (!listEl || !mapEl || !listBtn || !mapBtn) return;
 
     if (view === 'map') {
         listEl.classList.add('hidden');
@@ -206,18 +182,10 @@ export function showLocateSavedMap(lat, lon) {
    Wird aus main.js via DOMContentLoaded aufgerufen.
    ========================================================================== */
 export function initMapListeners() {
-    const listBtn  = document.getElementById('toggle-list-btn');
-    const mapBtn   = document.getElementById('toggle-map-btn');
-    const worldBtn = document.getElementById('toggle-world-btn');
+    const listBtn = document.getElementById('toggle-list-btn');
+    const mapBtn  = document.getElementById('toggle-map-btn');
     if (listBtn) listBtn.addEventListener('click', () => setHistoryView('list'));
     if (mapBtn)  mapBtn.addEventListener('click',  () => setHistoryView('map'));
-    if (worldBtn) worldBtn.addEventListener('click', () => setHistoryView('world'));
-
-    // The backend feature flag can turn off at runtime (settings change/restart):
-    // leave the World view instead of leaving an empty map on screen.
-    window.addEventListener('locateme:world-disabled', () => {
-        if (getCurrentHistoryView() === 'world') setHistoryView('list');
-    });
 
     // Event delegation für Share-Buttons in Leaflet-Popups.
     // Popup-DOM existiert erst nach Öffnen, daher Delegation vom stabilen Container.

@@ -11,13 +11,13 @@
 
 export const RELEASE_NOTES = {
     version: '0.5.0_rc7',
-    date: '2026-12-04',
+    date: '2026-12-08',
     en: {
-        tagline: 'Your history now has a world map.',
+        tagline: 'The world map is now its own page.',
         items: [
             {
-                title: 'New World tab',
-                text: 'History gains a third view next to List and Map that opens a world map.'
+                title: 'World page',
+                text: 'The world map now has its own page in the bottom bar, right of History, instead of a tab inside History.'
             },
             {
                 title: 'Anonymous city pins',
@@ -34,11 +34,11 @@ export const RELEASE_NOTES = {
         ]
     },
     de: {
-        tagline: 'Deine Historie hat jetzt eine Weltkarte.',
+        tagline: 'Die Weltkarte hat jetzt ihre eigene Seite.',
         items: [
             {
-                title: 'Neuer Tab „Welt“',
-                text: 'Der Verlauf bekommt neben Liste und Karte eine dritte Ansicht, die eine Weltkarte öffnet.'
+                title: 'Welt-Seite',
+                text: 'Die Weltkarte hat jetzt eine eigene Seite in der unteren Leiste rechts neben dem Verlauf, statt eines Tabs im Verlauf.'
             },
             {
                 title: 'Anonyme Städte-Pins',
@@ -55,11 +55,11 @@ export const RELEASE_NOTES = {
         ]
     },
     es: {
-        tagline: 'Tu historial ahora tiene un mapa mundial.',
+        tagline: 'El mapa mundial ahora tiene su propia página.',
         items: [
             {
-                title: 'Nueva pestaña Mundo',
-                text: 'El historial recibe una tercera vista junto a Lista y Mapa que abre un mapa mundial.'
+                title: 'Página Mundo',
+                text: 'El mapa mundial ahora tiene su propia página en la barra inferior, a la derecha del historial, en lugar de una pestaña dentro del historial.'
             },
             {
                 title: 'Pines anónimos de ciudades',
@@ -76,11 +76,11 @@ export const RELEASE_NOTES = {
         ]
     },
     fr: {
-        tagline: 'Votre historique a désormais une carte mondiale.',
+        tagline: 'La carte mondiale a désormais sa propre page.',
         items: [
             {
-                title: 'Nouvel onglet Monde',
-                text: 'L’historique gagne une troisième vue à côté de Liste et Carte, qui ouvre une carte mondiale.'
+                title: 'Page Monde',
+                text: 'La carte mondiale a désormais sa propre page dans la barre du bas, à droite de l’historique, au lieu d’un onglet dans l’historique.'
             },
             {
                 title: 'Épingles de villes anonymes',

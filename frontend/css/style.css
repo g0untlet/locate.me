@@ -1075,7 +1075,8 @@ html.i18n-loading .app-container {
     align-items: center;
     color: var(--text-muted);
     cursor: pointer;
-    width: 33.33%;
+    flex: 1 1 0;
+    min-width: 0;
     transition: var(--transition);
 }
 
@@ -1089,6 +1090,14 @@ html.i18n-loading .app-container {
     padding: 8px 8px;
     border-radius: 16px;
     transition: var(--transition);
+}
+
+/* Four tabs at 320 px: trim the pill padding so the longest label
+   ("Einstellungen") keeps a little air inside the dock. */
+@media (max-width: 360px) {
+    .nav-item-inner {
+        padding: 8px 4px;
+    }
 }
 
 .nav-icon {
@@ -2851,9 +2860,8 @@ html.i18n-loading .app-container {
     stroke: currentColor;
 }
 
-/* Hide the history filter outside the list view (map and world) */
-#page-history:has(#history-map:not(.hidden)) .history-search-bar,
-#page-history:has(#world-view:not(.hidden)) .history-search-bar {
+/* Hide the history filter in the History map view */
+#page-history:has(#history-map:not(.hidden)) .history-search-bar {
     display: none;
 }
 
