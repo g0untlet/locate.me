@@ -96,7 +96,7 @@ Browser (PWA) --HTTPS--> Caddy2 --/api--> Quarkus REST (Boundary /api)
 | `js/api.js` | Fetch wrappers for all REST endpoints; adds the bearer token, keeps `?userId=` as the service-worker cache key and turns a 401 into the session-expired event; the public auth endpoints never send a token |
 | `js/state.js` | Central mutable state (maps, cached fix, history data) |
 | `js/utils.js` | Formatting helpers (relative/weekday dates, address, weather text/icons, UV level, elevation, travel-time formatting + walk/bike/drive icons), the shared place-detail renderer (`buildPlaceInfoRows` — phone/website/opening hours/wheelchair rows used by the saver card, the places-list accordion and the History card) plus `escapeHtml`, and compass helpers (`bearingDegrees`, `compassPoint`, `directionShort`, `directionName` — client-side port of the backend `Geoboxing`, localizes the 8-point direction; `arrowRotation`/`shortestPathRotation` for heading-relative arrow angles; `distanceMeters` haversine for the live-movement gate) |
-| `js/ui/` | Reusable UI: `status.js`, `badge.js`, `toast.js`, `map.js` (Leaflet wrapper), `world.js` (anonymous World map: own Leaflet instance, rounded city pins with escaped "City, Country" popups, localized country chips (`Intl.DisplayNames`, code-based grouping with cached-name/Unknown fallbacks), country filter + fit, loading/empty/error/login overlay, feature flag + login handling), `install.js` (PWA install banner / iOS hint), `compass.js` (shared device-heading source: `deviceorientation` + `deviceorientationabsolute` with tilt-compensated `computeYawDeg`, `subscribeHeading`/`getHeading`/`hasHeading`, `requestHeadingPermission` for the iOS motion-sensor gate), `release-notes.js` (once-per-version “What's new” dialog with first-launch and install-banner guards) |
+| `js/ui/` | Reusable UI: `status.js`, `badge.js`, `toast.js`, `map.js` (Leaflet wrapper), `world.js` (World page in the bottom navigation: own Leaflet instance, rounded city pins with escaped "City, Country" popups, localized country chips (`Intl.DisplayNames`, code-based grouping with cached-name/Unknown fallbacks), country filter + fit, loading/empty/error/login overlay, feature-flag nav visibility and login handling), `install.js` (PWA install banner / iOS hint), `compass.js` (shared device-heading source: `deviceorientation` + `deviceorientationabsolute` with tilt-compensated `computeYawDeg`, `subscribeHeading`/`getHeading`/`hasHeading`, `requestHeadingPermission` for the iOS motion-sensor gate), `release-notes.js` (once-per-version “What's new” dialog with first-launch and install-banner guards) |
 | `js/pages/` | Screens: `locate.js`, `history.js`, `settings.js`, `auth.js` (claim/login/register/demo gate; deps injected) |
 | `games/` | Hidden Arcade hub (`index.html`, `arcade.css`), linked from Settings → VERSION; cabinet cards for Breakout and Backgammon, theme handoff to the game pages |
 | `games/breakout/` | Standalone Breakout easter egg (`index.html`, `breakout.js`, `breakout.css`), linked from the Arcade hub; imports nothing from the app, reads `userId` / `locate-me.auth` directly and calls the game highscore endpoint (GET on start, POST on a new best) best-effort — dashes on failure — while keeping a local fallback high score |
@@ -126,7 +126,12 @@ when a bearer token is present.
 ## Navigation / Routing
 
 - No URL router. Bottom navigation switches pages via `data-target` attributes;
-  active tab state is managed in `app.js`.
+  active tab state is managed in `app.js`. The entries are Locate, History, World
+  and Settings (World directly right of History). The World entry is rendered only
+  while `features.worldMap` is on; if the flag turns off at runtime, `world.js`
+  hides the entry and `app.js` switches back to Locate. History has two views
+  (list/map); the World page owns the anonymous city map, its country chips and
+  the login prompt.
 
 ## UI Components
 
@@ -141,7 +146,7 @@ when a bearer token is present.
 
 | Storage | Usage |
 |------------------|---------|
-| Local Storage | `userId` (active user), `theme` (light/dark), `locate-me.auth` (`{token, userId, expiresAt}` bearer session), `locate-me.profile` (`{userId, name}` cached display name, only trusted for the active identity), `locate-me.worldMap` (last known World-tab feature flag), `lang`, release-notes/install flags, `locate.me.lastFix.<userId>`, and the games' own `locate-me.breakout.highscore` / `locate-me.breakout.muted` and `locate-me.backgammon.highscore` / `locate-me.backgammon.muted` (high scores are offline fallbacks once the backend answered) |
+| Local Storage | `userId` (active user), `theme` (light/dark), `locate-me.auth` (`{token, userId, expiresAt}` bearer session), `locate-me.profile` (`{userId, name}` cached display name, only trusted for the active identity), `locate-me.worldMap` (last known World-page feature flag), `lang`, release-notes/install flags, `locate.me.lastFix.<userId>`, and the games' own `locate-me.breakout.highscore` / `locate-me.breakout.muted` and `locate-me.backgammon.highscore` / `locate-me.backgammon.muted` (high scores are offline fallbacks once the backend answered) |
 
 ---
 
@@ -284,7 +289,7 @@ Common errors: 400 invalid/missing `userId` or body; 401 unknown user, migrated 
 
 ## SystemBoundary (`/system`)
 
-| GET | `/api/system/info` | 200 `{artifactId, version, startupTime, features:{worldMap}}` — deliberately **not** rate-limited so the frontend health/status probe never trips a 429; `features.worldMap` mirrors `world.map.enabled` and drives the History tab visibility |
+| GET | `/api/system/info` | 200 `{artifactId, version, startupTime, features:{worldMap}}` — deliberately **not** rate-limited so the frontend health/status probe never trips a 429; `features.worldMap` mirrors `world.map.enabled` and drives the World nav-entry visibility |
 
 ## PlacesResource (`/places`)
 
@@ -1019,7 +1024,7 @@ is rotated.
 | `aroundme.exclude-categories` | Comma-separated secondary POI categories to exclude (e.g. `playground`); applied on cache hits and fresh fetches |
 | `aroundme.max-places` | Maximum number of places returned per category group (default 20); total response cap = value × number of groups. `geoapify.limit` still controls the Geoapify fetch / cache size per group |
 | `aroundme.read-from-cache` | `false` (default) — every request fetches fresh from Geoapify, the H2 cache is still written but never read; `true` restores the cache-first geoboxing lookup (`Places.findNear`) |
-| `world.map.enabled` (`${WORLD_MAP_ENABLED:true}`) | Gates the anonymous World map: hides the History tab (`/system/info` → `features.worldMap`) **and** makes `GET /api/places/cities` answer 404, so the aggregate is unreadable while the feature is off |
+| `world.map.enabled` (`${WORLD_MAP_ENABLED:true}`) | Gates the anonymous World map: hides the World nav entry (`/system/info` → `features.worldMap`) **and** makes `GET /api/places/cities` answer 404, so the aggregate is unreadable while the feature is off |
 | `world.map.min-places` | Minimum number of cached places a city needs to appear on the world map (default 1); higher values suppress one-off drive-by entries (`HAVING COUNT(p) >= n`) |
 | `world.map.coordinate-decimals` | Decimals the world-map pin coordinates are rounded to (default 2 ≈ 1 km); the mean fetch origin is rounded in Java with `BigDecimal.HALF_UP` |
 | `quarkus.rate-limiter.buckets.pwa-standard.*` | Read bucket: `limits[0].permitted-uses=10`, `limits[0].period=30s`, `identity-resolver` (`security.UserIdIdentityResolver`), `shared=true` |

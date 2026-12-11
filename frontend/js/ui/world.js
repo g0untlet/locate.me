@@ -1,13 +1,13 @@
 /* ==========================================================================
-   locate.me – World map (History > World)
+   locate.me – World page (bottom navigation)
    Anonymous pins of all cities where locate.me has been used, derived from the
-   backend places cache. The view is only reachable while the backend feature
-   flag (world.map.enabled -> /system/info features.worldMap) is on and only
+   backend places cache. The page is only reachable while the backend feature
+   flag (world.map.enabled -> /system/info features.worldMap) is on, and only
    shows data to a logged-in account: the demo user and unmigrated legacy ids
    get a login prompt instead. No personal positions, timestamps or counts are
    displayed – just "city, country".
 
-   Country chips above the map let the user drill into one country: they filter
+   Country chips below the map let the user drill into one country: they filter
    the pins to that country and fit its bounds. Countries are grouped by the
    Geoapify ISO country code (localized for display), not by the cached country
    name, so "Germany" and "Deutschland" stay one country.
@@ -29,11 +29,11 @@ const OSM_ATTRIBUTION = '© <a href="https://www.openstreetmap.org/copyright">Op
 const OSM_WORLD_BOUNDS = [[-85.0511, -180], [85.0511, 180]];
 
 const FEATURE_CACHE_KEY = 'locate-me.worldMap';
-const VIEW_ID = 'world-view';
+const PAGE_ID = 'page-world';
 const MAP_ID = 'world-map';
 const STATE_ID = 'world-state';
 const COUNTRIES_ID = 'world-countries';
-const BUTTON_ID = 'toggle-world-btn';
+const BUTTON_ID = 'nav-world';
 
 const ALL_COUNTRIES = 'all';
 const UNKNOWN_COUNTRY = 'unknown';
@@ -90,7 +90,7 @@ export function initWorldMap(dependencies = {}) {
 }
 
 /* ==========================================================================
-   Public: called by map.js whenever the World view becomes visible.
+   Public: called by app.js when the World page is shown.
    ========================================================================== */
 export function showWorldMap() {
     if (!isWorldFeatureEnabled()) return;
@@ -122,7 +122,7 @@ export function showWorldMap() {
 
 /* ==========================================================================
    Feature flag -> state + button visibility (and a fallback when it turns off
-   while the World view is open; map.js owns the actual view switch).
+   while the World page is open; app.js owns the navigation).
    ========================================================================== */
 function setFeatureEnabled(enabled) {
     setWorldFeatureEnabled(enabled);
@@ -474,6 +474,6 @@ function resetForIdentity() {
 }
 
 function isViewVisible() {
-    const viewEl = document.getElementById(VIEW_ID);
-    return !!viewEl && !viewEl.classList.contains('hidden');
+    const pageEl = document.getElementById(PAGE_ID);
+    return !!pageEl && !pageEl.classList.contains('hidden');
 }

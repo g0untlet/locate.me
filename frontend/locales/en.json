@@ -6,6 +6,7 @@
 
     "nav.locate": "Locate",
     "nav.history": "History",
+    "nav.world": "World",
     "nav.settings": "Settings",
 
     "header.applicationOnline": "Application Online",
@@ -130,7 +131,6 @@
 
     "history.list": "List",
     "history.map": "Map",
-    "history.world": "World",
     "history.maps": "Maps",
     "history.share": "Share",
     "history.delete": "Delete",

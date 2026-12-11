@@ -6,6 +6,7 @@
 
     "nav.locate": "Localiser",
     "nav.history": "Historique",
+    "nav.world": "Monde",
     "nav.settings": "Réglages",
 
     "header.applicationOnline": "Application en ligne",
@@ -130,7 +131,6 @@
 
     "history.list": "Liste",
     "history.map": "Carte",
-    "history.world": "Monde",
     "history.maps": "Cartes",
     "history.share": "Partager",
     "history.delete": "Supprimer",
