@@ -262,17 +262,10 @@ document.addEventListener('DOMContentLoaded', async () => {
     silentBadgeSync(getActiveUserId(), checkBackendStatus);
     checkBackendStatus();
 
-    // One-time "What's new" after the app has launched at least once and no
-    // install banner is competing for the user's attention. If the auth gate
-    // opens (claim/login/register), skip it for this launch instead of
-    // stacking two overlays; it will be shown on the next launch.
-    authPage.evaluate().then((opened) => {
-        if (!opened) maybeShowReleaseNotes();
-    });
-
-    // If the gate was open, show the notes once it closes (claim/login/demo or
-    // "Not now"), so the change is explained rather than skipped forever.
-    window.addEventListener('locateme:auth-gate-closed', maybeShowReleaseNotes);
+    // Show the one-time "What's new" before the auth gate opens, so a user who
+    // is asked to claim or log in has read the explanation first. The promise
+    // resolves when the dialog is closed (or immediately when it is not due).
+    maybeShowReleaseNotes().then(() => authPage.evaluate());
 
     // Check the bottom nav once layout has settled (Android PWA reload issue).
     keepBottomNavVisible();

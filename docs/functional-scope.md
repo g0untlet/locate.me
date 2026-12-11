@@ -94,7 +94,7 @@ The condition shown (current and for each forecast hour) is mapped from the WMO 
 
 ### 1.9. Release Notes ("What's New")
 - The app keeps a compact, app-local summary of the latest release in all app languages (EN/DE/ES/FR); unsupported languages fall back to English.
-- On app start, if the exact `APP_VERSION` differs from the last seen version, a native modal shows the latest release once. The first-ever launch never shows it; existing app state is recognised so upgrades are not mistaken for a fresh install. An active install banner suppresses it until a later launch. Build-only changes (`APP_BUILD`) do not trigger it.
+- On app start, if the exact `APP_VERSION` differs from the last seen version, a native modal shows the latest release once. It appears **before** the authentication gate: a user who is asked to claim or log in reads the explanation first, and the claim/login panel opens only after the dialog is closed. The first-ever launch never shows it; existing app state is recognised so upgrades are not mistaken for a fresh install. The install banner no longer suppresses it at startup — the modal takes precedence and the banner can appear afterwards. Build-only changes (`APP_BUILD`) do not trigger it.
 - The dialog uses a fixed header and footer with an internally scrolling body, so longer release notes stay app-like and the close/action controls remain reachable.
 - The dialog links to the full website release notes (EN/DE/ES); French users are linked to the English page.
 - The application version shown in Settings is a button: tapping it re-opens this dialog on demand at any time, bypassing the once-per-version check (a second dialog is never stacked while one is open).
