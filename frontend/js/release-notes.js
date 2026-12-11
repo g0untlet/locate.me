@@ -10,7 +10,7 @@
    ========================================================================== */
 
 export const RELEASE_NOTES = {
-    version: '0.5.0_rc9',
+    version: '0.5.0_rc10',
     date: '2026-12-11',
     en: {
         tagline: 'Your places — now protected by your own password.',
@@ -26,6 +26,10 @@ export const RELEASE_NOTES = {
             {
                 title: 'Same places, one login',
                 text: 'Everything you saved stays, and after the one-time login the app keeps you signed in on your device.'
+            },
+            {
+                title: 'A little Christmas gift 🎁',
+                text: 'There is a hidden arcade waiting for you — you will find it in Settings, right next to the version number. Have fun! 😊'
             }
         ]
     },
@@ -43,6 +47,10 @@ export const RELEASE_NOTES = {
             {
                 title: 'Gleiche Orte, eine Anmeldung',
                 text: 'Alles Gespeicherte bleibt erhalten, und nach der einmaligen Anmeldung bleibst du auf deinem Gerät angemeldet.'
+            },
+            {
+                title: 'Ein kleines Weihnachtsgeschenk 🎁',
+                text: 'Es gibt eine versteckte Arcade — du findest sie in den Einstellungen, direkt neben der Versionsnummer. Viel Spaß! 😊'
             }
         ]
     },
@@ -60,6 +68,10 @@ export const RELEASE_NOTES = {
             {
                 title: 'Los mismos lugares, un solo inicio',
                 text: 'Todo lo guardado sigue igual y, tras el primer inicio de sesión, la app te mantiene conectado en tu dispositivo.'
+            },
+            {
+                title: 'Un pequeño regalo de Navidad 🎁',
+                text: 'Hay una arcade escondida: la encontrarás en Ajustes, justo al lado del número de versión. ¡Que te diviertas! 😊'
             }
         ]
     },
@@ -77,6 +89,10 @@ export const RELEASE_NOTES = {
             {
                 title: 'Les mêmes lieux, une seule connexion',
                 text: 'Tout ce qui est enregistré reste intact et, après la première connexion, l’app vous garde connecté sur votre appareil.'
+            },
+            {
+                title: 'Un petit cadeau de Noël 🎁',
+                text: 'Une arcade cachée vous attend — vous la trouverez dans les réglages, juste à côté du numéro de version. Amusez-vous bien ! 😊'
             }
         ]
     }
