@@ -1,15 +1,15 @@
 /* ==========================================================================
    locate.me – "What's new" release notes dialog
-   Shows the app-local release notes once per APP_VERSION. A first-ever launch
-   never shows the dialog, and an active install banner suppresses it so the
-   first-run experience stays unambiguous.
+   Shows the app-local release notes once per APP_VERSION. The startup flow
+   awaits it before the authentication gate, so the claim/login panel never
+   appears before the explanation. A first-ever launch never shows the dialog;
+   the install banner no longer suppresses it (the modal takes precedence).
    ========================================================================== */
 import { t, getLanguage, getLocaleTag } from '../i18n.js';
 import { RELEASE_NOTES } from '../release-notes.js';
 
 const SEEN_KEY = 'locate-me.release-notes-seen-version';
 const FIRST_LAUNCH_KEY = 'locate-me.first-launch-done';
-const SHOW_DELAY_MS = 900;
 
 const RELEASE_NOTES_URLS = {
     en: 'https://www.locate-me.net/release-notes.html',
@@ -186,39 +186,48 @@ function showReleaseNotes(version) {
     document.body.appendChild(dialog);
     dialog.showModal();
     writeStorage(SEEN_KEY, version);
+    return dialog;
 }
 
 /* Manual re-open from the version row in Settings. Bypasses the
-   once-per-version gate, the first-launch rule, the install-banner suppression
-   and the startup delay, but never stacks a second dialog. */
+   once-per-version gate and the first-launch rule, but never stacks a second
+   dialog. */
 export function openReleaseNotes() {
     if (document.querySelector('dialog[open]')) return;
     showReleaseNotes(getAppVersion());
 }
 
+/* Resolves when the notes are dismissed, or immediately when nothing is due,
+   so the caller can open the authentication gate only afterwards. The install
+   banner no longer suppresses the startup notes: the modal takes precedence
+   and the banner can appear once it is closed. */
 export function maybeShowReleaseNotes() {
-    const version = getAppVersion();
+    return new Promise(resolve => {
+        const version = getAppVersion();
 
-    // The first-ever launch belongs to onboarding/install, never to a changelog.
-    // Existing users are recognised by their prior app state and may see the
-    // notes immediately when the feature is introduced.
-    if (readStorage(FIRST_LAUNCH_KEY) === null) {
-        const priorUse = hasPriorUse();
-        writeStorage(FIRST_LAUNCH_KEY, '1');
-        if (!priorUse) {
+        // The first-ever launch belongs to onboarding/install, never to a
+        // changelog. Existing users are recognised by their prior app state and
+        // may see the notes immediately when the feature is introduced.
+        if (readStorage(FIRST_LAUNCH_KEY) === null) {
+            const priorUse = hasPriorUse();
+            writeStorage(FIRST_LAUNCH_KEY, '1');
+            if (!priorUse) {
+                resolve(false);
+                return;
+            }
+        }
+
+        if (readStorage(SEEN_KEY) === version || document.querySelector('dialog[open]')) {
+            resolve(false);
             return;
         }
-    }
 
-    if (readStorage(SEEN_KEY) === version) {
-        return;
-    }
-
-    // Give a possible install banner a moment to appear before competing with it.
-    window.setTimeout(() => {
-        if (readStorage(SEEN_KEY) === version) return;
-        if (document.querySelector('dialog[open]')) return;
-        if (document.querySelector('.install-banner--visible')) return;
-        showReleaseNotes(version);
-    }, SHOW_DELAY_MS);
+        try {
+            const dialog = showReleaseNotes(version);
+            dialog.addEventListener('close', () => resolve(true), { once: true });
+        } catch (e) {
+            /* A dialog that cannot be shown must never block the auth gate. */
+            resolve(false);
+        }
+    });
 }
