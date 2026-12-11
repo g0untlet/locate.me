@@ -10,7 +10,7 @@
    ========================================================================== */
 
 export const RELEASE_NOTES = {
-    version: '0.5.0_rc10',
+    version: '0.5.0',
     date: '2026-12-11',
     en: {
         tagline: 'Your places — now protected by your own password.',
