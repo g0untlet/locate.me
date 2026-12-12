@@ -61,20 +61,27 @@ export function formatShortAddress(pos) {
    Global Helper: Share a saved location
 
    The share sheet hands `text` and `url` to the target app and ignores
-   `title` almost everywhere (Android, WhatsApp, Telegram, SMS), so the brand
+   `title` almost everywhere (Android, WhatsApp, Telegram, SMS), so the source
    has to live in the text itself – and first, because chat bubbles and
    notification previews truncate. Without navigator.share (desktop Firefox,
    embedded browsers) the same message goes to the clipboard instead of
    degrading to a bare URL.
 
+   The prefix is the real host, not the display brand: "locate.me" is a valid
+   domain form, so every linkifier turns it into a clickable link to a domain we
+   do not own. Shares therefore point at the canonical www host (the apex has no
+   valid HTTPS certificate), which doubles as a referral to the install page.
+
    Resolves to true only when the message reached the clipboard, so the caller
    can show its "copied" feedback; a native share (or a user cancel) resolves
    false because the OS already gave feedback.
    ========================================================================== */
+const SHARE_SITE = 'www.locate-me.net';
+
 export function shareLocation(address, mapsUrl, detail) {
     const text = detail
-        ? `locate.me: ${address} — ${detail}`
-        : `locate.me: ${address}`;
+        ? `${SHARE_SITE}: ${address} — ${detail}`
+        : `${SHARE_SITE}: ${address}`;
     if (navigator.share) {
         return navigator.share({ title: 'locate.me', text, url: mapsUrl })
             .then(() => false)
