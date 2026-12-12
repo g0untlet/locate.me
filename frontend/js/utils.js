@@ -61,29 +61,45 @@ export function formatShortAddress(pos) {
    Global Helper: Share a saved location
 
    The share sheet hands `text` and `url` to the target app and ignores
-   `title` almost everywhere (Android, WhatsApp, Telegram, SMS), so the source
-   has to live in the text itself – and first, because chat bubbles and
-   notification previews truncate. Without navigator.share (desktop Firefox,
-   embedded browsers) the same message goes to the clipboard instead of
-   degrading to a bare URL.
+   `title` almost everywhere (Android, WhatsApp, Telegram, SMS). The text leads
+   with the address and the moment, because chat bubbles and notification
+   previews truncate, while the link is appended by the target app. Without
+   navigator.share (desktop Firefox, embedded browsers) the same message goes to
+   the clipboard instead of degrading to a bare URL.
 
-   The prefix is the real host, not the display brand: "locate.me" is a valid
-   domain form, so every linkifier turns it into a clickable link to a domain we
-   do not own. Shares therefore point at the canonical www host (the apex has no
-   valid HTTPS certificate), which doubles as a referral to the install page.
+   The message carries no brand prefix any more: the shared link itself is a
+   locate.me page (see buildPlaceShareUrl), so it becomes the clickable brand
+   and WhatsApp can render the site's preview card. "locate.me" as a word is a
+   valid domain form and used to be auto-linked to a domain we do not own.
 
    Resolves to true only when the message reached the clipboard, so the caller
    can show its "copied" feedback; a native share (or a user cancel) resolves
    false because the OS already gave feedback.
    ========================================================================== */
 const SHARE_SITE = 'www.locate-me.net';
+const SHARE_PAGE_URL = `https://${SHARE_SITE}/share.html`;
 
-export function shareLocation(address, mapsUrl, detail) {
-    const text = detail
-        ? `${SHARE_SITE}: ${address} — ${detail}`
-        : `${SHARE_SITE}: ${address}`;
+/* Landing page for one shared place. The place travels in the URL fragment,
+   which browsers never send to the server: no coordinates in the access log and
+   no server-side state (the link keeps working, and there is nothing to revoke).
+   Values are clamped here and escaped again on the page. */
+export function buildPlaceShareUrl(latitude, longitude, address, moment) {
+    const lat = parseFloat(latitude);
+    const lon = parseFloat(longitude);
+    if (isNaN(lat) || isNaN(lon)) return SHARE_PAGE_URL;
+
+    const params = new URLSearchParams();
+    params.set('lat', lat.toFixed(5));
+    params.set('lon', lon.toFixed(5));
+    if (address) params.set('name', String(address).slice(0, 200));
+    if (moment) params.set('moment', String(moment).slice(0, 200));
+    return `${SHARE_PAGE_URL}#${params.toString()}`;
+}
+
+export function shareLocation(address, shareUrl, detail) {
+    const text = detail ? `${address} — ${detail}` : address;
     if (navigator.share) {
-        return navigator.share({ title: 'locate.me', text, url: mapsUrl })
+        return navigator.share({ title: 'locate.me', text, url: shareUrl })
             .then(() => false)
             .catch(err => {
                 console.log('Share cancelled or failed:', err.message);
@@ -93,7 +109,7 @@ export function shareLocation(address, mapsUrl, detail) {
     if (!navigator.clipboard || !navigator.clipboard.writeText) {
         return Promise.resolve(false);
     }
-    return navigator.clipboard.writeText(`${text}\n${mapsUrl}`)
+    return navigator.clipboard.writeText(`${text}\n${shareUrl}`)
         .then(() => true)
         .catch(() => false);
 }

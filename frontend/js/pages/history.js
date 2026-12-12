@@ -21,6 +21,7 @@ import {
     formatDistanceKm,
     APPROX_DISTANCE_KM,
     describeMoment,
+    buildPlaceShareUrl,
     shareLocation,
     showCopied,
     buildPlaceInfoRows,
@@ -33,8 +34,8 @@ import {
    Internal: Share-Button Logik (List-View Action-Tray)
    ========================================================================== */
 function handleShare(btn, lat, lon, address, moment) {
-    const mapsUrl = `https://www.google.com/maps/search/?api=1&query=${lat},${lon}`;
-    shareLocation(address, mapsUrl, moment).then(copied => {
+    const shareUrl = buildPlaceShareUrl(lat, lon, address, moment);
+    shareLocation(address, shareUrl, moment).then(copied => {
         if (copied) showCopied(btn);
     });
 }

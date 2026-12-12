@@ -1065,3 +1065,81 @@ a.app-url:hover {
         gap: 48px;
     }
 }
+/* ==========================================================================
+   Share page (share.html)
+   Landing page for a place shared out of the app. The place is read from the
+   URL fragment, so this file only styles the static shell around it.
+   ========================================================================== */
+.share-wrap {
+    max-width: 640px;
+}
+
+.share-eyebrow {
+    font-size: 0.75rem;
+    font-weight: 700;
+    letter-spacing: 0.7px;
+    text-transform: uppercase;
+    color: var(--text-muted);
+    margin-bottom: 12px;
+}
+
+.share-card {
+    background-color: var(--card-bg);
+    border: 1px solid var(--border-color);
+    border-radius: var(--radius-lg);
+    box-shadow: var(--shadow-card);
+    padding: 24px;
+}
+
+.share-name {
+    font-size: clamp(1.35rem, 4vw, 1.8rem);
+    font-weight: 700;
+    line-height: 1.25;
+    color: var(--text-strong);
+    margin-bottom: 8px;
+    overflow-wrap: anywhere;
+}
+
+.share-moment {
+    font-size: 0.95rem;
+    color: var(--text-muted);
+    margin-bottom: 6px;
+}
+
+.share-coords {
+    font-size: 0.78rem;
+    color: var(--text-muted);
+    font-variant-numeric: tabular-nums;
+    margin-bottom: 16px;
+}
+
+.share-map {
+    border-radius: var(--radius-md);
+    overflow: hidden;
+    border: 1px solid var(--border-color);
+    margin-bottom: 18px;
+}
+
+.share-map iframe {
+    display: block;
+    width: 100%;
+    height: 260px;
+    border: 0;
+}
+
+.share-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+}
+
+.share-empty {
+    color: var(--text-muted);
+    font-size: 0.95rem;
+}
+
+.share-foot {
+    font-size: 0.8rem;
+    color: var(--text-muted);
+    margin-top: 20px;
+}

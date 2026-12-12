@@ -8,7 +8,7 @@ import {
     getLocateSavedMap, setLocateSavedMap,
     getLocateSavedMarker, setLocateSavedMarker
 } from '../state.js';
-import { formatShortAddress, formatRelativeDate, describeMoment, posMatchesFilter, shareLocation, showCopied, escapeHtml } from '../utils.js';
+import { formatShortAddress, formatRelativeDate, describeMoment, buildPlaceShareUrl, posMatchesFilter, shareLocation, showCopied, escapeHtml } from '../utils.js';
 import { t } from '../i18n.js';
 
 const OSM_TILE_URL = 'https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png';
@@ -99,7 +99,6 @@ export function renderMapMarkers() {
 
         const shortAddr    = formatShortAddress(pos);
         const dateFormatted = formatRelativeDate(pos.timestamp);
-        const mapsUrl      = `https://www.google.com/maps/search/?api=1&query=${lat},${lon}`;
         // Addresses come from OSM/Geoapify and are rendered as HTML (popup,
         // data attribute); escape them at the sink like the history card does.
         const escapedAddr  = escapeHtml(shortAddr);
@@ -120,7 +119,7 @@ export function renderMapMarkers() {
             `<span class="map-popup-index">#${index + 1}</span>` +
             `<span class="map-popup-address">${escapedAddr}</span>` +
             `<span class="map-popup-date">${dateFormatted}</span>` +
-            `<button class="map-popup-share" data-lat="${lat}" data-lon="${lon}" data-address="${escapedAddr}" data-moment="${escapedMoment}" data-maps-url="${mapsUrl}">` +
+            `<button class="map-popup-share" data-lat="${lat}" data-lon="${lon}" data-address="${escapedAddr}" data-moment="${escapedMoment}">` +
             `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">` +
             `<circle cx="18" cy="5" r="3"></circle><circle cx="6" cy="12" r="3"></circle><circle cx="18" cy="19" r="3"></circle>` +
             `<line x1="8.59" y1="13.51" x2="15.42" y2="17.49"></line><line x1="15.41" y1="6.51" x2="8.59" y2="10.49"></line></svg>` +
@@ -198,11 +197,13 @@ export function initMapListeners() {
             const btn = e.target.closest('.map-popup-share');
             if (!btn) return;
 
-            const mapsUrl  = btn.getAttribute('data-maps-url');
+            const lat      = btn.getAttribute('data-lat');
+            const lon      = btn.getAttribute('data-lon');
             const address  = btn.getAttribute('data-address');
             const moment   = btn.getAttribute('data-moment');
+            const shareUrl = buildPlaceShareUrl(lat, lon, address, moment);
 
-            shareLocation(address, mapsUrl, moment).then(copied => {
+            shareLocation(address, shareUrl, moment).then(copied => {
                 if (copied) showCopied(btn);
             });
         });
