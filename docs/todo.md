@@ -129,4 +129,23 @@ Work in this section takes precedence over widening the checklist.
   deliberately omitted).
 - [ ] Decide Swagger UI exposure in PROD
   (`quarkus.swagger-ui.always-include=true`).
+- [ ] **Fix the apex HTTPS (`locate-me.net`)**: the apex is not in the Caddyfile —
+  it resolves to `217.160.0.120` (IONOS forwarding), which answers HTTP with a
+  302 to `https://www.locate-me.net/` but has no certificate, so TLS-first
+  browsers show a certificate error on the bare domain. `www.locate-me.net` and
+  `app.locate-me.net` are CNAMEs to `folger.home64.de` and carry a Let's
+  Encrypt cert from Caddy, so only the apex is affected. Fix: move the apex DNS
+  to the server (prefer IONOS ALIAS/ANAME/CNAME-flattening to
+  `folger.home64.de`, which survives the dynamic IP; otherwise an A record to
+  the current address) and add a `locate-me.net` block to the Caddyfile that
+  permanently redirects to `https://www.locate-me.net{uri}`, then
+  `caddy validate` + `docker exec caddy caddy reload`. Verify
+  `https://locate-me.net/` answers 308 and its cert SAN includes
+  `locate-me.net`. If the domain product locks the apex DNS, the only
+  alternative is the hoster's "forward with HTTPS" option.
+  Check the real `www` block first: a site address with the `http://` scheme
+  disables automatic HTTPS, so the apex block would need the manual
+  `locate-me.net:80` / `:443` pair. Only then consider HSTS — not before the
+  apex cert is verified. All app/website links already use `www`, so this only
+  affects people typing the bare domain.
 - [ ] Consider Caddy edge rate limiting (TI-002) before public auth traffic.
