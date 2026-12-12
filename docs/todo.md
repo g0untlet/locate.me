@@ -3,24 +3,85 @@
 Planned work only, grouped by area. When an item is implemented, add its row to
 [`changelog.md`](./changelog.md) and delete the item here in the same change.
 
-State: backend 0.5.0 is live on PROD in legacy mode (2026-12-05; schema V9
-since 2026-12-06, JWT key pair provisioned, 38 legacy accounts imported, claim
-gate closed). Flyway V9 (`places.country_code` backfill) is applied on DEV and
-PROD and the world-map data is complete. The DEV smoke test of the 0.5.0_rc7
-frontend (World map, all four languages) passed on 2026-12-06; the World-page /
-four-tab navigation change (2026-12-08) is pending DEV acceptance. The PROD
-frontend is still 0.4.5. Suggested order: frontend 0.5.0 release → claim/cutover
-(slice 3) → slice 2 → slice 4.
+State: backend 0.5.0 and frontend 0.5.0 are live on PROD since 2026-12-11
+(schema V9, JWT key pair provisioned, 38 legacy accounts imported, claim gate
+enabled, `AUTH_LEGACY_USERID_AUTH=true`, Gotify notifications on, World Map
+disabled). `df22` and `dfoadmin` are claimed; the remaining ACTIVE legacy
+accounts still need to claim, and the second admin is deferred. The 0.5.0
+website release notes are live. Suggested order: migration push/cutover →
+slice 2 → slice 4 → the USP roadmap below; R1 is frontend-only and may ship at
+any time.
+
+## Product Roadmap — Differentiators (USP)
+
+Why: the app currently competes on Google Maps' feature axis (save a place,
+weather, POIs, distance), where it cannot win. These slices move it onto the
+axis Google cannot copy — *your* places, *your* moment, *your* server — and
+each one is independently shippable. Order: **R1 → R2 → R3 → R4**. R1 is
+frontend-only and may ship before the auth cutover; the rest follow it.
+
+Guardrail: every Google-parity feature (more weather widgets, more POI filters)
+dilutes the differentiator and re-invites "I can do that with Google Maps too".
+Work in this section takes precedence over widening the checklist.
+
+- [ ] **R1 — "The moment" sentence (frontend only, S)**: a deterministic
+  `describeMoment(position)` in `js/utils.js` composing a verb-free,
+  comma-separated sentence from already-stored data — condition via the existing
+  `getWeatherText()`, temperature, a UV bucket (low/moderate/high/very
+  high/extreme), elevation with above/below sea level — e.g. "Clear sky, 25 °C,
+  UV high, 521 m above sea level". No AI and no backend call; missing fields are
+  omitted (legacy rows have null UV/elevation). Show the full sentence in the
+  History tile details section (replacing/above the temp/UV/elevation pills) and
+  a two-line version in the map popup; append it to the share text
+  (`locate.me: <address> — <sentence>`). Use fragment keys, never a sentence
+  template (EN/DE/ES/FR grammar). No time-of-day yet — that needs R2.
+- [ ] **R2 — local save time (backend + frontend, S; `V11__…`)**: day grouping
+  and any time-of-day wording need the *location's* local time, but
+  `Position.timestamp` is a UTC `Instant` with no offset. Add a nullable,
+  client-supplied `saved_local_time` (or `offset_minutes` + `is_day`) set on
+  save from the device clock; legacy rows stay null and simply skip
+  time-of-day. Unblocks the "saved in the evening" fragment in R1 and correct
+  day grouping in R4 (a Hawaii trip viewed from Germany must not shift days).
+  No UI change on its own. Note: `V10` stays reserved for the password-reset
+  tokens (see Backend).
+- [ ] **R3 — photo per moment (backend + frontend, M; `V12__…`)**: one optional
+  photo per position. A single `<input type="file" accept="image/*">` covers
+  camera *and* gallery — no `capture` attribute, no media permissions. Compress
+  on the client (canvas downscale ~1600 px, JPEG q0.8) plus a ~400 px thumbnail;
+  canvas re-encoding strips EXIF deliberately, embedded GPS would contradict the
+  privacy claim. Store files on disk in a configurable directory
+  (`data/photos/` + path columns), not H2 BLOBs, and add the directory to the
+  backup routine; validate server-side (MIME, size cap, decode). Delete paths:
+  position delete → photo, explicit "remove photo" (keep the moment), account
+  wipe. Serve through an authorized endpoint — `<img>` cannot send the bearer
+  header, so fetch via `authorizedFetch` → `blob:` URL with
+  `IntersectionObserver` lazy loading; design the check to also accept a share
+  token later (R4b). One photo per position in v1; no gallery.
+- [ ] **R4 — trip recap (backend + frontend, M/L; `V13__…`)**: group saved
+  positions into a named trip ("Hawaii"). `trips` (id, user_id, name,
+  created_at, nullable start/end, visibility, nullable share_token) plus
+  `positions.trip_id` (nullable FK, `ON DELETE SET NULL`, indexed) — deleting a
+  trip unlinks its stops, it never deletes them. Minimal CRUD:
+  create/list/rename/delete and assign/unassign a stop (History action tray)
+  with a bulk "assign these N" picker. Timeline page: day sections in local time
+  (R2), each stop with time, address, moment sentence (R1), photo (R3) and
+  note, a stats header (days, stops, distance sum, cities/countries, highest
+  elevation) and a Leaflet polyline through the stops in timestamp order — a
+  trace, not a route (no routing provider).
+  - [ ] **R4a — owner-only timeline (M)**: the slices above; already a distinct
+    product on its own.
+  - [ ] **R4b — public read-only link (S–M)**: unguessable 128-bit token →
+    read-only page, recipients register nothing. It exposes the whole trip
+    (coordinates, addresses, timestamps, comments, photos) — show a "what will
+    be visible" preview, make it revocable (regenerate/clear the token),
+    rate-limit it, and let the photo endpoint accept the share token. The token
+    in the path lands in the Caddy access log; never log it at DEBUG.
+  - [ ] **R4c — community visibility (S)**: `visibility = 'community'` shows
+    the trip to all logged-in users; a per-user ACL is overkill for this trusted
+    small user base.
 
 ## Frontend
 
-- [ ] **Frontend 0.5.0 release build**: after acceptance, drop the `_rcX`
-  suffix from `APP_VERSION` and `RELEASE_NOTES.version`, set the final
-  `APP_BUILD`, bump every changed `?v=` in `frontend/index.html` and the
-  `sw.js` `ASSETS` precache, finalise the What's New text (EN/DE/ES/FR) and
-  update the website release notes. Deploy to PROD on top of the 0.5.0
-  backend; the auth gate starts prompting, while `AUTH_LEGACY_USERID_AUTH`
-  stays `true` until the migration push is complete.
 - [ ] **Slice 2 — account self-service** (no backend change): a Settings account
   panel for the signed-in user — userId/nickname/recovery email, rename
   (`PUT /users/me`), change password (`PUT /users/me/password`, then clear the
@@ -30,11 +91,12 @@ frontend is still 0.4.5. Suggested order: frontend 0.5.0 release → claim/cutov
   tap away), and make the user-id field read-only while a session exists.
   Optional but recommended now that tokens live 90 days: a **sign out
   everywhere** that bumps `auth_epoch` for the account.
-- [ ] **Slice 3 — migration push and cutover**: a persistent "Secure your
+- [ ] **Slice 3 — migration push and cutover UI**: a persistent "Secure your
   account" prompt for unmigrated users who chose "Not now" (Locate/Settings
   banner → claim); remove the free-text user-id field entirely (identity comes
-  from the session, the login/claim panel, or demo). This is the prerequisite
-  for flipping `AUTH_LEGACY_USERID_AUTH=false`.
+  from the session, the login/claim panel, or demo). Claim is already enabled
+  and the 0.5.0 frontend is live; this UI work and the migration push are the
+  prerequisites for flipping `AUTH_LEGACY_USERID_AUTH=false`.
   `LegacyFallbackDisabledIT` already covers the backend side.
 
 ## Backend
@@ -62,18 +124,20 @@ frontend is still 0.4.5. Suggested order: frontend 0.5.0 release → claim/cutov
 
 ## Ops / Cutover
 
-- [ ] Revoke the exposed `probe123` token now: change its password via
-  `PUT /api/users/me/password` (bumps `auth_epoch`, kills the token), then
-  deactivate the probe account once an admin token exists.
-- [ ] At the frontend cutover: enable claim, claim the admin (`dfoadmin`) and
-  add a second admin (admin API or `AUTH_ADMIN_USER_IDS`), then verify
-  `GET /api/users` and the `hasPassword` flags.
-- [ ] Migration push: every legacy account claims (slice 3 prompt; watch
-  `GET /api/users` until no account shows `hasPassword: false`), then set
-  `AUTH_LEGACY_USERID_AUTH=false`; afterwards `AUTH_CLAIM_ENABLED=false` again
-  (nothing is left to claim).
-- [ ] Verify the 0.5.0 frontend on PROD: login, claim, register, demo,
-  position CRUD, places, World map, the games and the greeting.
+- [ ] **Add the second admin `dfoadmin1`** (deferred, reminder): create it via
+  `POST /api/users` with `roles:["ADMIN"]`, a strong password and a recovery
+  email (no restart), or add it to `ALLOWED_USER_IDS` + `AUTH_ADMIN_USER_IDS`,
+  restart and claim it. `dfoadmin` is the active admin; this is the
+  admin-recovery safety net until slice 4.
+- [ ] Migration push: the remaining ACTIVE legacy accounts claim through the
+  0.5.0 frontend (notes → claim); watch `GET /api/users` until no ACTIVE
+  account shows `hasPassword: false` and follow the Gotify claim messages. Then
+  set `AUTH_LEGACY_USERID_AUTH=false`; afterwards `AUTH_CLAIM_ENABLED=false`
+  again (nothing is left to claim).
+- [ ] Enable the World Map on PROD when ready: `WORLD_MAP_ENABLED=true` and
+  restart; the 0.5.0 frontend then shows the World page. Decide at that point
+  whether to announce it in the app/website release notes (currently
+  deliberately omitted).
 - [ ] Decide Swagger UI exposure in PROD
   (`quarkus.swagger-ui.always-include=true`).
 - [ ] Consider Caddy edge rate limiting (TI-002) before public auth traffic.
