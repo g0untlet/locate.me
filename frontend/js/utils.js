@@ -71,8 +71,10 @@ export function formatShortAddress(pos) {
    can show its "copied" feedback; a native share (or a user cancel) resolves
    false because the OS already gave feedback.
    ========================================================================== */
-export function shareLocation(address, mapsUrl) {
-    const text = `locate.me: ${address}`;
+export function shareLocation(address, mapsUrl, detail) {
+    const text = detail
+        ? `locate.me: ${address} — ${detail}`
+        : `locate.me: ${address}`;
     if (navigator.share) {
         return navigator.share({ title: 'locate.me', text, url: mapsUrl })
             .then(() => false)
@@ -346,6 +348,49 @@ export function getUvLevel(value) {
     if (uv < 6)  return 'medium';
     if (uv < 8)  return 'high';
     return 'very-high';
+}
+
+/* ==========================================================================
+   The Moment: one human line about the conditions when a position was saved
+
+   Built only from data the position already stores (weather code, temperature,
+   UV index, elevation) — no backend call, no AI. Fragments are comma-joined
+   WITHOUT a sentence template or any verb, so the four languages cannot break
+   on grammar ("Klarer Himmel, 21 °C, UV hoch, 521 m über dem Meer").
+   Missing fields are skipped instead of printed as null/"Unknown": legacy rows
+   often carry a temperature but no UV index or elevation.
+   ========================================================================== */
+export function describeMoment(pos) {
+    if (!pos) return '';
+    const parts = [];
+
+    const code = (pos.weatherCode !== undefined && pos.weatherCode !== null)
+        ? parseInt(pos.weatherCode, 10) : null;
+    if (code !== null) {
+        const condition = getWeatherText(code);
+        // getWeatherText() falls back to the localized "Unknown"; an unusable
+        // code must not turn into a fragment of its own.
+        if (condition !== t('weather.unknown')) parts.push(condition);
+    }
+
+    const temp = parseFloat(pos.temperature);
+    if (!isNaN(temp)) parts.push(`${Math.round(temp)} °C`);
+
+    const uv = parseFloat(pos.uvIndex);
+    if (!isNaN(uv)) {
+        const level = getUvLevel(uv);
+        if (level) parts.push(t(`moment.uv.${level}`));
+    }
+
+    const elevation = parseFloat(pos.elevation);
+    if (!isNaN(elevation)) {
+        const meters = Math.round(elevation);
+        parts.push(meters < 0
+            ? t('moment.belowSea', { value: Math.abs(meters) })
+            : t('moment.aboveSea', { value: meters }));
+    }
+
+    return parts.join(', ');
 }
 
 /* ==========================================================================

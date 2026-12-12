@@ -17,24 +17,13 @@ any time.
 Why: the app currently competes on Google Maps' feature axis (save a place,
 weather, POIs, distance), where it cannot win. These slices move it onto the
 axis Google cannot copy — *your* places, *your* moment, *your* server — and
-each one is independently shippable. Order: **R1 → R2 → R3 → R4**. R1 is
-frontend-only and may ship before the auth cutover; the rest follow it.
+each one is independently shippable. R1 (the moment sentence) shipped with
+frontend 0.6.0; order for the rest: **R2 → R3 → R4**.
 
 Guardrail: every Google-parity feature (more weather widgets, more POI filters)
 dilutes the differentiator and re-invites "I can do that with Google Maps too".
 Work in this section takes precedence over widening the checklist.
 
-- [ ] **R1 — "The moment" sentence (frontend only, S)**: a deterministic
-  `describeMoment(position)` in `js/utils.js` composing a verb-free,
-  comma-separated sentence from already-stored data — condition via the existing
-  `getWeatherText()`, temperature, a UV bucket (low/moderate/high/very
-  high/extreme), elevation with above/below sea level — e.g. "Clear sky, 25 °C,
-  UV high, 521 m above sea level". No AI and no backend call; missing fields are
-  omitted (legacy rows have null UV/elevation). Show the full sentence in the
-  History tile details section (replacing/above the temp/UV/elevation pills) and
-  a two-line version in the map popup; append it to the share text
-  (`locate.me: <address> — <sentence>`). Use fragment keys, never a sentence
-  template (EN/DE/ES/FR grammar). No time-of-day yet — that needs R2.
 - [ ] **R2 — local save time (backend + frontend, S; `V11__…`)**: day grouping
   and any time-of-day wording need the *location's* local time, but
   `Position.timestamp` is a UTC `Instant` with no offset. Add a nullable,

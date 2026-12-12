@@ -147,7 +147,6 @@
     "history.clearFilters": "Borrar todos los filtros",
     "history.noMatches": "No se encontraron coincidencias.",
     "history.tagTitle": "Etiqueta {tag}",
-    "history.uvTitle": "Índice UV {value}",
     "history.estimatedTime": "Tiempo estimado ({mode})",
     "history.timeAria": "{mode}: {time}",
     "history.directionTitle": "Dirección: {direction}",
@@ -194,6 +193,13 @@
     "weather.snowShowers": "Chub. de nieve",
     "weather.thunderstorm": "Tormenta",
     "weather.thunderstormHail": "Torm. granizo",
+
+    "moment.uv.low": "UV bajo",
+    "moment.uv.medium": "UV moderado",
+    "moment.uv.high": "UV alto",
+    "moment.uv.very-high": "UV muy alto",
+    "moment.aboveSea": "{value} m sobre el nivel del mar",
+    "moment.belowSea": "{value} m bajo el nivel del mar",
 
     "date.unknown": "Fecha desconocida",
     "date.today": "Hoy, {time}",

@@ -6,7 +6,6 @@ import { updateHistoryBadge } from '../ui/badge.js';
 import { subscribeHeading, getHeading, requestHeadingPermission } from '../ui/compass.js';
 import {
     getWeatherIconSvg,
-    getUvLevel,
     getLocationIconSvg,
     getTravelIconSvg,
     bearingDegrees,
@@ -21,7 +20,7 @@ import {
     formatTravelTime,
     formatDistanceKm,
     APPROX_DISTANCE_KM,
-    formatElevation,
+    describeMoment,
     shareLocation,
     showCopied,
     buildPlaceInfoRows,
@@ -33,9 +32,9 @@ import {
 /* ==========================================================================
    Internal: Share-Button Logik (List-View Action-Tray)
    ========================================================================== */
-function handleShare(btn, lat, lon, address) {
+function handleShare(btn, lat, lon, address, moment) {
     const mapsUrl = `https://www.google.com/maps/search/?api=1&query=${lat},${lon}`;
-    shareLocation(address, mapsUrl).then(copied => {
+    shareLocation(address, mapsUrl, moment).then(copied => {
         if (copied) showCopied(btn);
     });
 }
@@ -311,37 +310,15 @@ function buildHistoryCard(pos, index, activeUserId, listContainer, { checkBacken
     // einem parallelen Array (Index-Drift nach Refresh/Delete vermeiden)
     card._pos = pos;
 
-    // --- Temperatur & Wetter ---
-    let tempClass      = "temp-none";
-    let tempFormatted  = "-";
-    let weatherIconSvg = getWeatherIconSvg(null);
-
-    if (pos.temperature !== undefined && pos.temperature !== null && !isNaN(parseFloat(pos.temperature))) {
-        const tempVal = parseFloat(pos.temperature);
-        tempFormatted = `${tempVal.toFixed(1)}°C`;
-
-        if (tempVal <= 0)       tempClass = "temp-blue";
-        else if (tempVal <= 10) tempClass = "temp-lightblue";
-        else if (tempVal < 25)  tempClass = "temp-orange";
-        else                    tempClass = "temp-red";
-
-        const wCode = (pos.weatherCode !== undefined && pos.weatherCode !== null)
-            ? parseInt(pos.weatherCode, 10) : null;
-        weatherIconSvg = getWeatherIconSvg(wCode);
-    }
-
-    // --- UV-Index ---
-    let uvHtml = "";
-    if (pos.uvIndex !== undefined && pos.uvIndex !== null && !isNaN(parseFloat(pos.uvIndex))) {
-        const uvVal   = parseFloat(pos.uvIndex);
-        const uvLevel = getUvLevel(uvVal);
-        uvHtml = `
-            <div class="uv-display uv-${uvLevel}" title="${t('history.uvTitle', { value: uvVal.toFixed(1) })}">
-                <span class="uv-display-label">UV</span>
-                <span>${uvVal.toFixed(1)}</span>
-            </div>
-        `;
-    }
+    // --- The moment: condition, temperature, UV and elevation in one line ---
+    // Data comes from the position itself (no request); legacy rows without
+    // weather data simply render no line.
+    const weatherCode  = (pos.weatherCode !== undefined && pos.weatherCode !== null)
+        ? parseInt(pos.weatherCode, 10) : null;
+    const momentText   = describeMoment(pos);
+    const momentHtml   = momentText
+        ? `<div class="log-card-moment">${weatherCode !== null ? getWeatherIconSvg(weatherCode) : ''}<span>${escapeHtml(momentText)}</span></div>`
+        : '';
 
     // --- Distanz (Header, vor dem Richtungs-Badge) ---
     // The header answers "how far and which way"; the travel row below keeps
@@ -385,10 +362,13 @@ function buildHistoryCard(pos, index, activeUserId, listContainer, { checkBacken
     const shortAddress       = formatShortAddress(pos);
     const locationIcon       = getLocationIconSvg(pos.osmCategory, pos.osmType);
     const fullAddressForTitle = pos.displayName || t('common.noDetailedAddress');
-    const elevationFormatted = formatElevation(pos.elevation);
 
-    const isLowAccuracy    = pos.accuracy && parseFloat(pos.accuracy) > 30;
-    const roundedAccuracy  = pos.accuracy ? Math.round(pos.accuracy) : '?';
+    // Accuracy is a trust signal about the pin, not a place description, so it
+    // stays out of the moment sentence. A good fix is the uninteresting default
+    // and is hidden; only a poor fix (> 30 m) is worth the chrome.
+    const hasPoorAccuracy = pos.accuracy !== undefined && pos.accuracy !== null
+        && parseFloat(pos.accuracy) > 30;
+    const roundedAccuracy = hasPoorAccuracy ? Math.round(parseFloat(pos.accuracy)) : null;
 
     // --- Direction from the current position ---
     // Origin is the same GPS fix the backend used for `distance`/travel times,
@@ -435,20 +415,24 @@ function buildHistoryCard(pos, index, activeUserId, listContainer, { checkBacken
         </div>`
         : '';
 
-    // Elevation: muted pill in the expanded GPS details, in front of the
-    // coordinates. The solid triangle disambiguates "m" from the distance chip
-    // in the header.
-    const elevationHtml = elevationFormatted
-        ? `<span class="log-card-elevation-chip">
-            <svg viewBox="0 0 24 24" aria-hidden="true">
-                <polygon points="12 4 21 20 3 20"></polygon>
-            </svg>
-            ${elevationFormatted}
-        </span>`
+    // The accuracy badge is a trust signal about the pin, not a description of
+    // the place: a good fix is the uninteresting default and stays hidden, so
+    // only a poor fix is worth the chrome (see hasPoorAccuracy).
+    const accuracyHtml = hasPoorAccuracy
+        ? `<span class="log-card-accuracy-badge log-card-accuracy-badge--low">
+                <svg class="log-accuracy-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <circle cx="12" cy="12" r="7"></circle>
+                    <line x1="12" y1="1" x2="12" y2="4"></line>
+                    <line x1="12" y1="20" x2="12" y2="23"></line>
+                    <line x1="1" y1="12" x2="4" y2="12"></line>
+                    <line x1="20" y1="12" x2="23" y2="12"></line>
+                </svg>
+                <span>±${roundedAccuracy}m</span>
+            </span>`
         : '';
 
     // Coordinates: muted GPS line in the accordion details (satellite glyph +
-    // raw lat/lon at 4 decimals ≈ 11 m), alongside the accuracy pill.
+    // raw lat/lon at 4 decimals ≈ 11 m).
     const coordsHtml = (typeof pos.latitude === 'number' && typeof pos.longitude === 'number')
         ? `<span class="log-card-coords">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
@@ -486,6 +470,7 @@ function buildHistoryCard(pos, index, activeUserId, listContainer, { checkBacken
                     ${locationIcon}
                     <span>${escapeHtml(shortAddress)}</span>
                 </div>
+                ${momentHtml}
                 ${commentHtml}
             </div>
             ${travelRowHtml}
@@ -494,26 +479,9 @@ function buildHistoryCard(pos, index, activeUserId, listContainer, { checkBacken
             <div class="log-card-action-tray-inner">
                 <div class="log-card-details">
                     ${placeDetailsHtml}
-                    <div class="log-card-details-metrics">
-                        <div class="log-card-temp ${tempClass}">
-                            ${weatherIconSvg}
-                            <span>${tempFormatted}</span>
-                        </div>
-                        ${uvHtml}
-                    </div>
                     <div class="log-card-details-gps">
-                        ${elevationHtml}
                         ${coordsHtml}
-                        <span class="log-card-accuracy-badge${isLowAccuracy ? ' log-card-accuracy-badge--low' : ''}">
-                            <svg class="log-accuracy-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                                <circle cx="12" cy="12" r="7"></circle>
-                                <line x1="12" y1="1" x2="12" y2="4"></line>
-                                <line x1="12" y1="20" x2="12" y2="23"></line>
-                                <line x1="1" y1="12" x2="4" y2="12"></line>
-                                <line x1="20" y1="12" x2="23" y2="12"></line>
-                            </svg>
-                            <span>±${roundedAccuracy}m</span>
-                        </span>
+                        ${accuracyHtml}
                     </div>
                 </div>
                 <div class="log-card-tray-actions">
@@ -530,7 +498,8 @@ function buildHistoryCard(pos, index, activeUserId, listContainer, { checkBacken
                     <button class="tray-action-btn btn-action-share"
                             data-lat="${pos.latitude}"
                             data-lon="${pos.longitude}"
-                            data-address="${escapeHtml(shortAddress)}">
+                            data-address="${escapeHtml(shortAddress)}"
+                            data-moment="${escapeHtml(momentText)}">
                         <svg class="action-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
                             <circle cx="18" cy="5" r="3"></circle>
                             <circle cx="6" cy="12" r="3"></circle>
@@ -571,8 +540,9 @@ function buildHistoryCard(pos, index, activeUserId, listContainer, { checkBacken
         const lat     = shareBtn.getAttribute('data-lat');
         const lon     = shareBtn.getAttribute('data-lon');
         const address = shareBtn.getAttribute('data-address');
+        const moment  = shareBtn.getAttribute('data-moment');
 
-        handleShare(shareBtn, lat, lon, address);
+        handleShare(shareBtn, lat, lon, address, moment);
     });
 
     // --- Delete Button ---
@@ -733,7 +703,7 @@ function buildSkeletonCard() {
         <div class="skeleton-card-body">
             <div class="skel skel-address-line"></div>
             <div class="skel skel-address-line skel-address-short"></div>
-            <div class="skel skel-temp"></div>
+            <div class="skel skel-moment"></div>
         </div>
     `;
     return card;

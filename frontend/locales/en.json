@@ -147,7 +147,6 @@
     "history.clearFilters": "Clear all filters",
     "history.noMatches": "No matches found.",
     "history.tagTitle": "Tag {tag}",
-    "history.uvTitle": "UV Index {value}",
     "history.estimatedTime": "Estimated {mode}",
     "history.timeAria": "{mode}: {time}",
     "history.directionTitle": "Direction: {direction}",
@@ -194,6 +193,13 @@
     "weather.snowShowers": "Snow showers",
     "weather.thunderstorm": "Thunderstorm",
     "weather.thunderstormHail": "Thunderstorm with hail",
+
+    "moment.uv.low": "UV low",
+    "moment.uv.medium": "UV medium",
+    "moment.uv.high": "UV high",
+    "moment.uv.very-high": "UV very high",
+    "moment.aboveSea": "{value} m above sea level",
+    "moment.belowSea": "{value} m below sea level",
 
     "date.unknown": "Unknown Date",
     "date.today": "Today, {time}",

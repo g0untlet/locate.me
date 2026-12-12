@@ -463,29 +463,6 @@ html.i18n-loading .app-container {
     margin-top: 1px;
 }
 
-/* Elevation: quiet muted micro-item in the expanded GPS details row (in front
-   of the coordinates), styled like the coords/accuracy pills next to it. */
-.log-card-elevation-chip {
-    display: inline-flex;
-    align-items: center;
-    gap: 3px;
-    padding: 2px 7px;
-    border-radius: 6px;
-    font-size: 0.72rem;
-    font-weight: 600;
-    background-color: var(--chip-bg);
-    color: var(--text-muted);
-    white-space: nowrap;
-}
-
-.log-card-elevation-chip svg {
-    width: 13px;
-    height: 13px;
-    fill: currentColor;
-    stroke: none;
-    flex-shrink: 0;
-}
-
 .temp-display-wrapper {
     display: flex;
     align-items: center;
@@ -587,6 +564,41 @@ html.i18n-loading .app-container {
     height: 10px;
     stroke: currentColor;
     flex-shrink: 0;
+}
+
+/* The moment: the conditions at save time in one short muted sentence. The
+   German and French wordings need two lines, so two lines are reserved; the
+   clamp only guards the card against a future, longer fragment. An expanded card
+   always shows the whole sentence. The weather icon leads it. */
+.log-card-moment {
+    display: flex;
+    align-items: flex-start;
+    gap: 5px;
+    margin-top: 6px;
+    font-size: 0.78rem;
+    line-height: 1.4;
+    color: var(--text-muted);
+}
+
+.log-card-moment svg {
+    width: 14px;
+    height: 14px;
+    flex-shrink: 0;
+    margin-top: 1px;
+}
+
+.log-card-moment span {
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+    word-break: break-word;
+}
+
+.log-card.expanded .log-card-moment span {
+    display: block;
+    -webkit-line-clamp: unset;
+    overflow: visible;
 }
 
 .log-card-comment {
@@ -738,22 +750,6 @@ html.i18n-loading .app-container {
 .log-card-body { display: block; }
 .log-card-address { font-size: 0.85rem; line-height: 1.4; color: var(--text-color); flex-grow: 1; word-break: break-word; }
 
-.log-card-temp {
-    font-size: 0.72rem;
-    font-weight: 700;
-    padding: 2px 6px;
-    border-radius: 6px;
-    white-space: nowrap;
-    display: flex;
-    align-items: center;
-    gap: 4px;
-}
-
-.log-card-temp .embedded-weather-icon {
-    width: 15px;
-    height: 15px;
-}
-
 /* Auto-height disclosure: the tray animates `grid-template-rows` 0fr -> 1fr so
    it grows to its natural content height. A fixed max-height (the former 170px)
    would clip the place-detail rows and any long opening hours. Horizontal
@@ -783,9 +779,10 @@ html.i18n-loading .app-container {
 }
 
 /* Accordion details: an optional place-details block (phone / website /
-   opening hours / wheelchair of an adopted place), then the weather / UV /
-   GPS-accuracy pills on the first line and the raw coordinates on a muted
-   second line. Only visible while the tile is expanded. */
+   opening hours / wheelchair of an adopted place), then the GPS line with the
+   raw coordinates and — only for a poor fix — the accuracy badge. The moment
+   sentence lives in the card body above, not here. Only visible while the tile
+   is expanded. */
 .log-card-details {
     padding-top: 10px;
     padding-bottom: 10px;
@@ -793,7 +790,7 @@ html.i18n-loading .app-container {
 }
 
 /* Contact rows of a saved place, rendered by the shared buildPlaceInfoRows():
-   compact icon + text lines separated from the weather pills by one hairline.
+   compact icon + text lines separated from the GPS line by one hairline.
    Kept lean on purpose – no per-row dividers, no chips. */
 .log-card-place-details {
     display: flex;
@@ -828,19 +825,18 @@ html.i18n-loading .app-container {
     color: var(--primary-color);
 }
 
-.log-card-details-metrics {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: 6px;
-}
-
 .log-card-details-gps {
     display: flex;
     flex-wrap: wrap;
     align-items: center;
     gap: 6px;
     margin-top: 8px;
+}
+
+/* After the place-details block the divider and its margin already provide the
+   separation, so the GPS line must not add another 8 px. */
+.log-card-place-details + .log-card-details-gps {
+    margin-top: 0;
 }
 
 .log-card-coords {
@@ -943,45 +939,6 @@ html.i18n-loading .app-container {
         margin-bottom: -70px;
     }
 }
-
-.temp-blue { color: #1d4ed8; background-color: #dbeafe; }
-.temp-blue .embedded-weather-icon { stroke: #1d4ed8; }
-.temp-lightblue { color: #1a5f8c; background-color: #e0f2fe; }
-.temp-lightblue .embedded-weather-icon { stroke: #1a5f8c; }
-.temp-orange { color: #b45309; background-color: #fef3c7; }
-.temp-orange .embedded-weather-icon { stroke: #b45309; }
-.temp-red { color: #b91c1c; background-color: #fee2e2; }
-.temp-red .embedded-weather-icon { stroke: #b91c1c; }
-.temp-none { color: var(--text-muted); background-color: #f1f5f9; }
-.temp-none .embedded-weather-icon { stroke: var(--text-muted); }
-
-/* ==========================================================================
-   UV Index Display (History)
-   ========================================================================== */
-.uv-display {
-    display: inline-flex;
-    align-items: center;
-    gap: 4px;
-    padding: 2px 6px;
-    border-radius: 6px;
-    font-size: 0.72rem;
-    font-weight: 700;
-    white-space: nowrap;
-    color: var(--text-muted);
-    background-color: #f1f5f9;
-}
-
-/* Small caption so the UV value leads the pill. */
-.uv-display-label {
-    font-size: 0.58rem;
-    font-weight: 700;
-    letter-spacing: 0.3px;
-}
-
-.uv-low { color: #16a34a; background-color: #d1fae5; }
-.uv-medium { color: #d97706; background-color: #fef9c3; }
-.uv-high { color: #b45309; background-color: #fef3c7; }
-.uv-very-high { color: #b91c1c; background-color: #fee2e2; }
 
 /* ==========================================================================
    Settings Page Configuration
@@ -2788,13 +2745,12 @@ html.i18n-loading .app-container {
 .skel-badge        { width: 52px;  height: 20px; border-radius: 6px; }
 .skel-address-line { width: 75%;   height: 12px; }
 .skel-address-short{ width: 45%;   height: 12px; }
-.skel-temp         {
-    width: 56px;
-    height: 28px;
-    border-radius: 6px;
-    position: absolute;
-    right: 0;
-    top: 0;
+/* Placeholder for the moment line under the address (same width/height as the
+   rendered .log-card-moment text). */
+.skel-moment {
+    width: 85%;
+    height: 11px;
+    border-radius: 4px;
 }
 
 /* ==========================================================================
