@@ -134,6 +134,7 @@
     "history.map": "Karte",
     "history.maps": "Maps",
     "history.share": "Teilen",
+    "share.leadIn": "Ein Ort für dich:",
     "history.delete": "Löschen",
     "history.copied": "Kopiert!",
     "history.noLocations": "Noch keine Standorte für Benutzer \"{userId}\" gespeichert.",

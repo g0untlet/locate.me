@@ -61,24 +61,25 @@ export function formatShortAddress(pos) {
    Global Helper: Share a saved location
 
    The share sheet hands `text` and `url` to the target app and ignores
-   `title` almost everywhere (Android, WhatsApp, Telegram, SMS). The text leads
-   with the address and the moment, because chat bubbles and notification
-   previews truncate, while the link is appended by the target app. Without
-   navigator.share (desktop Firefox, embedded browsers) the same message goes to
-   the clipboard instead of degrading to a bare URL.
+   `title` almost everywhere (Android, WhatsApp, Telegram, SMS).
+
+   A native share therefore sends only a short lead-in (in the sender's app
+   language) plus the link: chat apps unfurl the link into the page's preview
+   card, which already names the place and the moment, so repeating them in the
+   text would show everything twice. The clipboard fallback (desktop Firefox,
+   embedded browsers) has no preview at all and keeps the readable
+   `address — moment` message instead of degrading to a bare URL.
 
    The link is a short, opaque locate.me URL created by the backend
-   (POST /api/shares, see api.js), so the message needs no brand prefix and the
-   target app can render the site's link-preview card.
+   (POST /api/shares, see api.js), so the message needs no brand prefix.
 
    Resolves to true only when the message reached the clipboard, so the caller
    can show its "copied" feedback; a native share (or a user cancel) resolves
    false because the OS already gave feedback.
    ========================================================================== */
 export function shareLocation(address, shareUrl, detail) {
-    const text = detail ? `${address} — ${detail}` : address;
     if (navigator.share) {
-        return navigator.share({ title: 'locate.me', text, url: shareUrl })
+        return navigator.share({ title: 'locate.me', text: t('share.leadIn'), url: shareUrl })
             .then(() => false)
             .catch(err => {
                 console.log('Share cancelled or failed:', err.message);
@@ -88,6 +89,7 @@ export function shareLocation(address, shareUrl, detail) {
     if (!navigator.clipboard || !navigator.clipboard.writeText) {
         return Promise.resolve(false);
     }
+    const text = detail ? `${address} — ${detail}` : address;
     return navigator.clipboard.writeText(`${text}\n${shareUrl}`)
         .then(() => true)
         .catch(() => false);

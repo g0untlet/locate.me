@@ -134,6 +134,7 @@
     "history.map": "Map",
     "history.maps": "Maps",
     "history.share": "Share",
+    "share.leadIn": "A place for you:",
     "history.delete": "Delete",
     "history.copied": "Copied!",
     "history.noLocations": "No locations logged yet for user \"{userId}\".",
