@@ -1,0 +1,181 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>A place shared via locate.me</title>
+    <meta name="description" content="A place shared from locate.me — address, weather, UV and altitude at the moment it was saved.">
+    <!-- Utility page: reachable by link only, never indexed. noindex also keeps
+         WhatsApp's fetcher working (it ignores robots.txt for previews). -->
+    <meta name="robots" content="noindex, nofollow">
+    <script>
+        try {
+            var t = localStorage.getItem('theme');
+            document.documentElement.dataset.theme = (t === 'dark' || t === 'light') ? t : 'light';
+        } catch (e) {
+            document.documentElement.dataset.theme = 'light';
+        }
+    </script>
+    <link rel="stylesheet" href="css/style.css">
+    <link rel="icon" type="image/svg+xml" href="assets/favicon.svg">
+    <!-- The place itself lives in the URL fragment and never reaches the server,
+         so these tags are intentionally generic: one brand card for every share. -->
+    <meta property="og:type" content="website">
+    <meta property="og:site_name" content="locate.me">
+    <meta property="og:title" content="A place shared via locate.me">
+    <meta property="og:description" content="Someone shared a place with you — the address, the weather, the UV index and the altitude at the moment it was saved.">
+    <meta property="og:url" content="https://www.locate-me.net/share.html">
+    <meta property="og:image" content="https://www.locate-me.net/assets/og-image-v1.png">
+    <meta property="og:image:type" content="image/png">
+    <meta property="og:image:width" content="1200">
+    <meta property="og:image:height" content="630">
+    <meta property="og:image:alt" content="locate.me — your places, always within reach.">
+    <meta property="og:locale" content="en_GB">
+    <meta property="og:locale:alternate" content="de_DE">
+    <meta property="og:locale:alternate" content="es_ES">
+    <meta name="twitter:card" content="summary_large_image">
+    <meta name="twitter:title" content="A place shared via locate.me">
+    <meta name="twitter:description" content="Someone shared a place with you — the address, the weather, the UV index and the altitude at the moment it was saved.">
+    <meta name="twitter:image" content="https://www.locate-me.net/assets/og-image-v1.png">
+    <meta name="twitter:image:alt" content="locate.me — your places, always within reach.">
+</head>
+<body>
+
+    <header class="site-header">
+        <div class="container header-inner">
+            <a class="logo" href="index.html">
+                <svg class="logo-mark" viewBox="0 0 64 64" aria-hidden="true">
+                    <rect width="64" height="64" rx="14" fill="#1a5f8c"/>
+                    <path d="M32 12c-9.4 0-17 7.6-17 17 0 12.7 17 25.5 17 25.5S49 41.7 49 29c0-9.4-7.6-17-17-17z" fill="#ffffff"/>
+                    <circle cx="32" cy="29" r="6.5" fill="#72b2dc"/>
+                </svg>
+                <span>locate<span class="title-accent">.me</span></span>
+            </a>
+        </div>
+    </header>
+
+    <main class="section">
+        <div class="container share-wrap">
+            <p class="share-eyebrow" data-i18n="eyebrow">A place shared via locate.me</p>
+
+            <div class="share-card" id="share-card" hidden>
+                <h1 class="share-name" id="share-name"></h1>
+                <p class="share-moment" id="share-moment" hidden></p>
+                <p class="share-coords" id="share-coords"></p>
+                <div class="share-map" id="share-map-wrap" hidden>
+                    <iframe id="share-map" title="Map" loading="lazy" referrerpolicy="no-referrer"></iframe>
+                </div>
+                <div class="share-actions">
+                    <a class="btn btn-primary" id="share-maps" href="https://www.google.com/maps" target="_blank" rel="noopener" data-i18n="openMaps">Open in Google Maps</a>
+                    <a class="btn btn-secondary" href="https://app.locate-me.net/" data-i18n="openApp">Open locate.me</a>
+                </div>
+            </div>
+
+            <p class="share-empty" id="share-empty" hidden data-i18n="empty">This link does not contain a place.</p>
+            <p class="share-foot" data-i18n="foot">locate.me — your places, always within reach.</p>
+        </div>
+    </main>
+
+    <footer class="site-footer">
+        <div class="container">
+            <p class="footer-note" data-i18n="privacy">The place is read from this link only — nothing about it is stored on the server.</p>
+        </div>
+    </footer>
+
+    <script>
+        (function () {
+            'use strict';
+
+            /* Labels in the recipient's language; the place itself is user data
+               and is never translated. */
+            var STRINGS = {
+                en: {
+                    eyebrow: 'A place shared via locate.me',
+                    openMaps: 'Open in Google Maps',
+                    openApp: 'Open locate.me',
+                    empty: 'This link does not contain a place.',
+                    foot: 'locate.me — your places, always within reach.',
+                    privacy: 'The place is read from this link only — nothing about it is stored on the server.',
+                    mapTitle: 'Map'
+                },
+                de: {
+                    eyebrow: 'Ein Ort, geteilt über locate.me',
+                    openMaps: 'In Google Maps öffnen',
+                    openApp: 'locate.me öffnen',
+                    empty: 'Dieser Link enthält keinen Ort.',
+                    foot: 'locate.me — deine Orte, immer in Reichweite.',
+                    privacy: 'Der Ort steckt nur in diesem Link — auf dem Server wird nichts dazu gespeichert.',
+                    mapTitle: 'Karte'
+                },
+                es: {
+                    eyebrow: 'Un lugar compartido con locate.me',
+                    openMaps: 'Abrir en Google Maps',
+                    openApp: 'Abrir locate.me',
+                    empty: 'Este enlace no contiene ningún lugar.',
+                    foot: 'locate.me — tus lugares, siempre a tu alcance.',
+                    privacy: 'El lugar solo está en este enlace: en el servidor no se guarda nada sobre él.',
+                    mapTitle: 'Mapa'
+                }
+            };
+
+            var lang = (navigator.language || 'en').toLowerCase().split('-')[0];
+            if (!STRINGS[lang]) lang = 'en';
+            var s = STRINGS[lang];
+            document.documentElement.lang = lang;
+
+            Array.prototype.forEach.call(document.querySelectorAll('[data-i18n]'), function (el) {
+                var key = el.getAttribute('data-i18n');
+                if (s[key]) el.textContent = s[key];
+            });
+
+            /* Values come from the URL only; clamp and escape them on the way out
+               (textContent for text, numbers only in the generated URLs). */
+            var params = new URLSearchParams(location.hash.replace(/^#/, ''));
+            var lat = parseFloat(params.get('lat'));
+            var lon = parseFloat(params.get('lon'));
+            var name = (params.get('name') || '').trim().slice(0, 200);
+            var moment = (params.get('moment') || '').trim().slice(0, 200);
+            var valid = isFinite(lat) && isFinite(lon) && Math.abs(lat) <= 90 && Math.abs(lon) <= 180;
+
+            var card = document.getElementById('share-card');
+            var empty = document.getElementById('share-empty');
+
+            if (!valid) {
+                empty.hidden = false;
+                return;
+            }
+
+            var nameEl = document.getElementById('share-name');
+            var momentEl = document.getElementById('share-moment');
+            var coordsEl = document.getElementById('share-coords');
+            var mapsEl = document.getElementById('share-maps');
+            var mapWrap = document.getElementById('share-map-wrap');
+            var mapEl = document.getElementById('share-map');
+
+            nameEl.textContent = name || (lat.toFixed(4) + ', ' + lon.toFixed(4));
+            coordsEl.textContent = lat.toFixed(4) + ', ' + lon.toFixed(4);
+            if (moment) {
+                momentEl.textContent = moment;
+                momentEl.hidden = false;
+            }
+
+            mapsEl.href = 'https://www.google.com/maps/search/?api=1&query=' + lat + ',' + lon;
+
+            // ~1.5 km box around the point, marker on the exact coordinates.
+            var dLat = 0.008;
+            var dLon = 0.012;
+            var bbox = [lon - dLon, lat - dLat, lon + dLon, lat + dLat]
+                .map(function (v) { return v.toFixed(4); })
+                .join(',');
+            mapEl.title = s.mapTitle;
+            mapEl.src = 'https://www.openstreetmap.org/export/embed.html'
+                + '?bbox=' + bbox
+                + '&layer=mapnik&marker=' + lat + ',' + lon;
+            mapWrap.hidden = false;
+
+            document.title = name ? name + ' — locate.me' : 'A place shared via locate.me';
+            card.hidden = false;
+        })();
+    </script>
+</body>
+</html>
