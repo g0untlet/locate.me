@@ -25,6 +25,9 @@ import {
     formatShortAddress,
     formatRelativeDate,
     formatForecastTime,
+    describeMoment,
+    buildPlaceShareUrl,
+    shareLocation,
     PREDEFINED_TAGS
 } from '../utils.js';
 
@@ -810,7 +813,7 @@ function selectPlace(place, row) {
         r.classList.toggle('place-row--selected', isActive);
         r.setAttribute('aria-pressed', isActive ? 'true' : 'false');
     });
-    document.getElementById('res-address-select').classList.remove('locate-select-row--selected');
+    document.getElementById('res-address-row').classList.remove('locate-select-row--selected');
 
     const container = document.getElementById('chooser-address-container');
     if (container) {
@@ -827,7 +830,7 @@ function selectResolvedAddress() {
         r.classList.remove('place-row--selected');
         r.setAttribute('aria-pressed', 'false');
     });
-    document.getElementById('res-address-select').classList.add('locate-select-row--selected');
+    document.getElementById('res-address-row').classList.add('locate-select-row--selected');
 
     const cached = getCachedLocatePosition();
     if (cached) fillAddress(document.getElementById('chooser-address-container'), cached);
@@ -932,8 +935,8 @@ function renderChooser(data, places) {
     setElevation(document.getElementById('chooser-elevation'), data);
     renderForecast(data.forecast);
 
-    const addressSelect = document.getElementById('res-address-select');
-    if (addressSelect) addressSelect.classList.add('locate-select-row--selected');
+    const addressRow = document.getElementById('res-address-row');
+    if (addressRow) addressRow.classList.add('locate-select-row--selected');
 
     renderPlacesList(places);
 }
@@ -1397,6 +1400,56 @@ function applyPlaceDetails(payload, place) {
 }
 
 /* ==========================================================================
+   Internal: SHARE – send the current selection without saving it
+
+   Same payload as the History share (address + moment + the share.html page),
+   but built from the live preview: the adopted place when one is selected,
+   otherwise the GPS fix. Available on the chooser (address row) and on the
+   saver (LOCATION label), so a place can be shared before it ever reaches
+   the history.
+   ========================================================================== */
+const COPIED_ICON_SVG = `
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <polyline points="20 6 9 17 4 12"></polyline>
+    </svg>`;
+
+function currentShareTarget() {
+    const cached = getCachedLocatePosition();
+    if (!cached) return null;
+
+    const place = selectedPlace;
+    const address = place ? formatPlaceLabel(place) : formatShortAddress(cached);
+    const lat = place ? place.latitude : cached.latitude;
+    const lon = place ? place.longitude : cached.longitude;
+    if (lat === undefined || lat === null || lon === undefined || lon === null) return null;
+
+    const moment = describeMoment(cached);
+    return { address, moment, url: buildPlaceShareUrl(lat, lon, address, moment) };
+}
+
+/* Icon-only buttons cannot reuse showCopied() (it swaps the label for "Copied!").
+   The native share sheet already gives OS feedback, so only the clipboard
+   fallback flashes a check mark. */
+function flashCopied(btn) {
+    if (!btn || btn.classList.contains('is-copied')) return;
+    btn.classList.add('is-copied');
+    const original = btn.innerHTML;
+    btn.innerHTML = COPIED_ICON_SVG;
+    setTimeout(() => {
+        btn.innerHTML = original;
+        btn.classList.remove('is-copied');
+    }, 1500);
+}
+
+function handleShareLocation(btn) {
+    const target = currentShareTarget();
+    if (!target) return;
+    shareLocation(target.address, target.url, target.moment).then(copied => {
+        if (copied) flashCopied(btn);
+    });
+}
+
+/* ==========================================================================
    Internal: CONTINUE – switch to the saver view, pre-filled with the
    selected location (resolved address or chosen place).
    ========================================================================== */
@@ -1454,6 +1507,15 @@ export function initLocatePage(deps) {
 
     // --- Chooser: select resolved address ---
     document.getElementById('res-address-select').addEventListener('click', selectResolvedAddress);
+
+    // --- Share the current location (chooser row + saver label) ---
+    ['btn-share-chooser', 'btn-share-saver'].forEach(id => {
+        const btn = document.getElementById(id);
+        if (btn) btn.addEventListener('click', (e) => {
+            e.stopPropagation();
+            handleShareLocation(btn);
+        });
+    });
 
     // --- Chooser: clear the places category filter ---
     const placesFilterClear = document.getElementById('places-filter-clear');

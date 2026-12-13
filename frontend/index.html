@@ -11,7 +11,7 @@
     <title>locate.me</title>
     <script>
         const APP_VERSION = '0.6.0';
-        const APP_BUILD   = '20261212';
+        const APP_BUILD   = '20261213';
         document.documentElement.dataset.appVersion = APP_VERSION;
         document.documentElement.dataset.theme = localStorage.getItem('theme') || 'light';
         document.documentElement.lang = localStorage.getItem('lang') || 'en';
@@ -33,7 +33,7 @@
             window.dispatchEvent(new Event('locateme:installed'));
         });
     </script>
-    <link rel="stylesheet" href="css/style.css?v=0.6.0_2">
+    <link rel="stylesheet" href="css/style.css?v=0.6.0_3">
 
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css" integrity="sha512-h9FcoyWjHcOcmEVkxOfTLnmZFWIH0iZhZT1H2TbOq55xssQGEJHEaIm+PgoUaZbRvQTNTluNOEfb1ZRy6D3BOw==" crossorigin="anonymous" referrerpolicy="no-referrer">
     <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js" integrity="sha512-puJW3E/qXDqYp9IfhAI54BJEaWIfloJ7JWs7OeD5i6ruC9JZL1gERT1wjtwXFlh7CjE7ZJ+/vcRZRkIYIb6p4g==" crossorigin="anonymous" referrerpolicy="no-referrer"></script>
@@ -170,16 +170,29 @@
                             </button>
                             <div id="chooser-forecast" class="forecast-tray" role="group" aria-label="3-hour forecast" data-i18n-aria-label="forecast.title" aria-hidden="true"></div>
                         </div>
-                        <button id="res-address-select" type="button" class="locate-select-row locate-select-row--selected">
-                            <span class="locate-select-row-main">
-                                <span class="label" data-i18n="label.resolvedAddress">RESOLVED ADDRESS</span>
-                                <span id="chooser-address-container" class="value address-container">-</span>
-                            </span>
-                            <span class="locate-select-row-side text-right">
-                                <span class="label" data-i18n="label.elevation">ELEVATION</span>
-                                <span id="chooser-elevation" class="value">-</span>
-                            </span>
-                        </button>
+                        <div id="res-address-row" class="locate-select-row locate-select-row--selected">
+                            <button id="res-address-select" type="button" class="locate-select-row-btn">
+                                <span class="locate-select-row-main">
+                                    <span class="label" data-i18n="label.resolvedAddress">RESOLVED ADDRESS</span>
+                                    <span id="chooser-address-container" class="value address-container">-</span>
+                                </span>
+                                <span class="locate-select-row-side text-right">
+                                    <span class="label" data-i18n="label.elevation">ELEVATION</span>
+                                    <span id="chooser-elevation" class="value">-</span>
+                                </span>
+                            </button>
+                            <button id="btn-share-chooser" type="button" class="locate-share-btn"
+                                    aria-label="Share" title="Share"
+                                    data-i18n-aria-label="locate.share" data-i18n-title="locate.share">
+                                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                    <circle cx="18" cy="5" r="3"></circle>
+                                    <circle cx="6" cy="12" r="3"></circle>
+                                    <circle cx="18" cy="19" r="3"></circle>
+                                    <line x1="8.59" y1="13.51" x2="15.42" y2="17.49"></line>
+                                    <line x1="15.41" y1="6.51" x2="8.59" y2="10.49"></line>
+                                </svg>
+                            </button>
+                        </div>
                     </div>
                 </div>
 
@@ -271,7 +284,20 @@
                             </div>
                             <div class="row-split">
                                 <div class="cell address-cell">
-                                    <span class="label" data-i18n="label.location">LOCATION</span>
+                                    <span class="cell-head">
+                                        <span class="label" data-i18n="label.location">LOCATION</span>
+                                        <button id="btn-share-saver" type="button" class="locate-share-btn locate-share-btn--inline"
+                                                aria-label="Share" title="Share"
+                                                data-i18n-aria-label="locate.share" data-i18n-title="locate.share">
+                                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                                <circle cx="18" cy="5" r="3"></circle>
+                                                <circle cx="6" cy="12" r="3"></circle>
+                                                <circle cx="18" cy="19" r="3"></circle>
+                                                <line x1="8.59" y1="13.51" x2="15.42" y2="17.49"></line>
+                                                <line x1="15.41" y1="6.51" x2="8.59" y2="10.49"></line>
+                                            </svg>
+                                        </button>
+                                    </span>
                                     <div id="saver-location-container" class="value address-container">-</div>
                                 </div>
                                 <div class="cell text-right elevation-cell">

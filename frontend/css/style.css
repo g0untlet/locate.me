@@ -1285,21 +1285,35 @@ html.i18n-loading .app-container {
     color: var(--text-color);
 }
 
-/* --- Chooser: selectable resolved address row --- */
+/* --- Chooser: selectable resolved address row ---
+   The row is a wrapper: an inner <button> selects the location, a trailing icon
+   shares it without saving. Nested buttons are invalid, so the wrapper carries
+   the state styles and the inner button owns the selection click. */
 .locate-select-row {
     display: flex;
     align-items: center;
-    gap: 10px;
+    gap: 6px;
     width: 100%;
-    padding: 10px 14px;
+    transition: var(--transition);
+}
+
+.locate-select-row-btn {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 10px 4px 10px 14px;
     background: none;
     border: none;
     text-align: left;
+    color: inherit;
+    font: inherit;
     cursor: pointer;
     transition: var(--transition);
 }
 
-.locate-select-row:hover {
+.locate-select-row:not(.locate-select-row--selected) .locate-select-row-btn:hover {
     background-color: var(--surface-subtle);
 }
 
@@ -1308,13 +1322,75 @@ html.i18n-loading .app-container {
     box-shadow: inset 3px 0 0 0 var(--primary-color);
 }
 
-.locate-select-row--selected:hover,
-.locate-select-row--selected:active {
-    background-color: var(--primary-tint);
+.locate-select-row--selected .locate-select-row-btn:hover,
+.locate-select-row--selected .locate-select-row-btn:active {
+    background-color: transparent;
 }
 
 .locate-select-row--selected .address-container svg {
     stroke: var(--primary-color);
+}
+
+/* Share action on a location: the chooser row (40 px) and the saver's LOCATION
+   label (30 px). Icon only, with aria-label/title from the locale. */
+.locate-share-btn {
+    flex-shrink: 0;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 40px;
+    height: 40px;
+    margin-right: 6px;
+    padding: 0;
+    background: none;
+    border: none;
+    border-radius: 10px;
+    color: var(--text-muted);
+    cursor: pointer;
+    transition: var(--transition);
+}
+
+.locate-share-btn svg {
+    width: 18px;
+    height: 18px;
+    stroke: currentColor;
+}
+
+.locate-share-btn:hover {
+    color: var(--primary-color);
+}
+
+.locate-share-btn:focus-visible {
+    outline: 2px solid var(--primary-color);
+    outline-offset: 2px;
+}
+
+.locate-share-btn--inline {
+    width: 30px;
+    height: 30px;
+    margin: 0 0 0 2px;
+    border-radius: 8px;
+}
+
+.locate-share-btn--inline svg {
+    width: 15px;
+    height: 15px;
+}
+
+.locate-share-btn.is-copied {
+    color: var(--primary-color);
+}
+
+/* Label and a small trailing action on one line (saver LOCATION cell). */
+.cell-head {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    margin-bottom: 4px;
+}
+
+.cell-head .label {
+    margin-bottom: 0;
 }
 
 .locate-select-row-main {

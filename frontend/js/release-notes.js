@@ -24,8 +24,8 @@ export const RELEASE_NOTES = {
                 text: 'The line sits right below the address, so your history reads like a diary instead of a list of coordinates.'
             },
             {
-                title: 'In every shared message',
-                text: 'When you share a place, the moment travels with it, so the recipient sees more than just a pin on a map.'
+                title: 'Share before saving',
+                text: 'You can now send a place straight from the Locate view, before it is saved — and the recipient sees more than a pin on a map.'
             }
         ]
     },
@@ -41,8 +41,8 @@ export const RELEASE_NOTES = {
                 text: 'Die Zeile steht direkt unter der Adresse — deine Historie liest sich wie ein Tagebuch statt wie eine Liste von Koordinaten.'
             },
             {
-                title: 'In jeder geteilten Nachricht',
-                text: 'Wenn du einen Ort teilst, reist der Moment mit, sodass der Empfänger mehr sieht als nur einen Punkt auf der Karte.'
+                title: 'Teilen vor dem Speichern',
+                text: 'Du kannst einen Ort jetzt direkt aus der Ortungs-Ansicht schicken, bevor er gespeichert ist — und der Empfänger sieht mehr als nur einen Punkt auf der Karte.'
             }
         ]
     },
@@ -58,8 +58,8 @@ export const RELEASE_NOTES = {
                 text: 'La línea aparece justo debajo de la dirección, así tu historial se lee como un diario en lugar de una lista de coordenadas.'
             },
             {
-                title: 'En cada mensaje compartido',
-                text: 'Al compartir un lugar, el momento viaja con él, para que quien lo recibe vea más que un punto en el mapa.'
+                title: 'Compartir antes de guardar',
+                text: 'Ahora puedes enviar un lugar directamente desde la vista de ubicación, antes de guardarlo, y quien lo recibe ve más que un punto en el mapa.'
             }
         ]
     },
@@ -75,8 +75,8 @@ export const RELEASE_NOTES = {
                 text: 'La ligne apparaît juste sous l’adresse : votre historique se lit comme un journal au lieu d’une liste de coordonnées.'
             },
             {
-                title: 'Dans chaque message partagé',
-                text: 'Lorsque vous partagez un lieu, le moment l’accompagne, pour que le destinataire voie plus qu’un simple point sur la carte.'
+                title: 'Partager avant d’enregistrer',
+                text: 'Vous pouvez désormais envoyer un lieu directement depuis la vue de localisation, avant de l’enregistrer, et le destinataire voit plus qu’un point sur la carte.'
             }
         ]
     }

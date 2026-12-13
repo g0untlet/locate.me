@@ -25,6 +25,7 @@
     "locate.retryGps": "Retry GPS",
     "locate.cancel": "Cancel",
     "locate.continue": "Continue",
+    "locate.share": "Share this place",
     "locate.back": "Back",
     "locate.saveLocation": "Save Location",
     "locate.searchingGps": "Searching for GPS signal...",
