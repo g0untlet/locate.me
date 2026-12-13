@@ -19,7 +19,7 @@ A personal geo-location tracking application: a mobile-first **Progressive Web A
 | Frontend | Vanilla JS (ES6 modules), HTML/CSS, no bundler |
 | Backend | Quarkus 3.33, Java 25, BCE architecture |
 | Database | H2 (file-based) |
-| Reverse Proxy | Caddy2 |
+| Reverse Proxy | Two chained Caddy2 instances (edge proxy terminates TLS, origin Caddy serves `http://` site blocks) |
 | Mapping | Leaflet.js + OpenStreetMap |
 | Weather | Open-Meteo API |
 | Places | Geoapify Places API |
@@ -78,8 +78,8 @@ mvn clean verify
 ## Deployment
 
 - `deploy-frontend-dev.sh` / `deploy-backend-dev2.sh` deploy to the DEV server via rsync/SSH.
-- Caddy2 terminates TLS and reverse-proxies `/api` to the backend for the DEV and PROD environments.
-- Nothing is cached on clients: Caddy sends `Cache-Control: no-store` on all responses.
+- Two Caddy2 instances are chained: an **edge** proxy terminates TLS (Let's Encrypt) and forwards plain HTTP to the **origin** Caddy on the server, which serves the static files and reverse-proxies `/api` (and `/s` for share pages) to the backend. The origin's site blocks therefore keep an explicit `http://` scheme — do not remove it.
+- Nothing is cached on clients: the origin Caddy sends `Cache-Control: no-store` on all responses.
 
 ### Quick API check
 

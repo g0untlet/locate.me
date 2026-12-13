@@ -211,6 +211,7 @@
     "errors.backendStatus": "Le serveur a répondu avec un code d'erreur",
     "errors.fetchHistory": "Impossible de charger l'historique",
     "errors.removeRecord": "Impossible de supprimer l'enregistrement",
+    "errors.shareFailed": "Impossible de créer le lien de partage. Réessayez.",
 
     "toast.online": "✓ Serveur en ligne",
     "toast.offline": "✗ Serveur injoignable",

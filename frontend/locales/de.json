@@ -211,6 +211,7 @@
     "errors.backendStatus": "Server hat mit einem Fehlerstatus geantwortet",
     "errors.fetchHistory": "Verlauf konnte nicht geladen werden",
     "errors.removeRecord": "Eintrag konnte nicht entfernt werden",
+    "errors.shareFailed": "Der Freigabelink konnte nicht erstellt werden. Bitte versuche es erneut.",
 
     "toast.online": "✓ Server online",
     "toast.offline": "✗ Server nicht erreichbar",

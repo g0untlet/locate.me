@@ -1,7 +1,8 @@
-import { apiGetCurrentPosition, apiGetPlaces, apiPostPosition } from '../api.js';
+import { apiGetCurrentPosition, apiGetPlaces, apiPostPosition, apiCreateShare } from '../api.js';
 import { getCachedLocatePosition, setCachedLocatePosition, getLastKnownFix, setLastKnownFix } from '../state.js';
 import { showLocateMap, showLocateSavedMap } from '../ui/map.js';
 import { showError } from '../ui/status.js';
+import { showToast } from '../ui/toast.js';
 import {
     subscribeHeading,
     startHeadingSource,
@@ -26,7 +27,6 @@ import {
     formatRelativeDate,
     formatForecastTime,
     describeMoment,
-    buildPlaceShareUrl,
     shareLocation,
     PREDEFINED_TAGS
 } from '../utils.js';
@@ -1402,11 +1402,10 @@ function applyPlaceDetails(payload, place) {
 /* ==========================================================================
    Internal: SHARE – send the current selection without saving it
 
-   Same payload as the History share (address + moment + the share.html page),
-   but built from the live preview: the adopted place when one is selected,
-   otherwise the GPS fix. Available on the chooser (address row) and on the
-   saver (LOCATION label), so a place can be shared before it ever reaches
-   the history.
+   Same backend share as the History view (short /s/<token> link), but built
+   from the live preview: the adopted place when one is selected, otherwise the
+   GPS fix. Available on the chooser (address row) and on the saver (LOCATION
+   label), so a place can be shared before it ever reaches the history.
    ========================================================================== */
 const COPIED_ICON_SVG = `
     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
@@ -1424,7 +1423,7 @@ function currentShareTarget() {
     if (lat === undefined || lat === null || lon === undefined || lon === null) return null;
 
     const moment = describeMoment(cached);
-    return { address, moment, url: buildPlaceShareUrl(lat, lon, address, moment) };
+    return { address, moment, latitude: lat, longitude: lon };
 }
 
 /* Icon-only buttons cannot reuse showCopied() (it swaps the label for "Copied!").
@@ -1441,12 +1440,30 @@ function flashCopied(btn) {
     }, 1500);
 }
 
-function handleShareLocation(btn) {
+function handleShareLocation(btn, userId) {
     const target = currentShareTarget();
-    if (!target) return;
-    shareLocation(target.address, target.url, target.moment).then(copied => {
-        if (copied) flashCopied(btn);
-    });
+    if (!target || btn.dataset.busy) return;
+    btn.dataset.busy = '1';
+    apiCreateShare(userId, {
+        kind: 'place',
+        payload: {
+            title: target.address,
+            subtitle: target.moment,
+            lat: Number(target.latitude),
+            lon: Number(target.longitude)
+        }
+    })
+        .then(share => shareLocation(target.address, share.url, target.moment))
+        .then(copied => {
+            if (copied) flashCopied(btn);
+        })
+        .catch(err => {
+            console.error('Share failed:', err);
+            showToast(t('errors.shareFailed'), 'offline');
+        })
+        .finally(() => {
+            delete btn.dataset.busy;
+        });
 }
 
 /* ==========================================================================
@@ -1513,7 +1530,7 @@ export function initLocatePage(deps) {
         const btn = document.getElementById(id);
         if (btn) btn.addEventListener('click', (e) => {
             e.stopPropagation();
-            handleShareLocation(btn);
+            handleShareLocation(btn, deps.getActiveUserId());
         });
     });
 

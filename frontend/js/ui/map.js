@@ -8,7 +8,9 @@ import {
     getLocateSavedMap, setLocateSavedMap,
     getLocateSavedMarker, setLocateSavedMarker
 } from '../state.js';
-import { formatShortAddress, formatRelativeDate, describeMoment, buildPlaceShareUrl, posMatchesFilter, shareLocation, showCopied, escapeHtml } from '../utils.js';
+import { formatShortAddress, formatRelativeDate, describeMoment, posMatchesFilter, shareLocation, showCopied, escapeHtml } from '../utils.js';
+import { apiCreateShare } from '../api.js';
+import { showToast } from './toast.js';
 import { t } from '../i18n.js';
 
 const OSM_TILE_URL = 'https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png';
@@ -119,7 +121,7 @@ export function renderMapMarkers() {
             `<span class="map-popup-index">#${index + 1}</span>` +
             `<span class="map-popup-address">${escapedAddr}</span>` +
             `<span class="map-popup-date">${dateFormatted}</span>` +
-            `<button class="map-popup-share" data-lat="${lat}" data-lon="${lon}" data-address="${escapedAddr}" data-moment="${escapedMoment}">` +
+            `<button class="map-popup-share" data-lat="${lat}" data-lon="${lon}" data-address="${escapedAddr}" data-moment="${escapedMoment}" data-id="${pos.id}" data-user-id="${escapeHtml(pos.userId || '')}">` +
             `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">` +
             `<circle cx="18" cy="5" r="3"></circle><circle cx="6" cy="12" r="3"></circle><circle cx="18" cy="19" r="3"></circle>` +
             `<line x1="8.59" y1="13.51" x2="15.42" y2="17.49"></line><line x1="15.41" y1="6.51" x2="8.59" y2="10.49"></line></svg>` +
@@ -201,11 +203,32 @@ export function initMapListeners() {
             const lon      = btn.getAttribute('data-lon');
             const address  = btn.getAttribute('data-address');
             const moment   = btn.getAttribute('data-moment');
-            const shareUrl = buildPlaceShareUrl(lat, lon, address, moment);
+            const userId   = btn.getAttribute('data-user-id');
+            const positionId = btn.getAttribute('data-id');
 
-            shareLocation(address, shareUrl, moment).then(copied => {
-                if (copied) showCopied(btn);
-            });
+            if (btn.dataset.busy) return;
+            btn.dataset.busy = '1';
+            apiCreateShare(userId, {
+                kind: 'place',
+                sourceId: positionId ? Number(positionId) : null,
+                payload: {
+                    title: address,
+                    subtitle: moment || '',
+                    lat: Number(lat),
+                    lon: Number(lon)
+                }
+            })
+                .then(share => shareLocation(address, share.url, moment))
+                .then(copied => {
+                    if (copied) showCopied(btn);
+                })
+                .catch(err => {
+                    console.error('Share failed:', err);
+                    showToast(t('errors.shareFailed'), 'offline');
+                })
+                .finally(() => {
+                    delete btn.dataset.busy;
+                });
         });
     }
 }

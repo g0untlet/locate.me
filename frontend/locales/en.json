@@ -211,6 +211,7 @@
     "errors.backendStatus": "Server answered with error status code",
     "errors.fetchHistory": "Could not fetch history",
     "errors.removeRecord": "Could not process record removal",
+    "errors.shareFailed": "Could not create the share link. Please try again.",
 
     "toast.online": "✓ Server online",
     "toast.offline": "✗ Server not reachable",

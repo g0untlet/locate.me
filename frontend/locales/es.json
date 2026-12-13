@@ -211,6 +211,7 @@
     "errors.backendStatus": "El servidor respondió con un código de error",
     "errors.fetchHistory": "No se pudo cargar el historial",
     "errors.removeRecord": "No se pudo eliminar el registro",
+    "errors.shareFailed": "No se pudo crear el enlace para compartir. Inténtalo de nuevo.",
 
     "toast.online": "✓ Servidor en línea",
     "toast.offline": "✗ Servidor no disponible",

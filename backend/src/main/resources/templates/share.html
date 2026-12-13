@@ -1,0 +1,116 @@
+<!DOCTYPE html>
+<html lang="{locale}">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>{title} — locate.me</title>
+    <meta name="robots" content="noindex, nofollow">
+    <meta name="description" content="{description}">
+    <!-- Per-place link preview: the address is the card title, the moment the
+         description, the brand card the image. Absolute URLs on the www host. -->
+    <meta property="og:type" content="website">
+    <meta property="og:site_name" content="locate.me">
+    <meta property="og:title" content="{title}">
+    <meta property="og:description" content="{description}">
+    <meta property="og:url" content="{ogUrl}">
+    <meta property="og:image" content="{ogImage}">
+    <meta property="og:image:type" content="image/png">
+    <meta property="og:image:width" content="1200">
+    <meta property="og:image:height" content="630">
+    <meta property="og:image:alt" content="{labelEyebrow}">
+    <meta name="twitter:card" content="summary_large_image">
+    <meta name="twitter:title" content="{title}">
+    <meta name="twitter:description" content="{description}">
+    <meta name="twitter:image" content="{ogImage}">
+    <meta name="twitter:image:alt" content="{labelEyebrow}">
+    <style>
+        :root { color-scheme: light dark; }
+        * { box-sizing: border-box; }
+        body {
+            margin: 0;
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+            background: #f8fafc;
+            color: #1e293b;
+            line-height: 1.6;
+        }
+        .wrap { max-width: 640px; margin: 0 auto; padding: 32px 20px 48px; }
+        .brand {
+            display: inline-flex; align-items: center; gap: 10px;
+            font-size: 1.35rem; font-weight: 700; letter-spacing: -0.75px;
+            color: inherit; text-decoration: none; margin-bottom: 28px;
+        }
+        .brand svg { width: 30px; height: 30px; }
+        .brand .accent { color: #72b2dc; font-weight: 500; }
+        .eyebrow {
+            font-size: 0.75rem; font-weight: 700; letter-spacing: 0.7px;
+            text-transform: uppercase; color: #64748b; margin: 0 0 12px;
+        }
+        .card {
+            background: #ffffff; border: 1px solid #e2e8f0; border-radius: 24px;
+            box-shadow: 0 4px 14px rgba(0, 0, 0, 0.04); padding: 24px;
+        }
+        h1 {
+            font-size: clamp(1.35rem, 4vw, 1.8rem); line-height: 1.25; margin: 0 0 8px;
+            color: #000000; overflow-wrap: anywhere;
+        }
+        .moment { margin: 0 0 6px; font-size: 0.95rem; color: #64748b; }
+        .coords {
+            margin: 0 0 16px; font-size: 0.78rem; color: #64748b;
+            font-variant-numeric: tabular-nums;
+        }
+        .map { border: 1px solid #e2e8f0; border-radius: 16px; overflow: hidden; margin-bottom: 18px; }
+        .map iframe { display: block; width: 100%; height: 260px; border: 0; }
+        .actions { display: flex; flex-wrap: wrap; gap: 10px; }
+        .btn {
+            display: inline-flex; align-items: center; padding: 13px 26px;
+            border-radius: 8px; font-size: 0.95rem; font-weight: 600;
+            letter-spacing: 0.4px; text-decoration: none;
+        }
+        .btn-primary { background: #72b2dc; color: #ffffff; box-shadow: 0 4px 10px rgba(114, 178, 220, 0.3); }
+        .btn-secondary { background: #ffffff; color: #1a5f8c; border: 1.5px solid #72b2dc; }
+        .foot { margin: 20px 0 0; font-size: 0.8rem; color: #64748b; }
+        .privacy { margin: 32px 0 0; font-size: 0.75rem; color: #64748b; }
+        @media (prefers-color-scheme: dark) {
+            body { background: #1e293b; color: #e2e8f0; }
+            .card { background: #1e293b; border-color: #334155; }
+            h1 { color: #f8fafc; }
+            .moment, .coords, .eyebrow, .foot, .privacy, .brand { color: #94a3b8; }
+            .brand .accent { color: #72b2dc; }
+            .map { border-color: #334155; }
+            .btn-secondary { background: #1e293b; color: #7ec8e3; }
+        }
+    </style>
+</head>
+<body>
+    <div class="wrap">
+        <a class="brand" href="https://www.locate-me.net/">
+            <svg viewBox="0 0 64 64" aria-hidden="true">
+                <rect width="64" height="64" rx="14" fill="#1a5f8c"/>
+                <path d="M32 12c-9.4 0-17 7.6-17 17 0 12.7 17 25.5 17 25.5S49 41.7 49 29c0-9.4-7.6-17-17-17z" fill="#ffffff"/>
+                <circle cx="32" cy="29" r="6.5" fill="#72b2dc"/>
+            </svg>
+            <span>locate<span class="accent">.me</span></span>
+        </a>
+
+        <p class="eyebrow">{labelEyebrow}</p>
+
+        <div class="card">
+            <h1>{title}</h1>
+            {#if hasSubtitle}
+            <p class="moment">{subtitle}</p>
+            {/if}
+            <p class="coords">{coordinates}</p>
+            <div class="map">
+                <iframe src="{mapUrl}" title="{labelMapTitle}" loading="lazy" referrerpolicy="no-referrer"></iframe>
+            </div>
+            <div class="actions">
+                <a class="btn btn-primary" href="{mapsUrl}" target="_blank" rel="noopener">{labelOpenMaps}</a>
+                <a class="btn btn-secondary" href="{appUrl}">{labelOpenApp}</a>
+            </div>
+        </div>
+
+        <p class="foot">{labelFoot}</p>
+        <p class="privacy">{labelPrivacy}</p>
+    </div>
+</body>
+</html>

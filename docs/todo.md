@@ -31,8 +31,8 @@ Work in this section takes precedence over widening the checklist.
   save from the device clock; legacy rows stay null and simply skip
   time-of-day. Unblocks the "saved in the evening" fragment in R1 and correct
   day grouping in R4 (a Hawaii trip viewed from Germany must not shift days).
-  No UI change on its own. Note: `V10` stays reserved for the password-reset
-  tokens (see Backend).
+  No UI change on its own. Note: `V11` stays reserved for the password-reset
+  tokens (V10 is the share links, see Backend).
 - [ ] **R3 — photo per moment (backend + frontend, M; `V12__…`)**: one optional
   photo per position. A single `<input type="file" accept="image/*">` covers
   camera *and* gallery — no `capture` attribute, no media permissions. Compress
@@ -90,12 +90,12 @@ Work in this section takes precedence over widening the checklist.
 
 ## Backend
 
-- [ ] **Slice 4 — email-based password reset**: `V10__create_password_reset_tokens`
-  (`V8` is the places country code, `V9` its backfill), hashed single-use tokens
-  with a 30-minute expiry, `quarkus-mailer` SMTP delivery, implement
-  `/auth/password-reset/*`, frontend reset page. Until this ships, the only
-  recovery is the admin reset, which creates a password the admin knows and
-  must hand over out of band.
+- [ ] **Slice 4 — email-based password reset**: `V11__create_password_reset_tokens`
+  (`V8` is the places country code, `V9` its backfill, `V10` the share links),
+  hashed single-use tokens with a 30-minute expiry, `quarkus-mailer` SMTP
+  delivery, implement `/auth/password-reset/*`, frontend reset page. Until this
+  ships, the only recovery is the admin reset, which creates a password the
+  admin knows and must hand over out of band.
 - [ ] Decide the admin reset's fate once email reset exists: keep it as
   break-glass with a forced password change on first login, or remove it.
 - [ ] `backend-st` system tests for register/login/claim against a live backend.
@@ -137,15 +137,17 @@ Work in this section takes precedence over widening the checklist.
   Encrypt cert from Caddy, so only the apex is affected. Fix: move the apex DNS
   to the server (prefer IONOS ALIAS/ANAME/CNAME-flattening to
   `folger.home64.de`, which survives the dynamic IP; otherwise an A record to
-  the current address) and add a `locate-me.net` block to the Caddyfile that
+  the current address) and add a `locate-me.net` block to the origin Caddyfile that
   permanently redirects to `https://www.locate-me.net{uri}`, then
   `caddy validate` + `docker exec caddy caddy reload`. Verify
   `https://locate-me.net/` answers 308 and its cert SAN includes
   `locate-me.net`. If the domain product locks the apex DNS, the only
   alternative is the hoster's "forward with HTTPS" option.
-  Check the real `www` block first: a site address with the `http://` scheme
-  disables automatic HTTPS, so the apex block would need the manual
-  `locate-me.net:80` / `:443` pair. Only then consider HSTS — not before the
+  Mind the two-proxy topology: the redirect block belongs on the **origin** Caddy
+  (`http://locate-me.net { redir https://www.locate-me.net{uri} permanent }`, scheme
+  deliberate), while the certificate for `locate-me.net` has to be issued on the
+  **edge** proxy — so the apex must resolve to the edge (ALIAS/ANAME preferred) or the
+  hoster must forward to `https://www…` itself. Only then consider HSTS — not before the
   apex cert is verified. All app/website links already use `www`, so this only
   affects people typing the bare domain.
 - [ ] Consider Caddy edge rate limiting (TI-002) before public auth traffic.

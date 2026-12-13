@@ -67,35 +67,14 @@ export function formatShortAddress(pos) {
    navigator.share (desktop Firefox, embedded browsers) the same message goes to
    the clipboard instead of degrading to a bare URL.
 
-   The message carries no brand prefix any more: the shared link itself is a
-   locate.me page (see buildPlaceShareUrl), so it becomes the clickable brand
-   and WhatsApp can render the site's preview card. "locate.me" as a word is a
-   valid domain form and used to be auto-linked to a domain we do not own.
+   The link is a short, opaque locate.me URL created by the backend
+   (POST /api/shares, see api.js), so the message needs no brand prefix and the
+   target app can render the site's link-preview card.
 
    Resolves to true only when the message reached the clipboard, so the caller
    can show its "copied" feedback; a native share (or a user cancel) resolves
    false because the OS already gave feedback.
    ========================================================================== */
-const SHARE_SITE = 'www.locate-me.net';
-const SHARE_PAGE_URL = `https://${SHARE_SITE}/share.html`;
-
-/* Landing page for one shared place. The place travels in the URL fragment,
-   which browsers never send to the server: no coordinates in the access log and
-   no server-side state (the link keeps working, and there is nothing to revoke).
-   Values are clamped here and escaped again on the page. */
-export function buildPlaceShareUrl(latitude, longitude, address, moment) {
-    const lat = parseFloat(latitude);
-    const lon = parseFloat(longitude);
-    if (isNaN(lat) || isNaN(lon)) return SHARE_PAGE_URL;
-
-    const params = new URLSearchParams();
-    params.set('lat', lat.toFixed(5));
-    params.set('lon', lon.toFixed(5));
-    if (address) params.set('name', String(address).slice(0, 200));
-    if (moment) params.set('moment', String(moment).slice(0, 200));
-    return `${SHARE_PAGE_URL}#${params.toString()}`;
-}
-
 export function shareLocation(address, shareUrl, detail) {
     const text = detail ? `${address} — ${detail}` : address;
     if (navigator.share) {

@@ -25,7 +25,7 @@ nearest-first. The functional scope is documented in
 | Migrations | Flyway (versioned SQL migrations, `quarkus-flyway`) |
 | Persistence | H2 2.4.240 (file-based prod, in-memory dev/test) |
 | Architecture | BCE (Boundary-Control-Entity) |
-| Reverse Proxy | Caddy2, Debian Linux |
+| Reverse Proxy | Two chained Caddy2 instances, Debian Linux: an edge proxy terminates TLS (Let's Encrypt) and the origin Caddy (`http://` site blocks) serves the static files and proxies `/api` + `/s` to Quarkus |
 
 ---
 
@@ -34,22 +34,40 @@ nearest-first. The functional scope is documented in
 ## High-Level Architecture
 
 ```
-Browser (PWA) --HTTPS--> Caddy2 --/api--> Quarkus REST (Boundary /api)
-                                            |      |
-                                            |   Control (business logic, enrichment)
-                                            |      |
-                                            |   Entity (Hibernate ORM)
-                                            |      |
-                                            |    H2 (file-based)
-                                            |
-       Quarkus --REST--> Open-Meteo    (temperature, weather code, UV index, is_day, elevation, hourly forecast)
-       Quarkus --REST--> Nominatim/OSM (reverse geocoding)
-       Quarkus --REST--> Geoapify      (POI places around a coordinate)
-       Browser --HTTPS--> OSM tile server (Leaflet map tiles)
+Browser (PWA) --HTTPS--> edge Caddy (TLS termination, Let's Encrypt certificates)
+                            │  HTTP
+                            ▼
+                        origin Caddy (http:// site blocks on the server)
+                            ├── /api*, /s*  --> Quarkus REST (Boundary /api)
+                            └── /*          --> static PWA / website files
+                                                │
+                                          Quarkus --REST--> Open-Meteo     (temperature, weather code, UV index, is_day, elevation, hourly forecast)
+                                          Quarkus --REST--> Nominatim/OSM  (reverse geocoding)
+                                          Quarkus --REST--> Geoapify       (POI places around a coordinate)
+                                          Browser --HTTPS--> OSM tile server (Leaflet map tiles)
 ```
 
-- All REST endpoints live under `/api` (`@ApplicationPath("/api")`).
-- The frontend reaches `/api` directly through the Caddy2 proxy; map tiles and the
+- **Two proxies in chain.** The edge proxy terminates TLS, holds the certificates and
+  answers plain HTTP with a 308 to HTTPS; it forwards every path unchanged (it needs no
+  per-feature rules). The origin Caddy on the server only speaks HTTP, so its site
+  addresses keep an explicit `http://` scheme — automatic HTTPS is deliberately off
+  there, because it cannot obtain a certificate for a name that is terminated in front.
+  Dropping the scheme would make the origin try to issue certificates and redirect on its
+  own, which breaks the chain. `caddy validate`/`reload` only affect the origin.
+- **Client addresses.** The edge sets `X-Forwarded-For`, the origin appends its immediate
+  peer, and Quarkus (`quarkus.http.proxy.proxy-address-forwarding=true`, trusted proxy =
+  localhost) uses the leftmost address. The per-address buckets — the public share page
+  (`share-page`, 60/min) and the authentication limits (`AuthRateLimits`) — depend on that
+  chain. The edge logs carry the real client IPs; the origin logs show the edge as the
+  client, which is why fail2ban reads the edge logs.
+- **Public URLs are HTTPS.** User-visible links must use the public HTTPS base even though
+  the origin sees `http://`; configuration that builds URLs (e.g.
+  `share.public-base-url` on DEV) therefore uses `https://…`.
+- All REST endpoints live under `/api` (`@ApplicationPath("/api")`). The only path
+  exposed outside it is the public share page, served as `/api/s/{token}` and
+  published as `/s/{token}` on the website host, where the origin Caddy rewrites `/s/*`
+  onto `/api/s/*`.
+- The frontend reaches `/api` directly through both proxies; map tiles and the
   three enrichment APIs (Open-Meteo, Nominatim, Geoapify) are the only external calls.
 
 ---
@@ -93,9 +111,9 @@ Browser (PWA) --HTTPS--> Caddy2 --/api--> Quarkus REST (Boundary /api)
 | `js/config.js` | API base URL resolution (dev port vs. relative proxy paths) |
 | `js/auth.js` | Bearer-token session storage (`token`, `expiresAt`, `userId`); expired/malformed sessions and sessions of another identity are dropped |
 | `js/profile.js` | Cached account display name: `GET /users/me` once per launch when a session exists, stored per identity in `locate-me.profile` and only trusted for the active identity while its session exists, for the Locate greeting; cleared on identity change/session expiry and refreshed after login/claim/register |
-| `js/api.js` | Fetch wrappers for all REST endpoints; adds the bearer token, keeps `?userId=` as the service-worker cache key and turns a 401 into the session-expired event; the public auth endpoints never send a token |
+| `js/api.js` | Fetch wrappers for all REST endpoints; adds the bearer token, keeps `?userId=` as the service-worker cache key and turns a 401 into the session-expired event; the public auth endpoints never send a token; `apiCreateShare`/`apiDeleteShare` drive the share links |
 | `js/state.js` | Central mutable state (maps, cached fix, history data) |
-| `js/utils.js` | Formatting helpers (relative/weekday dates, address, weather text/icons, UV level, elevation, travel-time formatting + walk/bike/drive icons), `describeMoment` (the deterministic comma-joined "moment" sentence from a position's stored weather code, temperature, UV index and elevation — fragment keys only, no AI and no request), the shared place-detail renderer (`buildPlaceInfoRows` — phone/website/opening hours/wheelchair rows used by the saver card, the places-list accordion and the History card) plus `escapeHtml`, `shareLocation` (text = `<address> — <moment>`, clipboard fallback), `buildPlaceShareUrl` (builds `https://www.locate-me.net/share.html#lat=…&lon=…&name=…&moment=…`; the place travels in the fragment, so it never reaches the server), and compass helpers (`bearingDegrees`, `compassPoint`, `directionShort`, `directionName` — client-side port of the backend `Geoboxing`, localizes the 8-point direction; `arrowRotation`/`shortestPathRotation` for heading-relative arrow angles; `distanceMeters` haversine for the live-movement gate) |
+| `js/utils.js` | Formatting helpers (relative/weekday dates, address, weather text/icons, UV level, elevation, travel-time formatting + walk/bike/drive icons), `describeMoment` (the deterministic comma-joined "moment" sentence from a position's stored weather code, temperature, UV index and elevation — fragment keys only, no AI and no request), the shared place-detail renderer (`buildPlaceInfoRows` — phone/website/opening hours/wheelchair rows used by the saver card, the places-list accordion and the History card) plus `escapeHtml`, `shareLocation` (text = `<address> — <moment>`, clipboard fallback), and compass helpers (`bearingDegrees`, `compassPoint`, `directionShort`, `directionName` — client-side port of the backend `Geoboxing`, localizes the 8-point direction; `arrowRotation`/`shortestPathRotation` for heading-relative arrow angles; `distanceMeters` haversine for the live-movement gate) |
 | `js/ui/` | Reusable UI: `status.js`, `badge.js`, `toast.js`, `map.js` (Leaflet wrapper), `world.js` (World page in the bottom navigation: own Leaflet instance, rounded city pins with escaped "City, Country" popups, localized country chips (`Intl.DisplayNames`, code-based grouping with cached-name/Unknown fallbacks), country filter + fit, loading/empty/error/login overlay, feature-flag nav visibility and login handling), `install.js` (PWA install banner / iOS hint), `compass.js` (shared device-heading source: `deviceorientation` + `deviceorientationabsolute` with tilt-compensated `computeYawDeg`, `subscribeHeading`/`getHeading`/`hasHeading`, `requestHeadingPermission` for the iOS motion-sensor gate), `release-notes.js` (once-per-version “What's new” dialog, awaited before the authentication gate; first-launch guard, the install banner no longer suppresses it) |
 | `js/pages/` | Screens: `locate.js`, `history.js`, `settings.js`, `auth.js` (claim/login/register/demo gate; deps injected) |
 | `games/` | Hidden Arcade hub (`index.html`, `arcade.css`), linked from Settings → VERSION; cabinet cards for Breakout and Backgammon, theme handoff to the game pages |
@@ -184,11 +202,15 @@ net.gauntlet.locate.me
 │   ├── boundary/   GameScoresResource
 │   ├── control/    GameScores
 │   └── entity/     GameHighscore
+├── sharing/                    share links + public place page (BCE)
+│   ├── boundary/   SharesResource, SharePagesResource
+│   ├── control/    ShareLinks, SharePages
+│   └── entity/     ShareLink
 ├── notifications/              operator notifications feature (BCE)
 │   └── control/   GotifyClient, NotificationDispatcher
 └── security/                   cross-cutting infrastructure (not a BCE component)
-    UserIdIdentityResolver, TooManyRequestsMapper, ExternalApiRateLimits,
-    AuthRateLimits, AuthErrors, AdminKeyVerifier
+    UserIdIdentityResolver, ClientAddressIdentityResolver, TooManyRequestsMapper,
+    ExternalApiRateLimits, AuthRateLimits, AuthErrors, AdminKeyVerifier
 ```
 
 ## Main Modules
@@ -201,6 +223,7 @@ net.gauntlet.locate.me
 | `users` | Account lifecycle and authentication: registration, one-time legacy migration (`claim`), login, password/role/status state, ADMIN account operations, the shared demo policy, the legacy `allowed.user.ids` bootstrap and stateless JWT issuance |
 | `game` | Personal best per `(user, game)` and the community high score derived from those rows (highest score, earliest achievement on a tie); nickname resolved from the account at read time |
 | `notifications` | Operator push notifications: observes the asynchronous account events and posts them to a self-hosted Gotify server; no persistent state, no boundary |
+| `sharing` | Short, revocable share links: stores a frozen snapshot per link, serves the authenticated share API (`/api/shares`) and the public HTML page (`/api/s/{token}`, exposed as `/s/{token}` on the website host). `kind` is plain text so trip shares can reuse the same table, page and token without a schema change |
 | `security` | Cross-cutting infrastructure: Bucket4j rate limiting (`UserIdIdentityResolver` segments the `pwa-*` buckets by token subject / `userId` query param / demo client address; `AuthRateLimits` protects the authentication endpoints; `TooManyRequestsMapper` custom 429 JSON body + `Retry-After` + INFO log), `AuthErrors` (shared JSON error shape) and `AdminKeyVerifier` (constant-time check of the `adminKey` query param against `admin.key` for the admin stats endpoints) |
 
 ---
@@ -302,6 +325,17 @@ Common errors: 400 invalid/missing `userId` or body; 401 unknown user, migrated 
 | GET | `/api/places/cities` | 200 `[{"city", "country?", "countryCode?", "latitude", "longitude"}, ...]` — world map: one rounded pin per `(city, country-code-or-name)` at the mean fetch origin of its cache rows (rounded to `world.map.coordinate-decimals`, 2 ≈ 1 km), city-less rows skipped, `country`/`countryCode` omitted when absent, no user/timestamp/count; ordered by city; requires a **login token** (`@Authenticated`; demo and unmigrated legacy ids → 401); `pwa-standard`; 404 while `world.map.enabled=false` |
 
 Common errors: 400 invalid/missing `userId` or `lat`/`lon`; 401 unknown user or migrated account without a token (or invalid/missing `adminKey` on `/stats`), and on `/cities` any request without a valid login token (the demo user and unmigrated legacy ids included); 404 on `/cities` while `world.map.enabled=false`; 429 per-user rate limit exceeded (`pwa-standard`: reads) — `Retry-After` header + JSON body `{"error":"TOO_MANY_REQUESTS","status":429}`; 503 Geoapify unavailable (all category-group requests failed).
+
+## SharesResource (`/shares`) and the public share page (`/s`)
+
+| Method | Endpoint | Notes |
+|----------|----------|----------|
+| POST | `/api/shares?userId=` | 201 (200 when the source already has a link) `{"token", "kind", "sourceId"?, "url", "createdAt", "expiresAt"?}`; body `{"kind":"place","sourceId":<positionId>?,"payload":{"title","subtitle","lat","lon"}}`; validates kind (`place` only, `trip` reserved), title 1–200, subtitle ≤200, coordinates in range, payload ≤64 KB; `pwa-critical` |
+| GET | `/api/shares?userId=` | 200 array of the same shape for the caller's active (non-expired) links, newest first; `pwa-standard` |
+| DELETE | `/api/shares/{token}?userId=` | 204 and the token stops rendering; 404 for an unknown token or one owned by another account; `pwa-critical` |
+| GET | `/s/{token}` | **Public HTML** (no auth; served as `/api/s/{token}` and exposed as `/s/{token}` by the proxy): server-rendered Qute page with per-place `og:*`/`twitter:*`, the brand card, an OSM embed and localized labels (`Accept-Language`, EN/DE/ES/FR); 404 for unknown **and** expired tokens; `noindex` + `X-Robots-Tag`, `Cache-Control: public, max-age=60`; rate-limited by client address (`share-page`, 60/min) |
+
+The payload is a frozen snapshot: the page never reads the source row, so a link keeps rendering after the position is deleted. `share.public-base-url` is what the API returns as `url` and what the page uses for `og:url` (PROD `https://www.locate-me.net`).
 
 ## AuthResource (`/auth`, public)
 
@@ -493,6 +527,7 @@ DEV/tests: in-memory (`jdbc:h2:mem:locator_dev`, `jdbc:h2:mem:locator_test`). Cr
 | `users` | Normal user accounts and their authentication state |
 | `user_roles` | Roles per account (element collection; cascades on user deletion) |
 | `game_highscores` | Personal best per `(user_id, game)`; the community best is derived from these rows |
+| `share_links` | One row per share link: opaque token (PK), owner, `kind` (`place`, later `trip`), the frozen render payload (CLOB JSON), the optional `source_id` (unique per owner+kind for idempotent re-sharing; NULL for an unsaved place), `created_at` and an optional `expires_at` |
 | `flyway_schema_history` | Flyway bookkeeping (applied migration versions/checksums) |
 
 ## Schema Management
@@ -537,6 +572,12 @@ Since 0.4.0 the schema is managed by **Flyway** (`quarkus-flyway`); Hibernate ru
     parses JSON, only touches `NULL`/empty codes (idempotent, never overwrites) and
     skips anything that is not exactly two ASCII letters. Rows without a match keep
     the country-name fallback.
+  - `V10__create_share_links.sql` — `share_links` for the public share pages: opaque
+    `token` PK, owner, `kind` (plain text, `place` today, `trip` later), the frozen
+    render payload as `CLOB`, an optional `source_id` with `UNIQUE (user_id, kind,
+    source_id)` (re-sharing a saved position is idempotent; NULL rows are distinct,
+    so unsaved places can share freely), `created_at` and an optional `expires_at`,
+    plus `idx_share_links_user_created`.
 - **Existing databases** (DEV/PROD, already populated): on the first 0.4.0 start Flyway
   baselines them at version 1 (`quarkus.flyway.baseline-on-migrate=true`,
   `quarkus.flyway.baseline-version=1`). `V1__baseline.sql` is skipped and existing data is
@@ -544,7 +585,10 @@ Since 0.4.0 the schema is managed by **Flyway** (`quarkus-flyway`); Hibernate ru
 - **Fresh databases** (new file / in-memory test DB): Flyway applies `V1__baseline.sql`
   and then all later migrations.
 - The integration-test suite runs all pending migrations against the in-memory H2 test
-  database, validating the migration chain on the exact H2 version in use.
+  database, validating the migration chain on the exact H2 version in use. The test
+  profile additionally runs `schema-management.strategy=validate`, so any entity that
+  does not match a migrated column (for example a `CLOB` mapped without `@Lob`) fails
+  the suite at startup instead of only logging a warning in dev mode.
 
 **Adding a migration**
 1. Create `backend/src/main/resources/db/migration/V<next>__<description>.sql` with a
@@ -820,6 +864,10 @@ the backend from request flooding (e.g. a misbehaving client or a scripted attac
   userId: login 5/min, registration 3/h, claim 5/h, migration-status 10/min, demo
   requests 20/min (`auth.rate-limit.*`). Exhaustion returns the same 429 response.
   The registry is bounded; buckets are in memory and reset on restart.
+- **Public share page** — `share-page` (60/min) is keyed by client address via
+  `security.ClientAddressIdentityResolver`, because the page has no user identity;
+  the proxy forwards the real visitor address. `POST`/`DELETE /shares` use the
+  `pwa-*` buckets like every other write.
 - **Enforcement** — the interceptor consumes a token before the endpoint method runs;
   on exhaustion a `RateLimitException` is thrown and mapped by `TooManyRequestsMapper`
   (a `@Provider` registered at `@Priority(Priorities.USER - 1)` so it wins over the
@@ -863,8 +911,8 @@ Stateless REST; no sessions.
 ## Data Protection
 
 Parameterized JPQL only; database never exposed to clients; no secrets in the
-frontend; TLS terminated by Caddy2. Coordinates are personal data — scope is
-self-hosted and private.
+frontend; TLS terminated by the edge Caddy (the origin only speaks HTTP inside the
+host). Coordinates are personal data — scope is self-hosted and private.
 
 ## Logging
 
@@ -1013,7 +1061,7 @@ is rotated.
 | `auth.password.min-length`, `auth.password.max-length`, `auth.password.bcrypt-cost` | Password policy (8 / 32 / 10); no silent bcrypt truncation (72 UTF-8 bytes max) |
 | `auth.login.max-failed-attempts`, `auth.login.cooldowns` | 5 failures, then 1/5/15 minute temporary cooldowns; reset on success |
 | `auth.rate-limit.login.*`, `auth.rate-limit.registration.*`, `auth.rate-limit.claim.*`, `auth.rate-limit.migration-status.*`, `auth.rate-limit.demo.*` | Per-client authentication buckets: login 5/min, registration 3/h, claim 5/h, migration-status 10/min, demo 20/min |
-| `quarkus.http.proxy.proxy-address-forwarding` | `true` — trust the Caddy `X-Forwarded-For` so the per-client authentication limits see the real address |
+| `quarkus.http.proxy.proxy-address-forwarding` | `true` — trust the `X-Forwarded-For` of the chained proxies (edge sets it, origin appends) so the per-client authentication and share-page limits see the real address |
 | `admin.key` (+ `%dev`, `%test`) | Single admin key for the stats endpoints: `${ADMIN_KEY:change-me}` (env-var overridable in prod), dev `dev-admin-key`, test `test-admin-key` |
 | `nominatim_uri/mp-rest/url`, `weather_uri/mp-rest/url`, `gotify_uri/mp-rest/url` | REST client base URLs |
 | `nominatim.format`, `nominatim.zoom`, `nominatim.layer` | Nominatim reverse params: format (`jsonv2`), address granularity (`18`), layer filter (`address`; accepted `address,poi,railway,natural,manmade`; overridable via env `NOMINATIM_LAYER`). The layer filter does not hide POI names — a shop with a house number is served from the address layer — so `Positions` composes the label from the address parts, ignores `name` and uses `display_name` only as a fallback when no address part exists |
@@ -1035,6 +1083,10 @@ is rotated.
 | `external-api.nominatim.requests`, `external-api.nominatim.period-seconds` | Global Nominatim bucket (default 1 call/s) |
 | `external-api.weather.requests`, `external-api.weather.period-seconds` | Global Open-Meteo bucket (default 5 calls/s) |
 | `external-api.max-wait-seconds` | Maximum blocking wait for a global external-API token (default 5 s); when exhausted the request returns 429 |
+| `quarkus.rate-limiter.buckets.share-page.*` | Public share page bucket: `limits[0].permitted-uses=60`, `limits[0].period=1m`, `identity-resolver` (`security.ClientAddressIdentityResolver`, keyed by client address), `shared=true` |
+| `share.public-base-url` | Absolute base the API returns as the share URL and the page uses for `og:url`; PROD `https://www.locate-me.net`, `%dev` `http://localhost:8090/api`, `%test` `http://localhost:8081/api`; overridable via `SHARE_PUBLIC_BASE_URL` |
+| `share.og-image-url` | Absolute URL of the 1200×630 brand card used as `og:image`/`twitter:image` (overridable via `SHARE_OG_IMAGE_URL`) |
+| `share.app-url` | Install/app target linked from the public share page (overridable via `SHARE_APP_URL`) |
 | `%dev.quarkus.http.port=8090` | DEV port |
 | `quarkus.log.*` | Console DEBUG for project package |
 
@@ -1047,8 +1099,8 @@ is rotated.
 | Test Type | Scope |
 |------------|------------|
 | Architecture (ArchUnit) | `BceArchitectureTest` — enforces the BCE rules during unit tests (Surefire): component/layer package structure, boundary/control/entity membership, dependency direction (no control→boundary, no entity→boundary/control), `EntityManager` only in controls, `@Transactional` only in boundary, JAX-RS boundary methods return `Response`, no constructor injection, REST clients end with `Client`, no prohibited class suffixes. Documented exceptions: `DatabaseHealthCheck` (health check in boundary), `SystemInfo` (`@ApplicationScoped` control), `security` infra package, static-util/REST-client interfaces in control |
-| Integration tests (IT) | REST + persistence + enrichment on in-memory H2 (`PositionsResourceIT`, incl. `createWithTagAndComment` and `createWithInvalidTag`; `PlacesResourceIT` — cache hit/miss, distance sorting, dedup, unnamed-place filtering, language). Authentication (`AuthRegistrationIT`, `AuthLoginIT`, `AuthClaimIT`, `JwtAuthorizationIT`, `UsersMeIT`, `UsersAdminIT`, `DemoUserIT`, `AuthRateLimitIT`, `PositionsJwtIT`) covers registration/duplicates, the generic 401 + cooldown, legacy claim and its effect on the old query-parameter path, token validation/disabled accounts, self-service fields/password/recovery email, admin CRUD + last-admin guard, the demo policy, the auth buckets and token-vs-query identity resolution; the pre-existing positions/places suites double as the regression proof that the legacy fallback still works |
-| Unit tests | `DistanceCalculatorTest`, `GeoboxingTest`, `ClientLanguageTest`, `UserIdsTest`, `EmailsTest`, `PasswordsTest`, `LegacyUsersTest`, `UserTest`, `LogValuesTest` |
+| Integration tests (IT) | REST + persistence + enrichment on in-memory H2 (`PositionsResourceIT`, incl. `createWithTagAndComment` and `createWithInvalidTag`; `PlacesResourceIT` — cache hit/miss, distance sorting, dedup, unnamed-place filtering, language). Authentication (`AuthRegistrationIT`, `AuthLoginIT`, `AuthClaimIT`, `JwtAuthorizationIT`, `UsersMeIT`, `UsersAdminIT`, `DemoUserIT`, `AuthRateLimitIT`, `PositionsJwtIT`) covers registration/duplicates, the generic 401 + cooldown, legacy claim and its effect on the old query-parameter path, token validation/disabled accounts, self-service fields/password/recovery email, admin CRUD + last-admin guard, the demo policy, the auth buckets and token-vs-query identity resolution; the pre-existing positions/places suites double as the regression proof that the legacy fallback still works. Sharing: `SharesResourceIT` covers create/reuse, the rendered public page incl. the preview tags, revocation, owner-only revoke and payload validation |
+| Unit tests | `DistanceCalculatorTest`, `GeoboxingTest`, `ClientLanguageTest`, `UserIdsTest`, `EmailsTest`, `PasswordsTest`, `LegacyUsersTest`, `UserTest`, `LogValuesTest`, `ShareLinksTest` (token format/uniqueness, payload round-trip, validation, expiry), `SharePagesTest` (labels, locale-independent URLs) |
 | System tests (`backend-st`) | Run against a live backend on 8090 (`PositionsSystemIT` + `PositionsResourceClient`) |
 | Manual E2E | Real devices/browsers against DEV (Android Chrome/Brave, iOS Safari) |
 
@@ -1076,11 +1128,14 @@ is rotated.
 ## Technology
 
 - Quarkus 3.33.3.1, Java 25, H2 2.4.240.
-- Caddy2 reverse proxy with HTTPS. All responses (static + `/api`) are sent with
-  `Cache-Control: no-store` in every site block (DEV, PROD, `:8070` tunnel) — the
-  browser HTTP cache is never used; `?v=` cache-busting query tokens remain as a
-  safety net. The Workbox service worker's Cache Storage is independent of this
-  header, so Network-First fallback caching works alongside `no-store`.
+- Two chained Caddy2 instances: the edge proxy terminates HTTPS (Let's Encrypt) and
+  forwards plain HTTP to the origin Caddy, whose site blocks are written with an
+  explicit `http://` scheme and must stay that way. All responses (static + `/api`)
+  are sent with `Cache-Control: no-store` in every origin site block (DEV, PROD,
+  `:8070` tunnel) — the browser HTTP cache is never used; `?v=` cache-busting query
+  tokens remain as a safety net. The Workbox service worker's Cache Storage is
+  independent of this header, so Network-First fallback caching works alongside
+  `no-store`.
 - HTTP/JSON communication; REST clients for Open-Meteo, Nominatim and Geoapify.
 - Parameterized queries only — never SQL built from user input.
 - H2 native enum CHECK constraints must not be (re-)created in the schema (2.4.240 regression; see Persistence).

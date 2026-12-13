@@ -16,6 +16,26 @@ A section below covers the PROD setup (`locate-me.net` + `locateme.srv64.de/webs
 > hoster-side forward for the apex `locate-me.net` → `www`. Caddy then serves the same
 > folder at the root of `https://www.locate-me.net/`.
 
+## Topology (read this first)
+
+Two Caddy instances are chained:
+
+```
+browser --HTTPS--> edge Caddy (TLS, Let's Encrypt, 80→443) --HTTP--> origin Caddy (this Caddyfile)
+```
+
+- The **edge** proxy terminates TLS, holds the certificates and redirects plain HTTP to
+  HTTPS. It forwards every path unchanged, so a new route never needs a change there.
+- The **origin** Caddy is the Docker container with this Caddyfile. It only speaks HTTP,
+  so its site addresses are written **with an explicit `http://` scheme**
+  (`http://www.locate-me.net`, `http://locateme-dev.folger.home64.de`, …). Dropping the
+  scheme would enable automatic HTTPS on the origin, which cannot obtain a certificate
+  for a name terminated in front, and it would break the site.
+- Consequences: `caddy validate`/`reload` only affect the origin; HSTS and the
+  HTTP→HTTPS redirect belong to the edge; the edge sets `X-Forwarded-For`, the origin
+  appends its peer, and the backend's per-client buckets rely on that chain; the edge
+  logs carry the real client IPs (the origin logs show the edge).
+
 ## Prerequisites
 
 - Caddy2 runs as a Docker container (bind mounts are defined in its `docker-compose.yml`).
@@ -59,7 +79,7 @@ docker compose up -d
 
 ## Step 3 – Add the Caddy route (DEV block only)
 
-In your `Caddyfile`, edit the `locateme-dev.folger.home64.de` block and insert the
+In your `Caddyfile`, edit the `http://locateme-dev.folger.home64.de` block and insert the
 following **between** `handle /api* { ... }` and the fallback `handle { file_server }`:
 
 ```
@@ -195,9 +215,16 @@ Add a dedicated site block (the `CNAME` from P1 points this host at this server)
 The apex `locate-me.net` is **not** in the Caddyfile – the hoster forwards it to `www`:
 
 ```
-www.locate-me.net {
+http://www.locate-me.net {
     root * /var/www/locate.me/website
     handle /api* {
+        reverse_proxy 192.168.178.88:8080
+    }
+    # Short share links: /s/<token> is rewritten onto the backend route
+    # /api/s/<token>. The token is a single URL-safe segment (base64url), so the
+    # substring replacement can never hit a second "/s/".
+    handle /s/* {
+        uri replace /s/ /api/s/
         reverse_proxy 192.168.178.88:8080
     }
     handle {
@@ -206,6 +233,12 @@ www.locate-me.net {
     header Cache-Control "no-store"
 }
 ```
+
+> `http://` is deliberate: TLS terminates on the edge proxy (see Topology).
+
+> `uri replace` needs Caddy ≥ 2.7. On an older build use
+> `uri strip_prefix /s` followed by `rewrite * /api/s{uri}` inside the same
+> `handle /s/*` block.
 
 The `/api*` handle makes `/api/system/info` reachable from this host's **own origin**,
 so the footer status indicator works on `www.locate-me.net` without CORS (the website
@@ -220,6 +253,7 @@ earlier handle matched):
 | Path prefix | Served by |
 |---|---|
 | `/api/*` | Quarkus backend |
+| `/s/*` | Quarkus backend (rewritten to `/api/s/*`; public share pages) |
 | `/website/*` | static website folder |
 | everything else (root `/`, `/app.js`, …) | PWA frontend |
 
@@ -256,7 +290,8 @@ docker compose ps
   <https://locateme.srv64.de/website/index.de.html>.
 - Custom domain: <https://www.locate-me.net/> and <https://www.locate-me.net/index.de.html>.
 - Apex: <http://locate-me.net/> (hoster `www`-forward; apex HTTPS intentionally not
-  available hoster-side).
+  available hoster-side). With the two-proxy setup an apex certificate would have to
+  live on the **edge** proxy and the hoster would have to forward to `https://www…`.
 - The app must be unaffected: <https://locateme.srv64.de/>.
 - Also verify on a smartphone: layout, EN↔DE language switch, dark-mode toggle.
 - Status indicator: the footer dot must turn green + "Online" on
