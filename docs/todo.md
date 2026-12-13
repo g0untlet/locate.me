@@ -102,6 +102,34 @@ Work in this section takes precedence over widening the checklist.
 - [ ] Retire `ALLOWED_USER_IDS` from the PROD start script after the cutover
   (all legacy accounts claimed, fallback off); `AUTH_ADMIN_USER_IDS` stays.
 
+## Share Links
+
+State (0.6.0): a share row lives **forever** — `expires_at` is never set and there is
+no UI to revoke. `DELETE /api/shares/{token}` exists (owner-only, hard delete) but is
+only reachable via curl. The read path already honours an expiry
+(`ShareLinks.isReadable` → 404 via `findPublic`, hidden in `GET /api/shares`), so
+enforcement is in place; only the lifecycle is missing.
+
+- [ ] **Default expiry**: `share.expiry-days` (0 = forever) and set `expires_at` on
+  create; the public page and the share list already filter on it. Consider per-kind
+  defaults (place long, trip short) and exposing `expiresAt` in the API response so
+  the app could show "expires in …".
+- [ ] **Collision-safe create** (must ship *with* expiry): an expired row still holds
+  the unique `(user_id, kind, source_id)` key, so re-sharing that position would
+  violate the constraint and answer 500. Delete/replace the expired row inside
+  `create()` before inserting.
+- [ ] **Prune expired rows**: lazy (`DELETE … WHERE expires_at < now()` at the start of
+  `create()`, no new dependency) or a daily job (`quarkus-scheduler` +
+  `QuarkusTransaction.requiringNew()` in a control — `@Transactional` stays
+  boundary-only by ArchUnit). Until then, expired rows accumulate unreachable.
+- [ ] **Revoke UI**: no in-app way to take a link back. `GET /api/shares`,
+  `DELETE /api/shares/{token}` and `apiDeleteShare()` already exist — a Settings
+  panel listing the caller's links (or a toggle on the History tile) closes the gap.
+- [ ] **Deactivated accounts**: their links keep rendering — the public page never
+  looks at the owner's status. Decide whether to 404 shares of a disabled account.
+- [ ] Optional: dedupe **unsaved** shares (each Locate-view share creates a row, no
+  `sourceId`) via a payload hash column, if the table ever gets noisy.
+
 ## Games
 
 - [ ] Decide how to use the stored `city` of the community high score (e.g.
