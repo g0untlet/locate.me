@@ -1,8 +1,9 @@
-import { apiGetPositionsWithMeta, apiDeletePosition } from '../api.js';
+import { apiGetPositionsWithMeta, apiDeletePosition, apiCreateShare } from '../api.js';
 import { setHistoryMapData, getCurrentHistoryView, getHistoryFilter, setHistoryFilter } from '../state.js';
 import { t } from '../i18n.js';
 import { renderMapMarkers } from '../ui/map.js';
 import { updateHistoryBadge } from '../ui/badge.js';
+import { showToast } from '../ui/toast.js';
 import { subscribeHeading, getHeading, requestHeadingPermission } from '../ui/compass.js';
 import {
     getWeatherIconSvg,
@@ -21,7 +22,6 @@ import {
     formatDistanceKm,
     APPROX_DISTANCE_KM,
     describeMoment,
-    buildPlaceShareUrl,
     shareLocation,
     showCopied,
     buildPlaceInfoRows,
@@ -33,11 +33,34 @@ import {
 /* ==========================================================================
    Internal: Share-Button Logik (List-View Action-Tray)
    ========================================================================== */
-function handleShare(btn, lat, lon, address, moment) {
-    const shareUrl = buildPlaceShareUrl(lat, lon, address, moment);
-    shareLocation(address, shareUrl, moment).then(copied => {
-        if (copied) showCopied(btn);
-    });
+/* Share goes through the backend so the message carries a short, opaque link
+   (POST /api/shares -> https://www.locate-me.net/s/<token>) instead of the place
+   data. The button is locked while the request runs, so a double tap cannot
+   create a second token. */
+function handleShare(btn, lat, lon, address, moment, userId, positionId) {
+    if (btn.dataset.busy) return;
+    btn.dataset.busy = '1';
+    apiCreateShare(userId, {
+        kind: 'place',
+        sourceId: positionId,
+        payload: {
+            title: address,
+            subtitle: moment || '',
+            lat: Number(lat),
+            lon: Number(lon)
+        }
+    })
+        .then(share => shareLocation(address, share.url, moment))
+        .then(copied => {
+            if (copied) showCopied(btn);
+        })
+        .catch(err => {
+            console.error('Share failed:', err);
+            showToast(t('errors.shareFailed'), 'offline');
+        })
+        .finally(() => {
+            delete btn.dataset.busy;
+        });
 }
 
 /* ==========================================================================
@@ -543,7 +566,7 @@ function buildHistoryCard(pos, index, activeUserId, listContainer, { checkBacken
         const address = shareBtn.getAttribute('data-address');
         const moment  = shareBtn.getAttribute('data-moment');
 
-        handleShare(shareBtn, lat, lon, address, moment);
+        handleShare(shareBtn, lat, lon, address, moment, activeUserId, pos.id);
     });
 
     // --- Delete Button ---

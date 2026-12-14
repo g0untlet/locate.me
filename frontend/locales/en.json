@@ -134,6 +134,7 @@
     "history.map": "Map",
     "history.maps": "Maps",
     "history.share": "Share",
+    "share.leadIn": "A place for you:",
     "history.delete": "Delete",
     "history.copied": "Copied!",
     "history.noLocations": "No locations logged yet for user \"{userId}\".",
@@ -211,6 +212,7 @@
     "errors.backendStatus": "Server answered with error status code",
     "errors.fetchHistory": "Could not fetch history",
     "errors.removeRecord": "Could not process record removal",
+    "errors.shareFailed": "Could not create the share link. Please try again.",
 
     "toast.online": "✓ Server online",
     "toast.offline": "✗ Server not reachable",

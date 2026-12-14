@@ -134,6 +134,7 @@
     "history.map": "Carte",
     "history.maps": "Cartes",
     "history.share": "Partager",
+    "share.leadIn": "Un lieu pour vous :",
     "history.delete": "Supprimer",
     "history.copied": "Copié !",
     "history.noLocations": "Aucune position enregistrée pour l'utilisateur « {userId} ».",
@@ -211,6 +212,7 @@
     "errors.backendStatus": "Le serveur a répondu avec un code d'erreur",
     "errors.fetchHistory": "Impossible de charger l'historique",
     "errors.removeRecord": "Impossible de supprimer l'enregistrement",
+    "errors.shareFailed": "Impossible de créer le lien de partage. Réessayez.",
 
     "toast.online": "✓ Serveur en ligne",
     "toast.offline": "✗ Serveur injoignable",

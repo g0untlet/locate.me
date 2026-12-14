@@ -6,7 +6,7 @@
 
     <groupId>net.gauntlet</groupId>
     <artifactId>locator-service</artifactId>
-    <version>0.5.0</version>
+    <version>0.6.0</version>
 
     <properties>
         <maven.compiler.release>25</maven.compiler.release>
@@ -45,6 +45,13 @@
         <dependency>
             <groupId>io.quarkus</groupId>
             <artifactId>quarkus-rest-client-jsonb</artifactId>
+        </dependency>
+
+        <!-- Qute renders the public share page server-side (link previews and
+             browsers must see the tags in the first response, without JS). -->
+        <dependency>
+            <groupId>io.quarkus</groupId>
+            <artifactId>quarkus-rest-qute</artifactId>
         </dependency>
 
         <!-- Hibernate ORM and H2 Database -->

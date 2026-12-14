@@ -1,0 +1,116 @@
+//==============================================================================
+// Copyright (c) 2026 g0untlet. All rights reserved.
+//==============================================================================
+package net.gauntlet.locate.me.sharing.boundary;
+
+import jakarta.annotation.security.PermitAll;
+import jakarta.inject.Inject;
+import jakarta.json.Json;
+import jakarta.json.JsonArrayBuilder;
+import jakarta.json.JsonObject;
+import jakarta.json.JsonObjectBuilder;
+import jakarta.transaction.Transactional;
+import jakarta.ws.rs.BadRequestException;
+import jakarta.ws.rs.Consumes;
+import jakarta.ws.rs.DELETE;
+import jakarta.ws.rs.GET;
+import jakarta.ws.rs.POST;
+import jakarta.ws.rs.Path;
+import jakarta.ws.rs.PathParam;
+import jakarta.ws.rs.Produces;
+import jakarta.ws.rs.QueryParam;
+import jakarta.ws.rs.core.MediaType;
+import jakarta.ws.rs.core.Response;
+import io.quarkiverse.bucket4j.runtime.RateLimited;
+import org.eclipse.microprofile.config.inject.ConfigProperty;
+import net.gauntlet.locate.me.Boundary;
+import net.gauntlet.locate.me.sharing.control.ShareLinks;
+import net.gauntlet.locate.me.sharing.entity.ShareLink;
+import net.gauntlet.locate.me.users.control.CurrentUser;
+
+/**
+ * Authenticated API for share links.
+ *
+ * <p>Creating a share is a write: the returned URL is the only thing the client
+ * needs, and the payload stays on the server. Re-sharing a saved position
+ * returns the existing link (200) instead of minting a second token (201).
+ */
+@Boundary
+@Path("/shares")
+@Produces(MediaType.APPLICATION_JSON)
+@Consumes(MediaType.APPLICATION_JSON)
+public class SharesResource {
+
+    static final System.Logger LOG = System.getLogger(SharesResource.class.getName());
+
+    @Inject
+    ShareLinks shareLinks;
+
+    @Inject
+    CurrentUser currentUser;
+
+    @ConfigProperty(name = "share.public-base-url")
+    String publicBaseUrl;
+
+    @POST
+    @Transactional
+    @PermitAll
+    @RateLimited(bucket = "pwa-critical")
+    public Response create(@QueryParam("userId") String requestedUserId, JsonObject json) {
+        LOG.log(System.Logger.Level.DEBUG, "Received POST request to create a share link");
+        String userId = this.currentUser.resolve(requestedUserId);
+        if (json == null) {
+            throw new BadRequestException("Request body must not be null");
+        }
+
+        String kind;
+        Long sourceId;
+        ShareLinks.SharePayload payload;
+        try {
+            kind = json.getString("kind", ShareLinks.KIND_PLACE);
+            sourceId = json.containsKey("sourceId") && !json.isNull("sourceId")
+                    ? json.getJsonNumber("sourceId").longValue()
+                    : null;
+            payload = ShareLinks.SharePayload.fromJSON(json.getJsonObject("payload"));
+        } catch (RuntimeException e) {
+            throw new BadRequestException("Invalid share payload", e);
+        }
+
+        try {
+            ShareLinks.Created created = this.shareLinks.create(userId, kind, payload, sourceId);
+            return Response.status(created.existing() ? Response.Status.OK : Response.Status.CREATED)
+                    .entity(this.toJSON(created.link()))
+                    .build();
+        } catch (IllegalArgumentException e) {
+            throw new BadRequestException(e.getMessage(), e);
+        }
+    }
+
+    @GET
+    @PermitAll
+    @RateLimited(bucket = "pwa-standard")
+    public Response list(@QueryParam("userId") String requestedUserId) {
+        String userId = this.currentUser.resolve(requestedUserId);
+        JsonArrayBuilder shares = Json.createArrayBuilder();
+        this.shareLinks.findByUser(userId).stream().map(this::toJSON).forEach(shares::add);
+        return Response.ok(shares.build()).build();
+    }
+
+    @DELETE
+    @Path("/{token}")
+    @Transactional
+    @PermitAll
+    @RateLimited(bucket = "pwa-critical")
+    public Response revoke(@PathParam("token") String token, @QueryParam("userId") String requestedUserId) {
+        String userId = this.currentUser.resolve(requestedUserId);
+        return this.shareLinks.revoke(token, userId)
+                ? Response.noContent().build()
+                : Response.status(Response.Status.NOT_FOUND).build();
+    }
+
+    JsonObject toJSON(ShareLink link) {
+        JsonObjectBuilder builder = Json.createObjectBuilder(link.toJSON());
+        builder.add("url", this.publicBaseUrl + "/s/" + link.token());
+        return builder.build();
+    }
+}

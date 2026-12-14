@@ -11,8 +11,8 @@ GitHub: https://github.com/g0untlet/locate.me
 | Architecture | BCE (Boundry, Control, Entity) (~20 classes), separate skill available |
 | Frontend | Vanilla JS, ES6 modules, HTML/CSS, no bundler, separate skill available |
 | Website | Static trilingual (EN/DE/ES) marketing/install site, Vanilla HTML/CSS/JS, separate skill available |
-| Reverse Proxy | Caddy2 on Debian Linux — terminates HTTPS and manages the TLS certificates |
-| Protection | fail2ban watches the Caddy logs and jails unwanted IP addresses to prevent DoS attacks |
+| Reverse Proxy | Two chained Caddy2 instances on Debian Linux: an **edge proxy** terminates HTTPS and holds the Let's Encrypt certificates; the **origin Caddy** (Docker) runs `http://` site blocks, serves the static frontend/website and proxies `/api` + `/s` to Quarkus. Never drop the `http://` scheme from the origin blocks |
+| Protection | fail2ban watches the **edge** proxy logs (they carry the real client IPs) and jails unwanted addresses to prevent DoS attacks |
 | Clients | Android Chrome PWA, Android Brave, iOS Safari PWA |
 | Mapping | Leaflet.js + OpenStreetMap/Nominatim |
 | Weather | Open-Meteo API |
@@ -33,7 +33,7 @@ Read only the section(s) relevant to the change (grep by heading). Read a whole 
 - The changelog is the record of what shipped; never leave implemented items in the todo list.
 
 ## Repo Map
-- `backend/` Quarkus service, BCE components `aroundme/`, `locator/`, `security/`, `system/`, `users/` (each boundary/control/entity).
+- `backend/` Quarkus service, BCE components `aroundme/`, `game/`, `locator/`, `notifications/`, `sharing/`, `system/`, `users/` (each boundary/control/entity; `sharing/` also owns the public share page).
 - `backend/src/main/resources/db/migration/` Flyway. Never edit an applied migration (checksum) — add a new `V<n>__*.sql`.
 - `backend-st/` out-of-process system tests (REST client → :8090).
 - `frontend/` PWA, no bundler: `index.html` (APP_VERSION/APP_BUILD), `sw.js` (precache), `js/`, `locales/`, `css/style.css`.

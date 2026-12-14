@@ -232,6 +232,43 @@ export async function apiGetWorldCities() {
 }
 
 /* ==========================================================================
+   POST /api/shares – create (or re-use) a short share link for a place.
+   The backend stores a frozen snapshot and answers with { token, url }, so the
+   message carries a short, opaque link instead of the place data itself.
+   ========================================================================== */
+export async function apiCreateShare(userId, share) {
+    const response = await authorizedFetch(
+        `${API_BASE_URL}${API_PATH}/shares?userId=${encodeURIComponent(userId)}`,
+        {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(share)
+        }
+    );
+    if (response.status === 429) throw tooManyRequestsError(response);
+    if (!response.ok) {
+        const error = new Error(`Server returned status ${response.status}`);
+        error.status = response.status;
+        throw error;
+    }
+    return response.json();
+}
+
+/* ==========================================================================
+   DELETE /api/shares/{token} – revoke a share link (owner only).
+   ========================================================================== */
+export async function apiDeleteShare(userId, token) {
+    const response = await authorizedFetch(
+        `${API_BASE_URL}${API_PATH}/shares/${encodeURIComponent(token)}?userId=${encodeURIComponent(userId)}`,
+        { method: 'DELETE' }
+    );
+    if (response.status === 429) throw tooManyRequestsError(response);
+    if (!response.ok && response.status !== 404) {
+        throw new Error(`Server returned status ${response.status}`);
+    }
+}
+
+/* ==========================================================================
    POST /api/positions
    Speichert eine neue Position.
    Returns: gespeichertes position object inkl. Wetter-Daten vom Backend.
