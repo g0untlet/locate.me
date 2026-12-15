@@ -4,6 +4,9 @@
 package net.gauntlet.locate.me.locator.entity;
 
 import java.time.Instant;
+import java.time.LocalDateTime;
+import java.time.format.DateTimeFormatter;
+import java.time.temporal.ChronoUnit;
 import jakarta.json.Json;
 import jakarta.json.JsonObject;
 import jakarta.json.JsonObjectBuilder;
@@ -22,6 +25,11 @@ import jakarta.validation.constraints.Size;
 @Entity
 @Table(name = "positions")
 public class Position {
+
+    // ISO local date-time without offset ("2026-12-14T19:32:00"). A fixed pattern
+    // keeps `toJSON` stable: LocalDateTime.toString() would drop the seconds when
+    // they are zero.
+    static final DateTimeFormatter SAVED_LOCAL_TIME_FORMAT = DateTimeFormatter.ofPattern("yyyy-MM-dd'T'HH:mm:ss");
 
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
@@ -58,6 +66,14 @@ public class Position {
     @NotNull
     @Column(nullable = false)
     Instant timestamp;
+
+    // Wall-clock time at the place when the position was saved, supplied by the
+    // client from its device clock. `timestamp` stays the absolute instant used
+    // for ordering; this one is for display and day grouping. Null on rows saved
+    // before it existed (and when the client sends nothing), which then keep
+    // being rendered in the viewer's timezone.
+    @Column(name = "saved_local_time")
+    LocalDateTime savedLocalTime;
 
     @Size(max = 255)
     @Column(name = "osm_category", length = 255)
@@ -220,6 +236,15 @@ public class Position {
 
     public Position timestamp(Instant timestamp) {
         this.timestamp = timestamp;
+        return this;
+    }
+
+    public LocalDateTime savedLocalTime() {
+        return this.savedLocalTime;
+    }
+
+    public Position savedLocalTime(LocalDateTime savedLocalTime) {
+        this.savedLocalTime = savedLocalTime;
         return this;
     }
 
@@ -386,6 +411,10 @@ public class Position {
             builder.add("timestamp", this.timestamp.toString());
         }
 
+        if (this.savedLocalTime != null) {
+            builder.add("savedLocalTime", this.savedLocalTime.format(SAVED_LOCAL_TIME_FORMAT));
+        }
+
         if (this.osmCategory != null) {
             builder.add("osmCategory", this.osmCategory);
         }
@@ -469,6 +498,10 @@ public class Position {
         }
         if (json.containsKey("timestamp") && !json.isNull("timestamp")) {
             position.timestamp(Instant.parse(json.getString("timestamp")));
+        }
+        if (json.containsKey("savedLocalTime") && !json.isNull("savedLocalTime")) {
+            position.savedLocalTime(LocalDateTime.parse(json.getString("savedLocalTime"))
+                    .truncatedTo(ChronoUnit.SECONDS));
         }
 
         if (json.containsKey("osmCategory") && !json.isNull("osmCategory")) {

@@ -17,23 +17,14 @@ any time.
 Why: the app currently competes on Google Maps' feature axis (save a place,
 weather, POIs, distance), where it cannot win. These slices move it onto the
 axis Google cannot copy — *your* places, *your* moment, *your* server — and
-each one is independently shippable. R1 (the moment sentence) shipped with
-frontend 0.6.0; order for the rest: **R2 → R3 → R4**.
+each one is independently shippable. R1 (the moment sentence) and R2 (local save
+time) shipped with 0.6.0; order for the rest: **R3 → R4**.
 
 Guardrail: every Google-parity feature (more weather widgets, more POI filters)
 dilutes the differentiator and re-invites "I can do that with Google Maps too".
 Work in this section takes precedence over widening the checklist.
 
-- [ ] **R2 — local save time (backend + frontend, S; `V11__…`)**: day grouping
-  and any time-of-day wording need the *location's* local time, but
-  `Position.timestamp` is a UTC `Instant` with no offset. Add a nullable,
-  client-supplied `saved_local_time` (or `offset_minutes` + `is_day`) set on
-  save from the device clock; legacy rows stay null and simply skip
-  time-of-day. Unblocks the "saved in the evening" fragment in R1 and correct
-  day grouping in R4 (a Hawaii trip viewed from Germany must not shift days).
-  No UI change on its own. Note: `V11` stays reserved for the password-reset
-  tokens (V10 is the share links, see Backend).
-- [ ] **R3 — photo per moment (backend + frontend, M; `V12__…`)**: one optional
+- [ ] **R3 — photo per moment (backend + frontend, M; `V13__…`)**: one optional
   photo per position. A single `<input type="file" accept="image/*">` covers
   camera *and* gallery — no `capture` attribute, no media permissions. Compress
   on the client (canvas downscale ~1600 px, JPEG q0.8) plus a ~400 px thumbnail;
@@ -46,7 +37,7 @@ Work in this section takes precedence over widening the checklist.
   header, so fetch via `authorizedFetch` → `blob:` URL with
   `IntersectionObserver` lazy loading; design the check to also accept a share
   token later (R4b). One photo per position in v1; no gallery.
-- [ ] **R4 — trip recap (backend + frontend, M/L; `V13__…`)**: group saved
+- [ ] **R4 — trip recap (backend + frontend, M/L; `V14__…`)**: group saved
   positions into a named trip ("Hawaii"). `trips` (id, user_id, name,
   created_at, nullable start/end, visibility, nullable share_token) plus
   `positions.trip_id` (nullable FK, `ON DELETE SET NULL`, indexed) — deleting a
@@ -90,8 +81,9 @@ Work in this section takes precedence over widening the checklist.
 
 ## Backend
 
-- [ ] **Slice 4 — email-based password reset**: `V11__create_password_reset_tokens`
-  (`V8` is the places country code, `V9` its backfill, `V10` the share links),
+- [ ] **Slice 4 — email-based password reset**: `V12__create_password_reset_tokens`
+  (`V8` is the places country code, `V9` its backfill, `V10` the share links,
+  `V11` the saved local time),
   hashed single-use tokens with a 30-minute expiry, `quarkus-mailer` SMTP
   delivery, implement `/auth/password-reset/*`, frontend reset page. Until this
   ships, the only recovery is the admin reset, which creates a password the

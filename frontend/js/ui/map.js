@@ -100,7 +100,7 @@ export function renderMapMarkers() {
         if (isNaN(lat) || isNaN(lon)) return;
 
         const shortAddr    = formatShortAddress(pos);
-        const dateFormatted = formatRelativeDate(pos.timestamp);
+        const dateFormatted = formatRelativeDate(pos.timestamp, pos.savedLocalTime);
         // Addresses come from OSM/Geoapify and are rendered as HTML (popup,
         // data attribute); escape them at the sink like the history card does.
         const escapedAddr  = escapeHtml(shortAddr);

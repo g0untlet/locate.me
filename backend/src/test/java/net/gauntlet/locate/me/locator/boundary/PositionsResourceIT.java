@@ -699,6 +699,66 @@ public class PositionsResourceIT {
     }
 
     @Test
+    void storesSavedLocalTimeAndDropsImplausibleValues() {
+        Instant now = Instant.parse("2026-12-14T18:00:00Z");
+        String local = "2026-12-14T19:00:00";
+
+        JsonObject json = Json.createObjectBuilder()
+                .add("userId", "validUser")
+                .add("latitude", 48.1351)
+                .add("longitude", 11.5820)
+                .add("timestamp", now.toString())
+                .add("savedLocalTime", local)
+                .build();
+        given()
+                .contentType(ContentType.JSON)
+                .body(json.toString())
+                .when()
+                .post("/api/positions?userId=validUser")
+                .then()
+                .statusCode(201)
+                .body("savedLocalTime", is(local));
+
+        given()
+                .when()
+                .get("/api/positions?userId=validUser")
+                .then()
+                .statusCode(200)
+                .body("[0].savedLocalTime", is(local));
+
+        JsonObject implausible = Json.createObjectBuilder()
+                .add("userId", "validUser")
+                .add("latitude", 48.1)
+                .add("longitude", 11.5)
+                .add("timestamp", now.toString())
+                .add("savedLocalTime", "2026-12-16T18:00:00")
+                .build();
+        given()
+                .contentType(ContentType.JSON)
+                .body(implausible.toString())
+                .when()
+                .post("/api/positions?userId=validUser")
+                .then()
+                .statusCode(201)
+                .body("savedLocalTime", nullValue());
+
+        JsonObject withoutLocal = Json.createObjectBuilder()
+                .add("userId", "validUser")
+                .add("latitude", 48.2)
+                .add("longitude", 11.6)
+                .add("timestamp", now.toString())
+                .build();
+        given()
+                .contentType(ContentType.JSON)
+                .body(withoutLocal.toString())
+                .when()
+                .post("/api/positions?userId=validUser")
+                .then()
+                .statusCode(201)
+                .body("savedLocalTime", nullValue());
+    }
+
+    @Test
     void checkHealthEndpoint() {
         given()
                 .when()

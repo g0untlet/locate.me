@@ -4,6 +4,7 @@
 package net.gauntlet.locate.me.locator.entity;
 
 import java.time.Instant;
+import java.time.LocalDateTime;
 import jakarta.json.Json;
 import jakarta.json.JsonObject;
 import org.junit.jupiter.api.Test;
@@ -31,7 +32,8 @@ class PositionTest {
                 .website("https://example.org")
                 .openingHours("Mo-Fr 09:00-18:00")
                 .wheelchair("yes")
-                .timestamp(now);
+                .timestamp(now)
+                .savedLocalTime(LocalDateTime.of(2026, 12, 14, 19, 32, 0));
 
         JsonObject json = position.toJSON();
 
@@ -52,6 +54,7 @@ class PositionTest {
         assertThat(json.getString("openingHours")).isEqualTo("Mo-Fr 09:00-18:00");
         assertThat(json.getString("wheelchair")).isEqualTo("yes");
         assertThat(json.getString("timestamp")).isEqualTo(now.toString());
+        assertThat(json.getString("savedLocalTime")).isEqualTo("2026-12-14T19:32:00");
     }
 
     @Test
@@ -75,6 +78,7 @@ class PositionTest {
                 .add("openingHours", "Mo-Fr 09:00-18:00")
                 .add("wheelchair", "yes")
                 .add("timestamp", now.toString())
+                .add("savedLocalTime", "2026-12-14T19:32:00")
                 .build();
 
         Position position = Position.fromJSON(json);
@@ -96,6 +100,7 @@ class PositionTest {
         assertThat(position.openingHours()).isEqualTo("Mo-Fr 09:00-18:00");
         assertThat(position.wheelchair()).isEqualTo("yes");
         assertThat(position.timestamp()).isEqualTo(now);
+        assertThat(position.savedLocalTime()).isEqualTo(LocalDateTime.of(2026, 12, 14, 19, 32, 0));
     }
 
     @Test
@@ -112,5 +117,6 @@ class PositionTest {
         assertThat(json.containsKey("website")).isFalse();
         assertThat(json.containsKey("openingHours")).isFalse();
         assertThat(json.containsKey("wheelchair")).isFalse();
+        assertThat(json.containsKey("savedLocalTime")).isFalse();
     }
 }

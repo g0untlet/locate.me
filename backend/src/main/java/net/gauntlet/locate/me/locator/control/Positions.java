@@ -3,6 +3,9 @@
 //==============================================================================
 package net.gauntlet.locate.me.locator.control;
 
+import java.time.Duration;
+import java.time.LocalDateTime;
+import java.time.ZoneOffset;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.stream.Collectors;
@@ -29,6 +32,12 @@ public class Positions {
     // Mirrors the `display_name` column length in Position; the composed address
     // is built from parts that are each up to 255 characters long.
     static final int DISPLAY_NAME_MAX_LENGTH = 255;
+
+    // A device's UTC offset lies between UTC-12:00 and UTC+14:00. A local save
+    // time whose implied offset falls outside that range cannot belong to its
+    // timestamp, so it is dropped instead of shown as a nonsensical clock.
+    static final Duration MIN_LOCAL_OFFSET = Duration.ofHours(-12);
+    static final Duration MAX_LOCAL_OFFSET = Duration.ofHours(14);
 
     public record PositionCount(String userId, long locations) {
     }
@@ -297,9 +306,29 @@ public class Positions {
     }
 
     public Position create(Position position) {
+        normalizeLocalTime(position);
         LOG.log(System.Logger.Level.DEBUG, "Persisting position for user {0}", position.userId());
         this.em.persist(position);
         return position;
+    }
+
+    /**
+     * Keeps {@code savedLocalTime} only when it is a plausible wall clock for the
+     * position's own UTC timestamp. Both values come from the client; a device
+     * with a mismatched clock or timezone must still be able to save, so an
+     * implausible value is dropped (null) and the UI falls back to the timestamp.
+     */
+    static void normalizeLocalTime(Position position) {
+        LocalDateTime local = position.savedLocalTime();
+        if (local == null || position.timestamp() == null) {
+            return;
+        }
+        Duration offset = Duration.between(position.timestamp(), local.toInstant(ZoneOffset.UTC));
+        if (offset.compareTo(MIN_LOCAL_OFFSET) < 0 || offset.compareTo(MAX_LOCAL_OFFSET) > 0) {
+            LOG.log(System.Logger.Level.WARNING,
+                    "Dropping implausible savedLocalTime {0} for timestamp {1}", local, position.timestamp());
+            position.savedLocalTime(null);
+        }
     }
 
     public void delete(Long id, String userId) {

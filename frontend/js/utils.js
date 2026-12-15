@@ -3,9 +3,36 @@ import { t, getLocaleTag } from './i18n.js';
 /* ==========================================================================
    Date Formatting Utility
    ========================================================================== */
-export function formatRelativeDate(timestamp) {
-    if (!timestamp) return t('date.unknown');
-    const d = new Date(timestamp);
+
+/* The wall-clock date and time at the place a position was saved, as an ISO
+   local date-time without offset ("2026-12-14T19:32:00"), taken from the device
+   clock for POST /positions. `timestamp` stays the absolute instant; this is
+   what the History header and later day grouping display. */
+export function localIsoDateTime(date = new Date()) {
+    const pad = n => String(n).padStart(2, '0');
+    return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`
+        + `T${pad(date.getHours())}:${pad(date.getMinutes())}:${pad(date.getSeconds())}`;
+}
+
+/* Parses the server's savedLocalTime into a Date whose *local* components are
+   exactly those wall-clock values, so toLocaleString shows the time as it was at
+   the place (and the Today/Yesterday buckets compare calendar days of that
+   place). Returns null for anything missing or malformed. */
+function parseLocalDateTime(value) {
+    if (typeof value !== 'string') return null;
+    const match = value.match(/^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})(?::(\d{2}))?/);
+    if (!match) return null;
+    const d = new Date(Number(match[1]), Number(match[2]) - 1, Number(match[3]),
+        Number(match[4]), Number(match[5]), Number(match[6] || 0));
+    return isNaN(d.getTime()) ? null : d;
+}
+
+export function formatRelativeDate(timestamp, savedLocalTime) {
+    const local = parseLocalDateTime(savedLocalTime);
+    if (!timestamp && !local) return t('date.unknown');
+    // Prefer the save location's own wall clock; rows saved before savedLocalTime
+    // existed (or without it) keep being interpreted in the viewer's timezone.
+    const d = local || new Date(timestamp);
     if (isNaN(d.getTime())) return t('date.unknown');
 
     const now = new Date();

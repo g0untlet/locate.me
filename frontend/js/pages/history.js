@@ -382,7 +382,7 @@ function buildHistoryCard(pos, index, activeUserId, listContainer, { checkBacken
         ? `<div class="log-card-travel-row">${travelTimesHtml}</div>`
         : "";
 
-    const dateFormatted      = formatRelativeDate(pos.timestamp);
+    const dateFormatted      = formatRelativeDate(pos.timestamp, pos.savedLocalTime);
     const shortAddress       = formatShortAddress(pos);
     const locationIcon       = getLocationIconSvg(pos.osmCategory, pos.osmType);
     const fullAddressForTitle = pos.displayName || t('common.noDetailedAddress');
