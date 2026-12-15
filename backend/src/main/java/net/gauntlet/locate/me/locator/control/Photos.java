@@ -61,6 +61,19 @@ public class Photos {
     @ConfigProperty(name = "photo.max-dimension", defaultValue = "8000")
     int maxDimension;
 
+    // Pixel-area cap checked before decoding: a small compressed image can
+    // expand into hundreds of megabytes of pixels (8000x8000 = 64 MP x 4 bytes
+    // ~ 256 MB), which concurrent uploads could turn into a memory denial of
+    // service. Normal phone photos are well below this and the app downscales
+    // to 1600 px before uploading anyway.
+    @ConfigProperty(name = "photo.max-pixels", defaultValue = "12000000")
+    long maxPixels;
+
+    static {
+        // Read uploads from memory instead of ImageIO's default temp-file cache.
+        ImageIO.setUseCache(false);
+    }
+
     @ConfigProperty(name = "photo.max-edge", defaultValue = "1600")
     int maxEdge;
 
@@ -145,7 +158,8 @@ public class Photos {
                 // before the full pixel buffer is allocated.
                 int width = reader.getWidth(0);
                 int height = reader.getHeight(0);
-                if (width <= 0 || height <= 0 || width > this.maxDimension || height > this.maxDimension) {
+                if (width <= 0 || height <= 0 || width > this.maxDimension || height > this.maxDimension
+                        || (long) width * height > this.maxPixels) {
                     throw new IllegalArgumentException("Image dimensions are out of range");
                 }
                 BufferedImage image = reader.read(0);

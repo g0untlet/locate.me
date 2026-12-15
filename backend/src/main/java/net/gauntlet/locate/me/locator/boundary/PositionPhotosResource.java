@@ -56,7 +56,7 @@ public class PositionPhotosResource {
     @Transactional
     @PermitAll
     @RateLimited(bucket = "pwa-critical")
-    @Consumes({"image/jpeg", "image/png", "image/webp"})
+    @Consumes({"image/jpeg", "image/png"})
     public Response upload(@PathParam("id") Long id,
             @QueryParam("userId") String requestedUserId,
             byte[] image) {

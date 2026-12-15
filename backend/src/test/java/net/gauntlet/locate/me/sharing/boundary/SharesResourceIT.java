@@ -32,28 +32,42 @@ import net.gauntlet.locate.me.users.boundary.AuthTestBase;
 @QuarkusTest
 class SharesResourceIT extends AuthTestBase {
 
-    static final String PLACE = """
-            {
-              "kind": "place",
-              "sourceId": 42,
-              "payload": {
-                "title": "Viktualienmarkt 2, München",
-                "subtitle": "Clear sky, 21 °C, UV high",
-                "lat": 48.13724,
-                "lon": 11.57549
-              }
-            }
-            """;
+    static String placeJson(long sourceId) {
+        return """
+                {
+                  "kind": "place",
+                  "sourceId": %d,
+                  "payload": {
+                    "title": "Viktualienmarkt 2, München",
+                    "subtitle": "Clear sky, 21 °C, UV high",
+                    "lat": 48.13724,
+                    "lon": 11.57549
+                  }
+                }
+                """.formatted(sourceId);
+    }
+
+    long createPosition(String bearer) {
+        return ((Number) given().auth().oauth2(bearer).contentType(ContentType.JSON)
+                .body("""
+                        {"latitude":48.13724,"longitude":11.57549,"timestamp":"2026-12-15T10:00:00Z",
+                         "displayName":"Viktualienmarkt 2, München"}
+                        """)
+                .post("/api/positions")
+                .then().statusCode(201)
+                .extract().path("id")).longValue();
+    }
 
     String create(String bearerToken) {
+        long positionId = createPosition(bearerToken);
         return given().auth().oauth2(bearerToken)
                 .contentType(ContentType.JSON)
-                .body(PLACE)
+                .body(placeJson(positionId))
                 .post("/api/shares")
                 .then()
                 .statusCode(201)
                 .body("kind", is("place"))
-                .body("sourceId", is(42))
+                .body("sourceId", is((int) positionId))
                 .body("token", matchesPattern("[A-Za-z0-9_-]{22}"))
                 .body("url", containsString("/s/"))
                 .extract().path("token");
@@ -82,17 +96,43 @@ class SharesResourceIT extends AuthTestBase {
     @Test
     void resharingTheSamePositionKeepsTheSameToken() {
         String bearer = register("tusrshare2", PASSWORD, "tusrshare2@example.test");
-        String first = create(bearer);
+        long positionId = createPosition(bearer);
+        String place = placeJson(positionId);
+
+        String first = given().auth().oauth2(bearer)
+                .contentType(ContentType.JSON)
+                .body(place)
+                .post("/api/shares")
+                .then()
+                .statusCode(201)
+                .extract().path("token");
 
         String second = given().auth().oauth2(bearer)
                 .contentType(ContentType.JSON)
-                .body(PLACE)
+                .body(place)
                 .post("/api/shares")
                 .then()
                 .statusCode(200)
                 .extract().path("token");
 
         assertThat(second).isEqualTo(first);
+    }
+
+    @Test
+    void foreignOrUnknownSourceIdIsRejected() {
+        String owner = register("tusrsharea", PASSWORD, "tusrsharea@example.test");
+        String other = register("tusrshareb", PASSWORD, "tusrshareb@example.test");
+        long positionId = createPosition(owner);
+
+        given().auth().oauth2(other).contentType(ContentType.JSON)
+                .body(placeJson(positionId))
+                .post("/api/shares")
+                .then().statusCode(400);
+
+        given().auth().oauth2(other).contentType(ContentType.JSON)
+                .body(placeJson(999999))
+                .post("/api/shares")
+                .then().statusCode(400);
     }
 
     @Test

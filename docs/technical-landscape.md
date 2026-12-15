@@ -308,7 +308,7 @@ documented in `functional-scope.md` §3.
 | POST | `/api/positions?userId=` | 201 + `Location`; persists client-provided data verbatim (no server-side geocoding/weather resolution), including the place-detail snapshot of an adopted place and the optional `savedLocalTime` (ISO local date-time; an implausible offset relative to `timestamp` is dropped with a warning) |
 | GET | `/api/positions/current?userId=&lat=&lon=` | 200 preview; geocoding + weather enrichment (current incl. response-only `isDay`, plus a `forecast` array of the next `weather.forecast-hours` future hours — current hour skipped; each slice `time`, `temperature`, `weatherCode`, `uvIndex`, `precipitationProbability`, `isDay`); not persisted |
 | DELETE | `/api/positions/{id}?userId=` | 204; also deletes the photo files |
-| POST | `/api/positions/{id}/photo?userId=` | 200 updated position JSON (`photoKey`); body is the raw image (`image/jpeg`/`png`/`webp`); server decodes, rejects > `photo.max-dimension` (header check) and > `photo.max-upload-bytes` (413), scales to `photo.max-edge`, re-encodes JPEG and derives the `photo.thumb-edge` thumbnail; stores both files, deletes the previous pair; `404` foreign/unknown; `pwa-critical` |
+| POST | `/api/positions/{id}/photo?userId=` | 200 updated position JSON (`photoKey`); body is the raw image (`image/jpeg`/`png`); server decodes (header ≤ `photo.max-dimension`/`photo.max-pixels`, `ImageIO` without temp-file cache), rejects > `photo.max-dimension` (header check) and > `photo.max-upload-bytes` (413), scales to `photo.max-edge`, re-encodes JPEG and derives the `photo.thumb-edge` thumbnail; stores both files, deletes the previous pair; `404` foreign/unknown; `pwa-critical` |
 | DELETE | `/api/positions/{id}/photo?userId=` | 204 removes the photo files and clears `photoKey`; the position stays; `404` foreign/unknown; `pwa-critical` |
 | GET | `/api/positions/{id}/photo?userId=&thumb=` | 200 `image/jpeg` (full, or thumbnail with `thumb=true`), `Cache-Control: private, max-age=300`; owner-only (`404` otherwise / no photo); own `photo` bucket (60 reads / 30 s per user) so a scrolling history does not exhaust the JSON read budget |
 | GET | `/api/positions/stats?adminKey=` | 200 `{"total", "perUser":[{"userId", "locations"}, ...]}` — total stored positions plus per-user counts (`perUser` ordered by `userId`); requires `adminKey` == `admin.key` (env `ADMIN_KEY`), otherwise 401; **not** rate-limited |
@@ -333,7 +333,7 @@ Common errors: 400 invalid/missing `userId` or `lat`/`lon`; 401 unknown user or 
 
 | Method | Endpoint | Notes |
 |----------|----------|----------|
-| POST | `/api/shares?userId=` | 201 (200 when the source already has a link) `{"token", "kind", "sourceId"?, "url", "createdAt", "expiresAt"?}`; body `{"kind":"place","sourceId":<positionId>?,"payload":{"title","subtitle","lat","lon"}}`; validates kind (`place` only, `trip` reserved), title 1–200, subtitle ≤200, coordinates in range, payload ≤64 KB; `pwa-critical` |
+| POST | `/api/shares?userId=` | 201 (200 when the source already has a link) `{"token", "kind", "sourceId"?, "url", "createdAt", "expiresAt"?}`; body `{"kind":"place","sourceId":<positionId>?,"payload":{"title","subtitle","lat","lon"}}`; validates kind (`place` only, `trip` reserved), title 1–200, subtitle ≤200, coordinates in range, payload ≤64 KB; a non-null `sourceId` must exist and belong to the caller (400 otherwise); `pwa-critical` |
 | GET | `/api/shares?userId=` | 200 array of the same shape for the caller's active (non-expired) links, newest first; `pwa-standard` |
 | DELETE | `/api/shares/{token}?userId=` | 204 and the token stops rendering; 404 for an unknown token or one owned by another account; `pwa-critical` |
 | GET | `/s/{token}` | **Public HTML** (no auth; served as `/api/s/{token}` and exposed as `/s/{token}` by the proxy): server-rendered Qute page with per-place `og:*`/`twitter:*`, the brand card or the position's photo, an OSM embed and localized labels (`Accept-Language`, EN/DE/ES/FR); 404 for unknown **and** expired tokens; `noindex` + `X-Robots-Tag`, `Cache-Control: public, max-age=60`; rate-limited by client address (`share-page`, 60/min) |
@@ -1102,9 +1102,10 @@ is rotated.
 | `quarkus.rate-limiter.buckets.photo.*` | Photo read bucket: `limits[0].permitted-uses=60`, `limits[0].period=30s`, `identity-resolver` (`security.UserIdIdentityResolver`), `shared=true`; keeps thumbnails off the 10-reading `pwa-standard` budget |
 | `photo.directory` | Directory for the stored photo pairs (`<key>.jpg` + `<key>_thumb.jpg`), default `./data/photos`; `%test` `target/test-photos`; overridable via `PHOTO_DIRECTORY`. Must be included in the backups |
 | `photo.max-upload-bytes` | Upload cap in bytes (default 2 MB, `%test` 200000); larger bodies answer 413; overridable via `PHOTO_MAX_UPLOAD_BYTES` |
-| `photo.max-dimension` | Header dimension limit checked before decoding (default 8000 px per side) |
+| `photo.max-dimension` | Header dimension limit checked before decoding (default 4096 px per side) |
+| `photo.max-pixels` | Header pixel-area cap checked before decoding (default 12,000,000 px) — a small compressed image cannot expand into an unbounded pixel buffer (decompression-bomb protection) |
 | `photo.max-edge`, `photo.thumb-edge` | Stored long edge (default 1600 px) and thumbnail long edge (default 400 px) |
-| `quarkus.http.limits.max-body-size` | Quarkus default (10 MB) stays the transport backstop above the 2 MB photo cap |
+| `quarkus.http.limits.max-body-size` | `3M` — transport-level body backstop above the 2 MB photo cap, so oversized bodies are refused before they are buffered (instead of the 10 MB Quarkus default) |
 | `%dev.quarkus.http.port=8090` | DEV port |
 | `quarkus.log.*` | Console DEBUG for project package |
 

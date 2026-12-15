@@ -22,6 +22,7 @@ class PhotosTest {
         photos.directory = "target/test-photos/unit-" + UUID.randomUUID();
         photos.maxUploadBytes = 2_000_000;
         photos.maxDimension = 8000;
+        photos.maxPixels = 12_000_000;
         photos.maxEdge = 1600;
         photos.thumbEdge = 400;
         return photos;
@@ -78,6 +79,16 @@ class PhotosTest {
         photos.maxUploadBytes = 2_000_000;
         photos.maxDimension = 1000;
         assertThatThrownBy(() -> photos.store(image(1200, 800, "png")))
+                .isInstanceOf(IllegalArgumentException.class);
+    }
+
+    @Test
+    void rejectsImagesAboveThePixelCap() throws Exception {
+        Photos photos = photos();
+        photos.maxDimension = 4096;
+        photos.maxPixels = 500_000;
+
+        assertThatThrownBy(() -> photos.store(image(1000, 600, "png")))
                 .isInstanceOf(IllegalArgumentException.class);
     }
 

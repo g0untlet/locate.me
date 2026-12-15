@@ -24,6 +24,7 @@ import jakarta.ws.rs.core.Response;
 import io.quarkiverse.bucket4j.runtime.RateLimited;
 import org.eclipse.microprofile.config.inject.ConfigProperty;
 import net.gauntlet.locate.me.Boundary;
+import net.gauntlet.locate.me.locator.control.Positions;
 import net.gauntlet.locate.me.sharing.control.ShareLinks;
 import net.gauntlet.locate.me.sharing.entity.ShareLink;
 import net.gauntlet.locate.me.users.control.CurrentUser;
@@ -48,6 +49,9 @@ public class SharesResource {
 
     @Inject
     CurrentUser currentUser;
+
+    @Inject
+    Positions positions;
 
     @ConfigProperty(name = "share.public-base-url")
     String publicBaseUrl;
@@ -74,6 +78,13 @@ public class SharesResource {
             payload = ShareLinks.SharePayload.fromJSON(json.getJsonObject("payload"));
         } catch (RuntimeException e) {
             throw new BadRequestException("Invalid share payload", e);
+        }
+
+        // A share may only reference a saved position of the caller; the public
+        // page additionally checks ownership, this keeps foreign ids out of the
+        // table in the first place.
+        if (sourceId != null && this.positions.findByIdForUser(sourceId, userId).isEmpty()) {
+            throw new BadRequestException("sourceId does not belong to the caller");
         }
 
         try {
