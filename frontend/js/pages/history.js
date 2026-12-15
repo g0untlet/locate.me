@@ -1,9 +1,10 @@
-import { apiGetPositionsWithMeta, apiDeletePosition, apiCreateShare } from '../api.js';
+import { apiGetPositionsWithMeta, apiDeletePosition, apiCreateShare, apiUploadPhoto, apiDeletePhoto, apiFetchPhoto } from '../api.js';
 import { setHistoryMapData, getCurrentHistoryView, getHistoryFilter, setHistoryFilter } from '../state.js';
 import { t } from '../i18n.js';
 import { renderMapMarkers } from '../ui/map.js';
 import { updateHistoryBadge } from '../ui/badge.js';
 import { showToast } from '../ui/toast.js';
+import { compressPhoto, openPhotoViewer } from '../ui/photo.js';
 import { subscribeHeading, getHeading, requestHeadingPermission } from '../ui/compass.js';
 import {
     getWeatherIconSvg,
@@ -33,6 +34,112 @@ import {
 /* ==========================================================================
    Internal: Share-Button Logik (List-View Action-Tray)
    ========================================================================== */
+/* ==========================================================================
+   Photos (R3): lazy thumbnail loading + explicit full-size fetch
+
+   The <img> tag cannot send the bearer header, so images are fetched through
+   authorizedFetch and shown via object URLs. Every URL is tracked and revoked
+   when the list is re-rendered, and a single hidden file input serves all
+   Add/Change actions.
+   ========================================================================== */
+const photoObjectUrls = new Set();
+let thumbObserver = null;
+let photoInput = null;
+let photoUploadTarget = null;
+
+function trackPhotoUrl(url) {
+    photoObjectUrls.add(url);
+    return url;
+}
+
+function revokePhotoUrls() {
+    photoObjectUrls.forEach(url => URL.revokeObjectURL(url));
+    photoObjectUrls.clear();
+    if (thumbObserver) thumbObserver.disconnect();
+}
+
+function ensureThumbObserver() {
+    if (thumbObserver || typeof IntersectionObserver !== 'function') return thumbObserver;
+    thumbObserver = new IntersectionObserver((entries) => {
+        entries.forEach(entry => {
+            if (!entry.isIntersecting) return;
+            const img = entry.target;
+            thumbObserver.unobserve(img);
+            if (img._photoLoad) img._photoLoad();
+        });
+    }, { rootMargin: '120px' });
+    return thumbObserver;
+}
+
+function loadPhotoInto(img, userId, positionId, { thumb = false } = {}) {
+    if (!img) return Promise.resolve();
+    return apiFetchPhoto(userId, positionId, { thumb })
+        .then(blob => {
+            img.src = trackPhotoUrl(URL.createObjectURL(blob));
+        })
+        .catch(err => {
+            console.warn('Could not load photo:', err);
+        });
+}
+
+function observeThumbnail(img, userId, positionId) {
+    const load = () => { loadPhotoInto(img, userId, positionId, { thumb: true }); };
+    const observer = ensureThumbObserver();
+    if (!observer) {
+        load();
+        return;
+    }
+    img._photoLoad = load;
+    observer.observe(img);
+}
+
+function ensurePhotoInput() {
+    if (photoInput) return photoInput;
+    photoInput = document.createElement('input');
+    photoInput.type = 'file';
+    photoInput.accept = 'image/*';
+    photoInput.className = 'photo-input';
+    photoInput.setAttribute('aria-hidden', 'true');
+    photoInput.tabIndex = -1;
+    document.body.appendChild(photoInput);
+    photoInput.addEventListener('change', () => {
+        const file = photoInput.files && photoInput.files[0];
+        photoInput.value = '';
+        const target = photoUploadTarget;
+        photoUploadTarget = null;
+        if (!file || !target) return;
+        const { pos, userId, card } = target;
+        compressPhoto(file)
+            .then(blob => apiUploadPhoto(userId, pos.id, blob))
+            .then(updated => {
+                pos.photoKey = updated.photoKey || null;
+                rebuildHistoryCard(card, pos, userId);
+            })
+            .catch(err => {
+                console.error('Photo upload failed:', err);
+                const key = err && err.status === 413 ? 'errors.photoTooLarge' : 'errors.photoFailed';
+                showToast(t(key), 'offline');
+            });
+    });
+    return photoInput;
+}
+
+function pickPhotoFor(card, pos, userId) {
+    photoUploadTarget = { card, pos, userId };
+    ensurePhotoInput().click();
+}
+
+/* Replaces one card in place, keeping its position in the list, its expanded
+   state and the active filter (the photo actions must not reset the scroll). */
+function rebuildHistoryCard(card, pos, userId) {
+    if (!card || !card.isConnected) return;
+    const wasExpanded = card.classList.contains('expanded');
+    const fresh = buildHistoryCard(pos, card._index, card._activeUserId, card._listContainer, card._deps);
+    if (wasExpanded) fresh.classList.add('expanded');
+    card.replaceWith(fresh);
+    applyFilter(getHistoryFilter());
+}
+
 /* Share goes through the backend so the message carries a short, opaque link
    (POST /api/shares -> https://www.locate-me.net/s/<token>) instead of the place
    data. The button is locked while the request runs, so a double tap cannot
@@ -326,13 +433,20 @@ function initHistoryLive() {
    deps = { checkBackendStatus, origin } – origin = { latitude, longitude } of
    the current GPS fix (null without one) and basis for the direction badge.
    ========================================================================== */
-function buildHistoryCard(pos, index, activeUserId, listContainer, { checkBackendStatus, origin }) {
+function buildHistoryCard(pos, index, activeUserId, listContainer, deps) {
+    const { checkBackendStatus, origin } = deps;
     const card = document.createElement('div');
     card.className = 'log-card';
     card.id = `log-card-${pos.id}`;
     // Daten am Card-Element halten – Filter liest direkt vom Card, nicht aus
     // einem parallelen Array (Index-Drift nach Refresh/Delete vermeiden)
     card._pos = pos;
+    // Needed to rebuild this single card in place after a photo change.
+    card._index = index;
+    card._activeUserId = activeUserId;
+    card._listContainer = listContainer;
+    card._deps = deps;
+    const hasPhoto = Boolean(pos.photoKey);
 
     // --- The moment: condition, temperature, UV and elevation in one line ---
     // Data comes from the position itself (no request); legacy rows without
@@ -477,6 +591,30 @@ function buildHistoryCard(pos, index, activeUserId, listContainer, { checkBacken
         ? `<div class="log-card-place-details">${placeDetailsRows}</div>`
         : '';
 
+    // Photo: a 56 px thumbnail in the collapsed tile; in the expanded tray the
+    // full image (opened full-screen on tap) with Change/Remove, or Add when
+    // the moment has no photo yet.
+    const photoThumbHtml = hasPhoto
+        ? `<div class="log-card-thumb"><img class="log-card-thumb-img" alt=""></div>`
+        : '';
+    const photoBlockHtml = hasPhoto
+        ? `<div class="log-card-photo">
+                <img class="log-card-photo-img" alt="" role="button" tabindex="0" aria-label="${t('photo.view')}">
+                <div class="log-card-photo-actions">
+                    <button type="button" class="photo-link-btn btn-change-photo">${t('photo.change')}</button>
+                    <button type="button" class="photo-link-btn btn-remove-photo">${t('photo.remove')}</button>
+                </div>
+            </div>`
+        : `<div class="log-card-photo log-card-photo--empty">
+                <button type="button" class="photo-add-btn btn-add-photo">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                        <path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"></path>
+                        <circle cx="12" cy="13" r="4"></circle>
+                    </svg>
+                    <span>${t('photo.add')}</span>
+                </button>
+            </div>`;
+
     card.innerHTML = `
         <div class="log-card-clickable-area">
             <div class="log-card-header">
@@ -490,18 +628,22 @@ function buildHistoryCard(pos, index, activeUserId, listContainer, { checkBacken
                 </div>
             </div>
             <div class="log-card-body">
-                <div class="log-card-address address-container" title="${escapeHtml(fullAddressForTitle)}">
-                    ${locationIcon}
-                    <span>${escapeHtml(shortAddress)}</span>
+                <div class="log-card-body-main">
+                    <div class="log-card-address address-container" title="${escapeHtml(fullAddressForTitle)}">
+                        ${locationIcon}
+                        <span>${escapeHtml(shortAddress)}</span>
+                    </div>
+                    ${momentHtml}
+                    ${commentHtml}
                 </div>
-                ${momentHtml}
-                ${commentHtml}
+                ${photoThumbHtml}
             </div>
             ${travelRowHtml}
         </div>
         <div class="log-card-action-tray">
             <div class="log-card-action-tray-inner">
                 <div class="log-card-details">
+                    ${photoBlockHtml}
                     ${placeDetailsHtml}
                     <div class="log-card-details-gps">
                         ${coordsHtml}
@@ -552,7 +694,53 @@ function buildHistoryCard(pos, index, activeUserId, listContainer, { checkBacken
             if (c !== card) c.classList.remove('expanded');
         });
         card.classList.toggle('expanded', !isExpanded);
+        if (card.classList.contains('expanded')) loadFullPhoto();
     });
+
+    // --- Photo (R3) ---
+    let fullPhotoLoaded = false;
+    const fullPhotoImg = hasPhoto ? card.querySelector('.log-card-photo-img') : null;
+    function loadFullPhoto() {
+        if (!hasPhoto || fullPhotoLoaded || !fullPhotoImg) return;
+        fullPhotoLoaded = true;
+        loadPhotoInto(fullPhotoImg, activeUserId, pos.id);
+    }
+    if (hasPhoto) {
+        const thumbImg = card.querySelector('.log-card-thumb-img');
+        if (thumbImg) observeThumbnail(thumbImg, activeUserId, pos.id);
+        if (card.classList.contains('expanded')) loadFullPhoto();
+        fullPhotoImg.addEventListener('click', (e) => {
+            e.stopPropagation();
+            if (fullPhotoImg.src) openPhotoViewer(fullPhotoImg.src, '');
+        });
+        fullPhotoImg.addEventListener('keydown', (e) => {
+            if ((e.key === 'Enter' || e.key === ' ') && fullPhotoImg.src) {
+                e.preventDefault();
+                openPhotoViewer(fullPhotoImg.src, '');
+            }
+        });
+        card.querySelector('.btn-change-photo')?.addEventListener('click', (e) => {
+            e.stopPropagation();
+            pickPhotoFor(card, pos, activeUserId);
+        });
+        card.querySelector('.btn-remove-photo')?.addEventListener('click', (e) => {
+            e.stopPropagation();
+            apiDeletePhoto(activeUserId, pos.id)
+                .then(() => {
+                    pos.photoKey = null;
+                    rebuildHistoryCard(card, pos, activeUserId);
+                })
+                .catch(err => {
+                    console.error('Photo delete failed:', err);
+                    showToast(t('errors.photoFailed'), 'offline');
+                });
+        });
+    } else {
+        card.querySelector('.btn-add-photo')?.addEventListener('click', (e) => {
+            e.stopPropagation();
+            pickPhotoFor(card, pos, activeUserId);
+        });
+    }
 
     // --- Maps Link: stopPropagation ---
     card.querySelector('.btn-action-maps').addEventListener('click', e => e.stopPropagation());
@@ -1042,6 +1230,8 @@ export function fetchAndRenderHistory(deps) {
             .then(({ data, fromCache }) => {
                 setOfflineBanner(fromCache);
                 listContainer.innerHTML = "";
+                // Object URLs of the previous render's photos become invalid here.
+                revokePhotoUrls();
                 // The cards are about to be replaced: drop the arrow references
                 // of the previous render so the heading stream cannot touch
                 // detached elements.

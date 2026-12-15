@@ -33,7 +33,8 @@ class PositionTest {
                 .openingHours("Mo-Fr 09:00-18:00")
                 .wheelchair("yes")
                 .timestamp(now)
-                .savedLocalTime(LocalDateTime.of(2026, 12, 14, 19, 32, 0));
+                .savedLocalTime(LocalDateTime.of(2026, 12, 14, 19, 32, 0))
+                .photoKey("photo-key-1");
 
         JsonObject json = position.toJSON();
 
@@ -55,6 +56,22 @@ class PositionTest {
         assertThat(json.getString("wheelchair")).isEqualTo("yes");
         assertThat(json.getString("timestamp")).isEqualTo(now.toString());
         assertThat(json.getString("savedLocalTime")).isEqualTo("2026-12-14T19:32:00");
+        assertThat(json.getString("photoKey")).isEqualTo("photo-key-1");
+    }
+
+    @Test
+    void photoKeyIsServerManagedAndNeverReadFromClientJson() {
+        JsonObject json = Json.createObjectBuilder()
+                .add("userId", "user123")
+                .add("latitude", 48.1351)
+                .add("longitude", 11.5820)
+                .add("timestamp", Instant.now().toString())
+                .add("photoKey", "forged-key")
+                .build();
+
+        Position position = Position.fromJSON(json);
+
+        assertThat(position.photoKey()).isNull();
     }
 
     @Test

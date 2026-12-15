@@ -17,26 +17,13 @@ any time.
 Why: the app currently competes on Google Maps' feature axis (save a place,
 weather, POIs, distance), where it cannot win. These slices move it onto the
 axis Google cannot copy — *your* places, *your* moment, *your* server — and
-each one is independently shippable. R1 (the moment sentence) and R2 (local save
-time) shipped with 0.6.0; order for the rest: **R3 → R4**.
+each one is independently shippable. R1 (the moment sentence), R2 (local save
+time) and R3 (photo per moment) shipped with 0.6.0; next: **R4**.
 
 Guardrail: every Google-parity feature (more weather widgets, more POI filters)
 dilutes the differentiator and re-invites "I can do that with Google Maps too".
 Work in this section takes precedence over widening the checklist.
 
-- [ ] **R3 — photo per moment (backend + frontend, M; `V13__…`)**: one optional
-  photo per position. A single `<input type="file" accept="image/*">` covers
-  camera *and* gallery — no `capture` attribute, no media permissions. Compress
-  on the client (canvas downscale ~1600 px, JPEG q0.8) plus a ~400 px thumbnail;
-  canvas re-encoding strips EXIF deliberately, embedded GPS would contradict the
-  privacy claim. Store files on disk in a configurable directory
-  (`data/photos/` + path columns), not H2 BLOBs, and add the directory to the
-  backup routine; validate server-side (MIME, size cap, decode). Delete paths:
-  position delete → photo, explicit "remove photo" (keep the moment), account
-  wipe. Serve through an authorized endpoint — `<img>` cannot send the bearer
-  header, so fetch via `authorizedFetch` → `blob:` URL with
-  `IntersectionObserver` lazy loading; design the check to also accept a share
-  token later (R4b). One photo per position in v1; no gallery.
 - [ ] **R4 — trip recap (backend + frontend, M/L; `V14__…`)**: group saved
   positions into a named trip ("Hawaii"). `trips` (id, user_id, name,
   created_at, nullable start/end, visibility, nullable share_token) plus
@@ -81,9 +68,9 @@ Work in this section takes precedence over widening the checklist.
 
 ## Backend
 
-- [ ] **Slice 4 — email-based password reset**: `V12__create_password_reset_tokens`
+- [ ] **Slice 4 — email-based password reset**: `V13__create_password_reset_tokens`
   (`V8` is the places country code, `V9` its backfill, `V10` the share links,
-  `V11` the saved local time),
+  `V11` the saved local time, `V12` the photo key),
   hashed single-use tokens with a 30-minute expiry, `quarkus-mailer` SMTP
   delivery, implement `/auth/password-reset/*`, frontend reset page. Until this
   ships, the only recovery is the admin reset, which creates a password the

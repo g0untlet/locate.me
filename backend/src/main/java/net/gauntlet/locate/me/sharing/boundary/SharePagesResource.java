@@ -6,11 +6,13 @@ package net.gauntlet.locate.me.sharing.boundary;
 import java.util.Optional;
 import jakarta.annotation.security.PermitAll;
 import jakarta.inject.Inject;
+import jakarta.ws.rs.DefaultValue;
 import jakarta.ws.rs.GET;
 import jakarta.ws.rs.HeaderParam;
 import jakarta.ws.rs.Path;
 import jakarta.ws.rs.PathParam;
 import jakarta.ws.rs.Produces;
+import jakarta.ws.rs.QueryParam;
 import jakarta.ws.rs.core.HttpHeaders;
 import jakarta.ws.rs.core.MediaType;
 import jakarta.ws.rs.core.Response;
@@ -20,6 +22,9 @@ import io.quarkus.qute.Template;
 import org.eclipse.microprofile.config.inject.ConfigProperty;
 import net.gauntlet.locate.me.Boundary;
 import net.gauntlet.locate.me.aroundme.control.ClientLanguage;
+import net.gauntlet.locate.me.locator.control.Photos;
+import net.gauntlet.locate.me.locator.control.Positions;
+import net.gauntlet.locate.me.locator.entity.Position;
 import net.gauntlet.locate.me.sharing.control.ShareLinks;
 import net.gauntlet.locate.me.sharing.control.SharePages;
 import net.gauntlet.locate.me.sharing.entity.ShareLink;
@@ -64,6 +69,12 @@ public class SharePagesResource {
     SharePages sharePages;
 
     @Inject
+    Positions positions;
+
+    @Inject
+    Photos photos;
+
+    @Inject
     @Location("share.html")
     Template sharePage;
 
@@ -98,17 +109,26 @@ public class SharePagesResource {
         boolean hasSubtitle = payload.subtitle() != null && !payload.subtitle().isBlank();
         String description = hasSubtitle ? payload.subtitle() : labels.eyebrow();
 
+        // The text is a frozen snapshot, but the photo belongs to the position:
+        // a share of a saved position shows its current photo and uses it as the
+        // preview image; without one (unsaved share, removed photo, deleted
+        // position) the page falls back to the brand card.
+        String photoUrl = this.photoUrlFor(link);
+        boolean hasPhoto = photoUrl != null;
+
         String html = this.sharePage
                 .data("locale", language)
                 .data("title", payload.title())
                 .data("subtitle", payload.subtitle())
                 .data("hasSubtitle", hasSubtitle)
+                .data("hasPhoto", hasPhoto)
+                .data("photoUrl", photoUrl)
                 .data("description", description)
                 .data("coordinates", this.sharePages.coordinates(payload.latitude(), payload.longitude()))
                 .data("mapsUrl", this.sharePages.mapsUrl(payload.latitude(), payload.longitude()))
                 .data("mapUrl", this.sharePages.osmEmbedUrl(payload.latitude(), payload.longitude()))
                 .data("ogUrl", this.publicBaseUrl + "/s/" + link.token())
-                .data("ogImage", this.ogImageUrl)
+                .data("ogImage", hasPhoto ? photoUrl : this.ogImageUrl)
                 .data("appUrl", this.appUrl)
                 .data("labelEyebrow", labels.eyebrow())
                 .data("labelOpenMaps", labels.openMaps())
@@ -124,5 +144,45 @@ public class SharePagesResource {
                 .header("X-Robots-Tag", "noindex")
                 .header(HttpHeaders.CACHE_CONTROL, "public, max-age=60")
                 .build();
+    }
+
+    @GET
+    @Path("/{token}/photo")
+    @PermitAll
+    @RateLimited(bucket = "share-page")
+    @Produces("image/jpeg")
+    public Response photo(@PathParam("token") String token,
+            @QueryParam("thumb") @DefaultValue("false") boolean thumb) {
+        Optional<ShareLink> found = this.shareLinks.findPublic(token);
+        if (found.isEmpty()) {
+            return Response.status(Response.Status.NOT_FOUND).build();
+        }
+        ShareLink link = found.get();
+        if (link.sourceId() == null) {
+            return Response.status(Response.Status.NOT_FOUND).build();
+        }
+        Position position = this.positions.findByIdForUser(link.sourceId(), link.userId())
+                .orElse(null);
+        if (position == null || position.photoKey() == null) {
+            return Response.status(Response.Status.NOT_FOUND).build();
+        }
+        Optional<byte[]> image = this.photos.read(position.photoKey(), thumb);
+        if (image.isEmpty()) {
+            return Response.status(Response.Status.NOT_FOUND).build();
+        }
+        return Response.ok(image.get())
+                .type("image/jpeg")
+                .header(HttpHeaders.CACHE_CONTROL, "public, max-age=60")
+                .build();
+    }
+
+    String photoUrlFor(ShareLink link) {
+        if (link.sourceId() == null) {
+            return null;
+        }
+        return this.positions.findByIdForUser(link.sourceId(), link.userId())
+                .filter(position -> position.photoKey() != null)
+                .map(position -> this.publicBaseUrl + "/s/" + link.token() + "/photo")
+                .orElse(null);
     }
 }
