@@ -25,6 +25,7 @@ import {
     formatPlaceLabel,
     formatShortAddress,
     formatRelativeDate,
+    localIsoDateTime,
     formatForecastTime,
     describeMoment,
     shareLocation,
@@ -1588,7 +1589,8 @@ export function initLocatePage(deps) {
         const payload = {
             ...cached,
             userId:    deps.getActiveUserId(),
-            timestamp: new Date().toISOString()
+            timestamp: new Date().toISOString(),
+            savedLocalTime: localIsoDateTime()
         };
 
         // Forecast is display-only; never send/persist it with the position.

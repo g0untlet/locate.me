@@ -12,7 +12,6 @@ import java.util.Optional;
 import jakarta.inject.Inject;
 import jakarta.json.Json;
 import jakarta.json.JsonObject;
-import jakarta.json.JsonObjectBuilder;
 import jakarta.persistence.EntityManager;
 import net.gauntlet.locate.me.Control;
 import net.gauntlet.locate.me.sharing.entity.ShareLink;
