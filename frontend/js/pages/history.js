@@ -124,9 +124,32 @@ function ensurePhotoInput() {
     return photoInput;
 }
 
-function pickPhotoFor(card, pos, userId) {
+function pickPhotoFor(card, pos, userId, useCamera = false) {
     photoUploadTarget = { card, pos, userId };
-    ensurePhotoInput().click();
+    const input = ensurePhotoInput();
+    // `capture` switches the file input to the camera; without it the normal
+    // chooser (gallery/files) opens. Desktop browsers ignore it.
+    if (useCamera) input.setAttribute('capture', 'environment');
+    else input.removeAttribute('capture');
+    input.click();
+}
+
+/* Fetch the full-size copy on demand and open it in the full-screen viewer. */
+function openFullPhoto(trigger, userId, positionId) {
+    if (!trigger || trigger.dataset.loading) return;
+    trigger.dataset.loading = '1';
+    apiFetchPhoto(userId, positionId)
+        .then(blob => {
+            const url = trackPhotoUrl(URL.createObjectURL(blob));
+            openPhotoViewer(url, '');
+        })
+        .catch(err => {
+            console.warn('Could not load full photo:', err);
+            showToast(t('errors.photoFailed'), 'offline');
+        })
+        .finally(() => {
+            delete trigger.dataset.loading;
+        });
 }
 
 /* Replaces one card in place, keeping its position in the list, its expanded
@@ -591,28 +614,17 @@ function buildHistoryCard(pos, index, activeUserId, listContainer, deps) {
         ? `<div class="log-card-place-details">${placeDetailsRows}</div>`
         : '';
 
-    // Photo: a 56 px thumbnail in the collapsed tile; in the expanded tray the
-    // full image (opened full-screen on tap) with Change/Remove, or Add when
-    // the moment has no photo yet.
+    // Photo: a 60 px thumbnail button in the collapsed tile opens the
+    // full-screen photo; the expanded tray carries only the photo actions
+    // (Take photo / Choose photo, plus Remove when there is one), so no image
+    // space is reserved inside the tile.
     const photoThumbHtml = hasPhoto
-        ? `<div class="log-card-thumb"><img class="log-card-thumb-img" alt=""></div>`
+        ? `<button type="button" class="log-card-thumb" aria-label="${t('photo.view')}"><img class="log-card-thumb-img" alt=""></button>`
         : '';
-    const photoBlockHtml = hasPhoto
-        ? `<div class="log-card-photo">
-                <img class="log-card-photo-img" alt="" role="button" tabindex="0" aria-label="${t('photo.view')}">
-                <div class="log-card-photo-actions">
-                    <button type="button" class="photo-link-btn btn-change-photo">${t('photo.change')}</button>
-                    <button type="button" class="photo-link-btn btn-remove-photo">${t('photo.remove')}</button>
-                </div>
-            </div>`
-        : `<div class="log-card-photo log-card-photo--empty">
-                <button type="button" class="photo-add-btn btn-add-photo">
-                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                        <path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"></path>
-                        <circle cx="12" cy="13" r="4"></circle>
-                    </svg>
-                    <span>${t('photo.add')}</span>
-                </button>
+    const photoActionsHtml = `<div class="log-card-photo-actions">
+                <button type="button" class="photo-link-btn photo-camera-btn btn-photo-take">${t('photo.take')}</button>
+                <button type="button" class="photo-link-btn btn-photo-choose">${t('photo.choose')}</button>
+                ${hasPhoto ? `<button type="button" class="photo-link-btn btn-remove-photo">${t('photo.remove')}</button>` : ''}
             </div>`;
 
     card.innerHTML = `
@@ -643,7 +655,7 @@ function buildHistoryCard(pos, index, activeUserId, listContainer, deps) {
         <div class="log-card-action-tray">
             <div class="log-card-action-tray-inner">
                 <div class="log-card-details">
-                    ${photoBlockHtml}
+                    ${photoActionsHtml}
                     ${placeDetailsHtml}
                     <div class="log-card-details-gps">
                         ${coordsHtml}
@@ -694,34 +706,16 @@ function buildHistoryCard(pos, index, activeUserId, listContainer, deps) {
             if (c !== card) c.classList.remove('expanded');
         });
         card.classList.toggle('expanded', !isExpanded);
-        if (card.classList.contains('expanded')) loadFullPhoto();
     });
 
     // --- Photo (R3) ---
-    let fullPhotoLoaded = false;
-    const fullPhotoImg = hasPhoto ? card.querySelector('.log-card-photo-img') : null;
-    function loadFullPhoto() {
-        if (!hasPhoto || fullPhotoLoaded || !fullPhotoImg) return;
-        fullPhotoLoaded = true;
-        loadPhotoInto(fullPhotoImg, activeUserId, pos.id);
-    }
     if (hasPhoto) {
         const thumbImg = card.querySelector('.log-card-thumb-img');
+        const thumbBtn = card.querySelector('.log-card-thumb');
         if (thumbImg) observeThumbnail(thumbImg, activeUserId, pos.id);
-        if (card.classList.contains('expanded')) loadFullPhoto();
-        fullPhotoImg.addEventListener('click', (e) => {
+        thumbBtn.addEventListener('click', (e) => {
             e.stopPropagation();
-            if (fullPhotoImg.src) openPhotoViewer(fullPhotoImg.src, '');
-        });
-        fullPhotoImg.addEventListener('keydown', (e) => {
-            if ((e.key === 'Enter' || e.key === ' ') && fullPhotoImg.src) {
-                e.preventDefault();
-                openPhotoViewer(fullPhotoImg.src, '');
-            }
-        });
-        card.querySelector('.btn-change-photo')?.addEventListener('click', (e) => {
-            e.stopPropagation();
-            pickPhotoFor(card, pos, activeUserId);
+            openFullPhoto(thumbBtn, activeUserId, pos.id);
         });
         card.querySelector('.btn-remove-photo')?.addEventListener('click', (e) => {
             e.stopPropagation();
@@ -735,12 +729,15 @@ function buildHistoryCard(pos, index, activeUserId, listContainer, deps) {
                     showToast(t('errors.photoFailed'), 'offline');
                 });
         });
-    } else {
-        card.querySelector('.btn-add-photo')?.addEventListener('click', (e) => {
-            e.stopPropagation();
-            pickPhotoFor(card, pos, activeUserId);
-        });
     }
+    card.querySelector('.btn-photo-take')?.addEventListener('click', (e) => {
+        e.stopPropagation();
+        pickPhotoFor(card, pos, activeUserId, true);
+    });
+    card.querySelector('.btn-photo-choose')?.addEventListener('click', (e) => {
+        e.stopPropagation();
+        pickPhotoFor(card, pos, activeUserId, false);
+    });
 
     // --- Maps Link: stopPropagation ---
     card.querySelector('.btn-action-maps').addEventListener('click', e => e.stopPropagation());

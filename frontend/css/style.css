@@ -751,31 +751,27 @@ html.i18n-loading .app-container {
 .log-card-body-main { flex: 1; min-width: 0; }
 .log-card-address { font-size: 0.85rem; line-height: 1.4; color: var(--text-color); flex-grow: 1; word-break: break-word; }
 
-/* Photo thumbnail in the collapsed tile: a quiet 56 px preview to the right of
-   the address/moment block; tiles without a photo render no element at all. */
+/* Photo thumbnail in the collapsed tile: a 60 px preview button to the right of
+   the address/moment block; tapping it opens the full-screen photo. Tiles
+   without a photo render no element at all. */
 .log-card-thumb {
     flex-shrink: 0;
-    width: 56px;
-    height: 56px;
+    display: block;
+    width: 60px;
+    height: 60px;
+    padding: 0;
     border-radius: 12px;
     overflow: hidden;
     background-color: var(--surface-subtle);
     border: 1px solid var(--card-divider);
-}
-.log-card-thumb img { display: block; width: 100%; height: 100%; object-fit: cover; }
-
-/* Expanded photo block inside the details tray. */
-.log-card-photo { margin-bottom: 10px; }
-.log-card-photo-img {
-    display: block;
-    width: 100%;
-    max-height: 240px;
-    object-fit: cover;
-    border-radius: 10px;
-    background-color: var(--surface-subtle);
     cursor: zoom-in;
 }
-.log-card-photo-actions { display: flex; gap: 14px; margin-top: 6px; }
+.log-card-thumb:focus-visible { outline: 2px solid var(--primary-color); outline-offset: 2px; }
+.log-card-thumb img { display: block; width: 100%; height: 100%; object-fit: cover; }
+
+/* Photo actions inside the expanded details tray. The picture itself is opened
+   from the collapsed thumbnail, so no image space is reserved here. */
+.log-card-photo-actions { display: flex; flex-wrap: wrap; gap: 14px; margin-bottom: 10px; }
 .photo-link-btn {
     background: none;
     border: none;
@@ -3505,12 +3501,10 @@ button.attribution-link.attribution-version:focus-visible {
     display: none;
 }
 
+/* The photo section is a save-options accordion like Tag & Comment; it needs
+   no extra padding (the toggle and inner rows bring their own). */
 .saver-photo {
-    padding: 12px 14px;
-}
-
-.saver-photo-head {
-    margin-bottom: 8px;
+    animation: none;
 }
 
 .photo-add-btn {
@@ -3614,4 +3608,19 @@ button.attribution-link.attribution-version:focus-visible {
     font-size: 24px;
     line-height: 1;
     cursor: pointer;
+}
+
+/* Photo picker: Take photo (capture) and Choose photo side by side. Desktop
+   browsers ignore the capture attribute and would open the same file dialog
+   twice, so the camera button is only shown on touch devices. */
+.saver-photo-pick {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+}
+
+@media (pointer: fine) {
+    .photo-camera-btn {
+        display: none;
+    }
 }

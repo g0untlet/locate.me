@@ -11,7 +11,7 @@
     <title>locate.me</title>
     <script>
         const APP_VERSION = '0.6.0';
-        const APP_BUILD   = '20261215';
+        const APP_BUILD   = '20261218';
         document.documentElement.dataset.appVersion = APP_VERSION;
         document.documentElement.dataset.theme = localStorage.getItem('theme') || 'light';
         document.documentElement.lang = localStorage.getItem('lang') || 'en';
@@ -33,7 +33,7 @@
             window.dispatchEvent(new Event('locateme:installed'));
         });
     </script>
-    <link rel="stylesheet" href="css/style.css?v=0.6.0_4">
+    <link rel="stylesheet" href="css/style.css?v=0.6.0_6">
 
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css" integrity="sha512-h9FcoyWjHcOcmEVkxOfTLnmZFWIH0iZhZT1H2TbOq55xssQGEJHEaIm+PgoUaZbRvQTNTluNOEfb1ZRy6D3BOw==" crossorigin="anonymous" referrerpolicy="no-referrer">
     <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js" integrity="sha512-puJW3E/qXDqYp9IfhAI54BJEaWIfloJ7JWs7OeD5i6ruC9JZL1gERT1wjtwXFlh7CjE7ZJ+/vcRZRkIYIb6p4g==" crossorigin="anonymous" referrerpolicy="no-referrer"></script>
@@ -263,24 +263,46 @@
                         </div>
                     </div>
 
-                    <div id="saver-photo" class="response-card saver-photo">
-                        <div class="saver-photo-head">
-                            <span class="label" data-i18n="label.photo">PHOTO</span>
-                        </div>
-                        <input id="saver-photo-input" class="photo-input" type="file" accept="image/*" tabindex="-1" aria-hidden="true">
-                        <div id="saver-photo-empty">
-                            <button id="btn-saver-photo-add" type="button" class="photo-add-btn">
-                                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                                    <path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"></path>
-                                    <circle cx="12" cy="13" r="4"></circle>
-                                </svg>
-                                <span data-i18n="photo.add">Add photo</span>
-                            </button>
-                        </div>
-                        <div id="saver-photo-preview" class="photo-preview hidden">
-                            <img id="saver-photo-img" alt="">
-                            <button id="btn-saver-photo-remove" type="button" class="photo-remove-btn"
-                                    data-i18n-aria-label="photo.remove" data-i18n-title="photo.remove">×</button>
+                    <div id="saver-photo" class="save-options saver-photo">
+                        <button id="saver-photo-toggle" class="save-options-toggle" type="button" aria-expanded="false">
+                            <svg class="save-options-toggle-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                <path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"></path>
+                                <circle cx="12" cy="13" r="4"></circle>
+                            </svg>
+                            <span class="save-options-toggle-label" data-i18n="label.photo">PHOTO</span>
+                            <span id="saver-photo-summary" class="save-options-summary hidden"></span>
+                            <svg class="save-options-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+                                <polyline points="6 9 12 15 18 9"></polyline>
+                            </svg>
+                        </button>
+                        <div class="save-options-body">
+                            <div class="save-options-inner">
+                                <input id="saver-photo-input" class="photo-input" type="file" accept="image/*" tabindex="-1" aria-hidden="true">
+                                <div id="saver-photo-empty">
+                                    <div class="saver-photo-pick">
+                                        <button id="btn-saver-photo-camera" type="button" class="photo-add-btn photo-camera-btn">
+                                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                                <path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"></path>
+                                                <circle cx="12" cy="13" r="4"></circle>
+                                            </svg>
+                                            <span data-i18n="photo.take">Take photo</span>
+                                        </button>
+                                        <button id="btn-saver-photo-choose" type="button" class="photo-add-btn">
+                                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                                <rect x="3" y="3" width="18" height="18" rx="2"></rect>
+                                                <circle cx="8.5" cy="8.5" r="1.5"></circle>
+                                                <polyline points="21 15 16 10 5 21"></polyline>
+                                            </svg>
+                                            <span data-i18n="photo.choose">Choose photo</span>
+                                        </button>
+                                    </div>
+                                </div>
+                                <div id="saver-photo-preview" class="photo-preview hidden">
+                                    <img id="saver-photo-img" alt="">
+                                    <button id="btn-saver-photo-remove" type="button" class="photo-remove-btn"
+                                            data-i18n-aria-label="photo.remove" data-i18n-title="photo.remove">×</button>
+                                </div>
+                            </div>
                         </div>
                     </div>
 

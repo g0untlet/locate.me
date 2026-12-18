@@ -220,6 +220,7 @@ function resetSaveOptions() {
     if (!block) return;
     block.classList.add('hidden');
     setSaveOptionsExpanded(false);
+    setPhotoExpanded(false);
     if (chips) {
         chips.querySelectorAll('.tag-chip--selected').forEach(c => c.classList.remove('tag-chip--selected'));
     }
@@ -1446,6 +1447,33 @@ function updatePhotoPickerUi() {
         empty.classList.remove('hidden');
         preview.classList.add('hidden');
     }
+    updatePhotoSummary();
+}
+
+/* Photo accordion (same disclosure pattern as Tag & Comment above it):
+   collapsed by default so the save step stays quiet, the header summary
+   reports a staged photo while collapsed. */
+function getPhotoElements() {
+    return {
+        section: document.getElementById('saver-photo'),
+        toggle: document.getElementById('saver-photo-toggle'),
+        summary: document.getElementById('saver-photo-summary')
+    };
+}
+
+function setPhotoExpanded(expanded) {
+    const { section, toggle } = getPhotoElements();
+    if (!section) return;
+    section.classList.toggle('expanded', expanded);
+    if (toggle) toggle.setAttribute('aria-expanded', expanded ? 'true' : 'false');
+}
+
+function updatePhotoSummary() {
+    const { summary } = getPhotoElements();
+    if (!summary) return;
+    const attached = Boolean(pendingPhoto && pendingPhotoUrl);
+    summary.textContent = attached ? t('photo.attached') : '';
+    summary.classList.toggle('hidden', !attached);
 }
 
 function clearPendingPhoto() {
@@ -1477,10 +1505,26 @@ function setSavedPhoto(data, blob) {
 
 function initPhotoPicker() {
     const input = document.getElementById('saver-photo-input');
-    const addBtn = document.getElementById('btn-saver-photo-add');
+    const toggle = document.getElementById('saver-photo-toggle');
+    const cameraBtn = document.getElementById('btn-saver-photo-camera');
+    const chooseBtn = document.getElementById('btn-saver-photo-choose');
     const removeBtn = document.getElementById('btn-saver-photo-remove');
-    if (!input || !addBtn) return;
-    addBtn.addEventListener('click', () => input.click());
+    if (!input) return;
+    if (toggle) {
+        toggle.addEventListener('click', () => {
+            const { section } = getPhotoElements();
+            setPhotoExpanded(!(section && section.classList.contains('expanded')));
+        });
+    }
+    // `capture` switches the same file input to the camera; without it the
+    // normal chooser (gallery/files) opens. Desktop browsers ignore it.
+    const pick = (useCamera) => {
+        if (useCamera) input.setAttribute('capture', 'environment');
+        else input.removeAttribute('capture');
+        input.click();
+    };
+    if (cameraBtn) cameraBtn.addEventListener('click', () => pick(true));
+    if (chooseBtn) chooseBtn.addEventListener('click', () => pick(false));
     input.addEventListener('change', () => {
         const file = input.files && input.files[0];
         input.value = '';
@@ -1594,6 +1638,7 @@ function handleContinue() {
     renderPlaceInfo(selectedPlace);
 
     showSaveOptions();
+    setPhotoExpanded(false);
     showView('saver');
     // Preview the point that will be saved: the chosen place when one is
     // adopted, otherwise the GPS fix.

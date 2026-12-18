@@ -70,11 +70,21 @@
         }
         .map { border: 1px solid #e2e8f0; border-radius: 16px; overflow: hidden; margin-bottom: 18px; }
         .map iframe { display: block; width: 100%; height: 260px; border: 0; }
-        .actions { display: flex; flex-wrap: wrap; gap: 10px; }
+        .actions { display: flex; flex-wrap: nowrap; gap: 10px; }
         .btn {
             display: inline-flex; align-items: center; padding: 13px 26px;
             border-radius: 8px; font-size: 0.95rem; font-weight: 600;
             letter-spacing: 0.4px; text-decoration: none;
+        }
+        /* Both buttons share one row: equal width, never wrapping, even on a
+           320 px phone (the labels are short brand names). */
+        .actions .btn {
+            flex: 1 1 0; justify-content: center; min-width: 0;
+            white-space: nowrap; padding: 12px 12px;
+        }
+        @media (max-width: 360px) {
+            .actions { gap: 8px; }
+            .actions .btn { padding: 11px 8px; font-size: 0.8rem; letter-spacing: 0.2px; }
         }
         .btn-primary { background: #72b2dc; color: #ffffff; box-shadow: 0 4px 10px rgba(114, 178, 220, 0.3); }
         .btn-secondary { background: #ffffff; color: #1a5f8c; border: 1.5px solid #72b2dc; }
