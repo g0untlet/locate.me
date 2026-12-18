@@ -13,32 +13,34 @@ A section below covers the PROD setup (`locate-me.net` + `locateme.srv64.de/webs
 > website's content is physically hosted at `https://locateme.srv64.de/website/`. The
 > `locate-me.net` hoster does **not** allow uploading static content, so `locate-me.net`
 > is configured via a `CNAME` for `www.locate-me.net` (→ `locateme.srv64.de`) plus a
-> hoster-side forward for the apex `locate-me.net` → `www`. Caddy then serves the same
-> folder at the root of `https://www.locate-me.net/`.
+> hoster-side forward for the apex `locate-me.net` → `www`. The origin Caddy then serves
+> the same folder at the root of `https://www.locate-me.net/` (TLS happens at the PROXY64 edge).
 
 ## Topology (read this first)
 
-Two Caddy instances are chained:
+Two proxies are chained:
 
 ```
-browser --HTTPS--> edge Caddy (TLS, Let's Encrypt, 80→443) --HTTP--> origin Caddy (this Caddyfile)
+browser --HTTPS--> PROXY64 edge (node64 Docker, separate VM; TLS, Let's Encrypt, 80→443) --HTTP--> origin Caddy (this Caddyfile, homelab)
 ```
 
-- The **edge** proxy terminates TLS, holds the certificates and redirects plain HTTP to
-  HTTPS. It forwards every path unchanged, so a new route never needs a change there.
+- The **edge** is **PROXY64** (a module of node64, running as Docker in a separate VM on
+  the homelab). It terminates TLS, holds the Let's Encrypt certificates and redirects
+  plain HTTP to HTTPS. It forwards every path unchanged, so a new route never needs a
+  change there. Its built-in access lists / blocklists replaced fail2ban.
 - The **origin** Caddy is the Docker container with this Caddyfile. It only speaks HTTP,
   so its site addresses are written **with an explicit `http://` scheme**
   (`http://www.locate-me.net`, `http://locateme-dev.folger.home64.de`, …). Dropping the
   scheme would enable automatic HTTPS on the origin, which cannot obtain a certificate
   for a name terminated in front, and it would break the site.
-- Consequences: `caddy validate`/`reload` only affect the origin; HSTS and the
-  HTTP→HTTPS redirect belong to the edge; the edge sets `X-Forwarded-For`, the origin
-  appends its peer, and the backend's per-client buckets rely on that chain; the edge
-  logs carry the real client IPs (the origin logs show the edge).
+- Consequences: `caddy validate`/`reload` only affect the origin; TLS certificates, HSTS
+  and the HTTP→HTTPS redirect belong to PROXY64; the edge sets `X-Forwarded-For`, the
+  origin appends its peer, and the backend's per-client buckets rely on that chain; the
+  edge's logs/blocking see the real client IPs (the origin logs show the edge).
 
 ## Prerequisites
 
-- Caddy2 runs as a Docker container (bind mounts are defined in its `docker-compose.yml`).
+- The origin Caddy runs as a Docker container (bind mounts are defined in its `docker-compose.yml`). PROXY64 at the edge is a separate node64 container in its own VM.
 - `deploy-website-dev.sh` is executable and run from the project root.
 - The website folder is currently **not** mounted into the Caddy container – only the
   frontend folders are. This is fixed in Step 2.
@@ -140,7 +142,7 @@ In PROD the **static website content is physically hosted on the app server** at
 `https://locateme.srv64.de/website/` (a subpath of the PROD app domain). The
 `locate-me.net` hoster allows no content upload, so the website is reached via a
 `CNAME` for `www.locate-me.net` (→ `locateme.srv64.de`) plus a hoster-side forward for
-the apex `locate-me.net` → `www`. Caddy serves the **same folder** at the root of
+the apex `locate-me.net` → `www`. The origin Caddy serves the **same folder** at the root of
 `https://www.locate-me.net/`. The app itself stays at `https://locateme.srv64.de/`
 (root) and is not touched.
 
@@ -152,9 +154,9 @@ The hoster only forwards DNS – no files are uploaded there.
 - Apex `locate-me.net`: **no** `A` record for the website; the hoster provides a
   `www`-forward for the apex (`locate-me.net` → `www`). This forward works over HTTP
   only – HTTPS on the apex is **not available** hoster-side (accepted limitation).
-- Caddy auto-provisions the TLS certificate for `www.locate-me.net` once the `CNAME`
-  resolves publicly (ACME via the HTTP-01 or TLS-ALPN challenge). Make sure the
-  `CNAME` is live *before* testing HTTPS.
+- The edge (PROXY64) provisions the Let's Encrypt certificate for `www.locate-me.net`
+  once the `CNAME` resolves publicly. Make sure the `CNAME` is live *before* testing
+  HTTPS; TLS is not handled by the origin Caddy.
 
 ### P2 – Deploy the website files
 
@@ -234,7 +236,7 @@ http://www.locate-me.net {
 }
 ```
 
-> `http://` is deliberate: TLS terminates on the edge proxy (see Topology).
+> `http://` is deliberate: TLS terminates on the PROXY64 edge (see Topology).
 
 > `uri replace` needs Caddy ≥ 2.7. On an older build use
 > `uri strip_prefix /s` followed by `rewrite * /api/s{uri}` inside the same
@@ -309,6 +311,6 @@ docker compose ps
 | Assets (CSS/JS) 404 under `/website/` | Shipping the `../` form of links; the site must use relative links (it does). Confirm no `<base>` tag was added. |
 | `/api*` broken after the change | The new `handle` blocks were placed **above** `handle /api*` in a conflicting position; order is `/api*` → `/website*` → fallback. Give `/website/*` a matcher that cannot match `/api`. |
 | App suddenly serves `/website/…` (PROD `locateme.srv64.de`) | A catch-all / top-level `file_server` (or `try_files` rewrite) was placed **above** the `/website/*` `handle_path`. Enforce the order `/api*` → `/website/*` → `/website` redirect → fallback. |
-| `www.locate-me.net` does not load / TLS error | `CNAME` not live yet (P1); Caddy cannot provision the certificate until it resolves publicly. |
+| `www.locate-me.net` does not load / TLS error | `CNAME` not live yet (P1); the edge (PROXY64) cannot provision the certificate until it resolves publicly. |
 | `https://locate-me.net/` (apex) fails | Expected – the hoster's `www`-forward works over HTTP only; apex HTTPS is not available hoster-side. Use `https://www.locate-me.net/`. |
 | Language switch missing | Open `/website/index.de.html` directly; the EN↔DE links are relative and work from any `/website/` page. |

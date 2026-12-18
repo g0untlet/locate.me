@@ -25,7 +25,7 @@ nearest-first. The functional scope is documented in
 | Migrations | Flyway (versioned SQL migrations, `quarkus-flyway`) |
 | Persistence | H2 2.4.240 (file-based prod, in-memory dev/test) |
 | Architecture | BCE (Boundary-Control-Entity) |
-| Reverse Proxy | Two chained Caddy2 instances, Debian Linux: an edge proxy terminates TLS (Let's Encrypt) and the origin Caddy (`http://` site blocks) serves the static files and proxies `/api` + `/s` to Quarkus |
+| Reverse Proxy | Two-proxy chain on the homelab: the edge is **PROXY64** (node64 module, Docker in a separate VM) and terminates TLS (Let's Encrypt); the origin Caddy (`http://` site blocks) serves the static files and proxies `/api` + `/s` to Quarkus |
 
 ---
 
@@ -34,10 +34,10 @@ nearest-first. The functional scope is documented in
 ## High-Level Architecture
 
 ```
-Browser (PWA) --HTTPS--> edge Caddy (TLS termination, Let's Encrypt certificates)
+Browser (PWA) --HTTPS--> PROXY64 edge (node64 module, separate VM; TLS termination, Let's Encrypt certificates)
                             │  HTTP
                             ▼
-                        origin Caddy (http:// site blocks on the server)
+                        origin Caddy (homelab; http:// site blocks on the server)
                             ├── /api*, /s*  --> Quarkus REST (Boundary /api)
                             └── /*          --> static PWA / website files
                                                 │
@@ -47,19 +47,23 @@ Browser (PWA) --HTTPS--> edge Caddy (TLS termination, Let's Encrypt certificates
                                           Browser --HTTPS--> OSM tile server (Leaflet map tiles)
 ```
 
-- **Two proxies in chain.** The edge proxy terminates TLS, holds the certificates and
-  answers plain HTTP with a 308 to HTTPS; it forwards every path unchanged (it needs no
-  per-feature rules). The origin Caddy on the server only speaks HTTP, so its site
-  addresses keep an explicit `http://` scheme — automatic HTTPS is deliberately off
-  there, because it cannot obtain a certificate for a name that is terminated in front.
-  Dropping the scheme would make the origin try to issue certificates and redirect on its
-  own, which breaks the chain. `caddy validate`/`reload` only affect the origin.
-- **Client addresses.** The edge sets `X-Forwarded-For`, the origin appends its immediate
-  peer, and Quarkus (`quarkus.http.proxy.proxy-address-forwarding=true`, trusted proxy =
-  localhost) uses the leftmost address. The per-address buckets — the public share page
-  (`share-page`, 60/min) and the authentication limits (`AuthRateLimits`) — depend on that
-  chain. The edge logs carry the real client IPs; the origin logs show the edge as the
-  client, which is why fail2ban reads the edge logs.
+- **Two proxies in chain.** The edge is **PROXY64** (a module of node64, running as
+  Docker in a separate VM on the homelab). It terminates TLS, holds the Let's Encrypt
+  certificates and answers plain HTTP with a 80→443 redirect; it forwards every path
+  unchanged (it needs no per-feature rules). The origin Caddy (homelab, unchanged) only
+  speaks HTTP, so its site addresses keep an explicit `http://` scheme — automatic HTTPS
+  is deliberately off there, because it cannot obtain a certificate for a name that is
+  terminated in front. Dropping the scheme would make the origin try to issue
+  certificates and redirect on its own, which breaks the chain. `caddy validate`/`reload`
+  only affect the origin; TLS certificates and edge blocks/list are managed in PROXY64.
+- **Client addresses.** The edge (PROXY64) sets `X-Forwarded-For`, the origin appends its
+  immediate peer, and Quarkus (`quarkus.http.proxy.proxy-address-forwarding=true`, trusted
+  proxy = localhost) uses the leftmost address. The per-address buckets — the public
+  share page (`share-page`, 60/min) and the authentication limits (`AuthRateLimits`) —
+  depend on that chain. The edge logs/blocking carry the real client IPs; the origin logs
+  show the edge as the client. fail2ban was retired with the migration: PROXY64's built-in
+  access lists and blocklists (incl. the Honeypot64 community list) replaced it. Verify
+  the forwarded address after edge changes (see the Ops todo item).
 - **Public URLs are HTTPS.** User-visible links must use the public HTTPS base even though
   the origin sees `http://`; configuration that builds URLs (e.g.
   `share.public-base-url` on DEV) therefore uses `https://…`.
@@ -643,7 +647,7 @@ ordering prefix).
 
 | Interface | Protocol | Purpose |
 |------------|------------|------------|
-| REST API | HTTP/JSON | Frontend → Quarkus (via Caddy2) |
+| REST API | HTTP/JSON | Frontend → Quarkus (via PROXY64 edge + origin Caddy) |
 | Health endpoints | HTTP | Monitoring `/q/health/*` |
 
 ## Outgoing
@@ -913,7 +917,7 @@ the backend from request flooding (e.g. a misbehaving client or a scripted attac
   the Geoapify and Nominatim call paths, while `ExternalApiRateLimitsTest` covers all
   three global buckets directly.
 - **Limitation / follow-up** — per-user quotas do not stop distributed floods or
-  connection-level DoS; per-IP rate limiting at the Caddy edge is the intended next
+  connection-level DoS; per-IP rate limiting at the PROXY64 edge is the intended next
   step (see Planned Technical Improvements).
 
 ## Session Management
@@ -923,7 +927,7 @@ Stateless REST; no sessions.
 ## Data Protection
 
 Parameterized JPQL only; database never exposed to clients; no secrets in the
-frontend; TLS terminated by the edge Caddy (the origin only speaks HTTP inside the
+frontend; TLS terminated by the PROXY64 edge (the origin only speaks HTTP inside the
 host). Coordinates are personal data — scope is self-hosted and private.
 
 ## Logging
@@ -1147,10 +1151,11 @@ is rotated.
 ## Technology
 
 - Quarkus 3.33.3.1, Java 25, H2 2.4.240.
-- Two chained Caddy2 instances: the edge proxy terminates HTTPS (Let's Encrypt) and
-  forwards plain HTTP to the origin Caddy, whose site blocks are written with an
-  explicit `http://` scheme and must stay that way. All responses (static + `/api`)
-  are sent with `Cache-Control: no-store` in every origin site block (DEV, PROD,
+- Two proxies are chained: the edge **PROXY64** (node64 module, separate VM) terminates
+  HTTPS (Let's Encrypt) and forwards plain HTTP to the homelab origin Caddy, whose site
+  blocks are written with an explicit `http://` scheme and must stay that way. All
+  responses (static + `/api`) are sent with `Cache-Control: no-store` in every origin
+  site block (DEV, PROD,
   `:8070` tunnel) — the browser HTTP cache is never used; `?v=` cache-busting query
   tokens remain as a safety net. The Workbox service worker's Cache Storage is
   independent of this header, so Network-First fallback caching works alongside
@@ -1174,7 +1179,7 @@ is rotated.
 | ID | Description | Status |
 |------|------|------|
 | TI-001 | Adopt Flyway for versioned, explicit schema migrations (Hibernate `update` → `none`; existing DBs baselined at v1) | Done (0.4.0) |
-| TI-002 | Add per-IP rate limiting at the Caddy edge (`mholt/caddy-ratelimit` plugin, custom `xcaddy` build) as the first line of defense against floods/DoS; the in-app per-user quotas (`quarkus.rate-limiter.*`) remain the per-user fair-use layer | Planned |
+| TI-002 | Add per-IP rate limiting at the edge (PROXY64's built-in visitor limits / CDN64, no custom Caddy plugin needed any more) as the first line of defense against floods/DoS; the in-app per-user quotas (`quarkus.rate-limiter.*`) remain the per-user fair-use layer | Planned |
 
 ---
 

@@ -42,7 +42,7 @@ Work in this section takes precedence over widening the checklist.
     (coordinates, addresses, timestamps, comments, photos) — show a "what will
     be visible" preview, make it revocable (regenerate/clear the token),
     rate-limit it, and let the photo endpoint accept the share token. The token
-    in the path lands in the Caddy access log; never log it at DEBUG.
+    in the path lands in the proxy access logs; never log it at DEBUG.
   - [ ] **R4c — community visibility (S)**: `visibility = 'community'` shows
     the trip to all logged-in users; a per-user ACL is overkill for this trusted
     small user base.
@@ -141,7 +141,7 @@ enforcement is in place; only the lifecycle is missing.
   302 to `https://www.locate-me.net/` but has no certificate, so TLS-first
   browsers show a certificate error on the bare domain. `www.locate-me.net` and
   `app.locate-me.net` are CNAMEs to `folger.home64.de` and carry a Let's
-  Encrypt cert from Caddy, so only the apex is affected. Fix: move the apex DNS
+  Encrypt cert from the PROXY64 edge, so only the apex is affected. Fix: move the apex DNS
   to the server (prefer IONOS ALIAS/ANAME/CNAME-flattening to
   `folger.home64.de`, which survives the dynamic IP; otherwise an A record to
   the current address) and add a `locate-me.net` block to the origin Caddyfile that
@@ -153,8 +153,17 @@ enforcement is in place; only the lifecycle is missing.
   Mind the two-proxy topology: the redirect block belongs on the **origin** Caddy
   (`http://locate-me.net { redir https://www.locate-me.net{uri} permanent }`, scheme
   deliberate), while the certificate for `locate-me.net` has to be issued on the
-  **edge** proxy — so the apex must resolve to the edge (ALIAS/ANAME preferred) or the
-  hoster must forward to `https://www…` itself. Only then consider HSTS — not before the
+  **PROXY64 edge** (add the host there; node64 manages Let's Encrypt) — so the apex must
+  resolve to the edge (ALIAS/ANAME preferred) or the hoster must forward to
+  `https://www…` itself. Only then consider HSTS — not before the
   apex cert is verified. All app/website links already use `www`, so this only
   affects people typing the bare domain.
-- [ ] Consider Caddy edge rate limiting (TI-002) before public auth traffic.
+- [ ] Consider edge rate limiting (TI-002) at the PROXY64 edge (its built-in visitor
+  limits / CDN64) before public auth traffic.
+- [ ] **Verify `X-Forwarded-For` after the edge migration (PROXY64 → origin Caddy →
+  Quarkus)**: the per-IP buckets (`share-page`, login/registration/demo in
+  `AuthRateLimits`) key on the client address resolved through
+  `quarkus.http.proxy.proxy-address-forwarding=true`. Confirm PROXY64 forwards the real
+  client address and that different devices do not collapse into one bucket (e.g. hit
+  `/s/<token>` 61 times from one device and verify another device still gets a 200); if
+  they do, inspect the forwarded chain and `quarkus.http.proxy.trusted-proxies`.

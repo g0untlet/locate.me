@@ -19,7 +19,7 @@ A personal geo-location tracking application: a mobile-first **Progressive Web A
 | Frontend | Vanilla JS (ES6 modules), HTML/CSS, no bundler |
 | Backend | Quarkus 3.33, Java 25, BCE architecture |
 | Database | H2 (file-based) |
-| Reverse Proxy | Two chained Caddy2 instances (edge proxy terminates TLS, origin Caddy serves `http://` site blocks) |
+| Reverse Proxy | Two chained proxies: edge **PROXY64** (node64, separate VM) terminates TLS, homelab **Caddy** (origin) serves `http://` site blocks |
 | Mapping | Leaflet.js + OpenStreetMap |
 | Weather | Open-Meteo API |
 | Places | Geoapify Places API |
@@ -61,7 +61,7 @@ mvn quarkus:dev
 
 ### Frontend
 
-The frontend is a static ES6 application with no build step. Serve `frontend/` with any static server — Caddy2 in production. Note that HTTPS is required for PWA installation.
+The frontend is a static ES6 application with no build step. Serve `frontend/` with any static server — the origin Caddy in production, behind the PROXY64 edge. Note that HTTPS is required for PWA installation.
 
 ## Testing
 
@@ -78,7 +78,7 @@ mvn clean verify
 ## Deployment
 
 - `deploy-frontend-dev.sh` / `deploy-backend-dev2.sh` deploy to the DEV server via rsync/SSH.
-- Two Caddy2 instances are chained: an **edge** proxy terminates TLS (Let's Encrypt) and forwards plain HTTP to the **origin** Caddy on the server, which serves the static files and reverse-proxies `/api` (and `/s` for share pages) to the backend. The origin's site blocks therefore keep an explicit `http://` scheme — do not remove it.
+- Two proxies are chained: the edge **PROXY64** (node64 module, Docker in a separate VM) terminates TLS (Let's Encrypt) and forwards plain HTTP to the homelab **origin** Caddy on the app server, which serves the static files and reverse-proxies `/api` (and `/s` for share pages) to the backend. The origin's site blocks therefore keep an explicit `http://` scheme — do not remove it.
 - Nothing is cached on clients: the origin Caddy sends `Cache-Control: no-store` on all responses.
 
 ### Quick API check
