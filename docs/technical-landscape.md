@@ -25,7 +25,7 @@ nearest-first. The functional scope is documented in
 | Migrations | Flyway (versioned SQL migrations, `quarkus-flyway`) |
 | Persistence | H2 2.4.240 (file-based prod, in-memory dev/test) |
 | Architecture | BCE (Boundary-Control-Entity) |
-| Reverse Proxy | Two chained Caddy2 instances, Debian Linux: an edge proxy terminates TLS (Let's Encrypt) and the origin Caddy (`http://` site blocks) serves the static files and proxies `/api` + `/s` to Quarkus |
+| Reverse Proxy | Two-proxy chain on the homelab: the edge is **PROXY64** (node64 module, Docker in a separate VM) and terminates TLS (Let's Encrypt); the origin Caddy (`http://` site blocks) serves the static files and proxies `/api` + `/s` to Quarkus |
 
 ---
 
@@ -34,10 +34,10 @@ nearest-first. The functional scope is documented in
 ## High-Level Architecture
 
 ```
-Browser (PWA) --HTTPS--> edge Caddy (TLS termination, Let's Encrypt certificates)
+Browser (PWA) --HTTPS--> PROXY64 edge (node64 module, separate VM; TLS termination, Let's Encrypt certificates)
                             │  HTTP
                             ▼
-                        origin Caddy (http:// site blocks on the server)
+                        origin Caddy (homelab; http:// site blocks on the server)
                             ├── /api*, /s*  --> Quarkus REST (Boundary /api)
                             └── /*          --> static PWA / website files
                                                 │
@@ -47,19 +47,23 @@ Browser (PWA) --HTTPS--> edge Caddy (TLS termination, Let's Encrypt certificates
                                           Browser --HTTPS--> OSM tile server (Leaflet map tiles)
 ```
 
-- **Two proxies in chain.** The edge proxy terminates TLS, holds the certificates and
-  answers plain HTTP with a 308 to HTTPS; it forwards every path unchanged (it needs no
-  per-feature rules). The origin Caddy on the server only speaks HTTP, so its site
-  addresses keep an explicit `http://` scheme — automatic HTTPS is deliberately off
-  there, because it cannot obtain a certificate for a name that is terminated in front.
-  Dropping the scheme would make the origin try to issue certificates and redirect on its
-  own, which breaks the chain. `caddy validate`/`reload` only affect the origin.
-- **Client addresses.** The edge sets `X-Forwarded-For`, the origin appends its immediate
-  peer, and Quarkus (`quarkus.http.proxy.proxy-address-forwarding=true`, trusted proxy =
-  localhost) uses the leftmost address. The per-address buckets — the public share page
-  (`share-page`, 60/min) and the authentication limits (`AuthRateLimits`) — depend on that
-  chain. The edge logs carry the real client IPs; the origin logs show the edge as the
-  client, which is why fail2ban reads the edge logs.
+- **Two proxies in chain.** The edge is **PROXY64** (a module of node64, running as
+  Docker in a separate VM on the homelab). It terminates TLS, holds the Let's Encrypt
+  certificates and answers plain HTTP with a 80→443 redirect; it forwards every path
+  unchanged (it needs no per-feature rules). The origin Caddy (homelab, unchanged) only
+  speaks HTTP, so its site addresses keep an explicit `http://` scheme — automatic HTTPS
+  is deliberately off there, because it cannot obtain a certificate for a name that is
+  terminated in front. Dropping the scheme would make the origin try to issue
+  certificates and redirect on its own, which breaks the chain. `caddy validate`/`reload`
+  only affect the origin; TLS certificates and edge blocks/list are managed in PROXY64.
+- **Client addresses.** The edge (PROXY64) sets `X-Forwarded-For`, the origin appends its
+  immediate peer, and Quarkus (`quarkus.http.proxy.proxy-address-forwarding=true`, trusted
+  proxy = localhost) uses the leftmost address. The per-address buckets — the public
+  share page (`share-page`, 60/min) and the authentication limits (`AuthRateLimits`) —
+  depend on that chain. The edge logs/blocking carry the real client IPs; the origin logs
+  show the edge as the client. fail2ban was retired with the migration: PROXY64's built-in
+  access lists and blocklists (incl. the Honeypot64 community list) replaced it. Verify
+  the forwarded address after edge changes (see the Ops todo item).
 - **Public URLs are HTTPS.** User-visible links must use the public HTTPS base even though
   the origin sees `http://`; configuration that builds URLs (e.g.
   `share.public-base-url` on DEV) therefore uses `https://…`.
@@ -111,10 +115,10 @@ Browser (PWA) --HTTPS--> edge Caddy (TLS termination, Let's Encrypt certificates
 | `js/config.js` | API base URL resolution (dev port vs. relative proxy paths) |
 | `js/auth.js` | Bearer-token session storage (`token`, `expiresAt`, `userId`); expired/malformed sessions and sessions of another identity are dropped |
 | `js/profile.js` | Cached account display name: `GET /users/me` once per launch when a session exists, stored per identity in `locate-me.profile` and only trusted for the active identity while its session exists, for the Locate greeting; cleared on identity change/session expiry and refreshed after login/claim/register |
-| `js/api.js` | Fetch wrappers for all REST endpoints; adds the bearer token, keeps `?userId=` as the service-worker cache key and turns a 401 into the session-expired event; the public auth endpoints never send a token; `apiCreateShare`/`apiDeleteShare` drive the share links |
+| `js/api.js` | Fetch wrappers for all REST endpoints; adds the bearer token, keeps `?userId=` as the service-worker cache key and turns a 401 into the session-expired event; the public auth endpoints never send a token; `apiCreateShare`/`apiDeleteShare` drive the share links; `apiUploadPhoto` (raw image body), `apiDeletePhoto` and `apiFetchPhoto` (returns a Blob) drive the position photos |
 | `js/state.js` | Central mutable state (maps, cached fix, history data) |
 | `js/utils.js` | Formatting helpers (relative/weekday dates — `formatRelativeDate(timestamp, savedLocalTime)` prefers the save location's wall-clock time and falls back to the timestamp in the viewer's timezone when absent; `localIsoDateTime` builds the client's `savedLocalTime`; address, weather text/icons, UV level, elevation, travel-time formatting + walk/bike/drive icons), `describeMoment` (the deterministic comma-joined "moment" sentence from a position's stored weather code, temperature, UV index and elevation — fragment keys only, no AI and no request), the shared place-detail renderer (`buildPlaceInfoRows` — phone/website/opening hours/wheelchair rows used by the saver card, the places-list accordion and the History card) plus `escapeHtml`, `shareLocation` (native share = localized `share.leadIn` + the short link, because the app's link preview already shows the place; clipboard fallback = `<address> — <moment>` + link), and compass helpers (`bearingDegrees`, `compassPoint`, `directionShort`, `directionName` — client-side port of the backend `Geoboxing`, localizes the 8-point direction; `arrowRotation`/`shortestPathRotation` for heading-relative arrow angles; `distanceMeters` haversine for the live-movement gate) |
-| `js/ui/` | Reusable UI: `status.js`, `badge.js`, `toast.js`, `map.js` (Leaflet wrapper), `world.js` (World page in the bottom navigation: own Leaflet instance, rounded city pins with escaped "City, Country" popups, localized country chips (`Intl.DisplayNames`, code-based grouping with cached-name/Unknown fallbacks), country filter + fit, loading/empty/error/login overlay, feature-flag nav visibility and login handling), `install.js` (PWA install banner / iOS hint), `compass.js` (shared device-heading source: `deviceorientation` + `deviceorientationabsolute` with tilt-compensated `computeYawDeg`, `subscribeHeading`/`getHeading`/`hasHeading`, `requestHeadingPermission` for the iOS motion-sensor gate), `release-notes.js` (once-per-version “What's new” dialog, awaited before the authentication gate; first-launch guard, the install banner no longer suppresses it) |
+| `js/ui/` | Reusable UI: `status.js`, `badge.js`, `toast.js`, `map.js` (Leaflet wrapper), `world.js` (World page in the bottom navigation: own Leaflet instance, rounded city pins with escaped "City, Country" popups, localized country chips (`Intl.DisplayNames`, code-based grouping with cached-name/Unknown fallbacks), country filter + fit, loading/empty/error/login overlay, feature-flag nav visibility and login handling), `install.js` (PWA install banner / iOS hint), `compass.js` (shared device-heading source: `deviceorientation` + `deviceorientationabsolute` with tilt-compensated `computeYawDeg`, `subscribeHeading`/`getHeading`/`hasHeading`, `requestHeadingPermission` for the iOS motion-sensor gate), `release-notes.js` (once-per-version “What's new” dialog, awaited before the authentication gate; first-launch guard, the install banner no longer suppresses it), `photo.js` (client-side photo compression — canvas downscale + JPEG, EXIF orientation applied and metadata dropped as a side effect, size loop under 2 MB — and the full-screen `<dialog>` photo viewer) |
 | `js/pages/` | Screens: `locate.js`, `history.js`, `settings.js`, `auth.js` (claim/login/register/demo gate; deps injected) |
 | `games/` | Hidden Arcade hub (`index.html`, `arcade.css`), linked from Settings → VERSION; cabinet cards for Breakout and Backgammon, theme handoff to the game pages |
 | `games/breakout/` | Standalone Breakout easter egg (`index.html`, `breakout.js`, `breakout.css`), linked from the Arcade hub; imports nothing from the app, reads `userId` / `locate-me.auth` directly and calls the game highscore endpoint (GET on start, POST on a new best) best-effort — dashes on failure — while keeping a local fallback high score |
@@ -182,8 +186,8 @@ Quarkus 3.33.3.1, Java 25, packaged as uber-jar (`locator-service-<version>-runn
 net.gauntlet.locate.me
 ├── RestApplication.java        @ApplicationPath("/api")
 ├── locator/                    positions feature (BCE)
-│   ├── boundary/   PositionsResource, DatabaseHealthCheck
-│   ├── control/    Positions, DistanceCalculator, GeocodingClient, WeatherClient
+│   ├── boundary/   PositionsResource, PositionPhotosResource, DatabaseHealthCheck
+│   ├── control/    Positions, Photos, DistanceCalculator, GeocodingClient, WeatherClient
 │   └── entity/     Position, PositionTag, WeatherCode, WeatherCodeConverter
 ├── aroundme/                   places-around-me feature (BCE)
 │   ├── boundary/   PlacesResource
@@ -307,7 +311,10 @@ documented in `functional-scope.md` §3.
 | GET | `/api/positions?userId=&lat=&lon=` | 200 list, newest first; optional `lat`/`lon` add response-only `distance` (km), `walkingTimeMinutes`, `bikingTimeMinutes`, `drivingTimeMinutes`; optional fields (`tag`, `comment`, `phone`, `website`, `openingHours`, `wheelchair`) appear only when stored |
 | POST | `/api/positions?userId=` | 201 + `Location`; persists client-provided data verbatim (no server-side geocoding/weather resolution), including the place-detail snapshot of an adopted place and the optional `savedLocalTime` (ISO local date-time; an implausible offset relative to `timestamp` is dropped with a warning) |
 | GET | `/api/positions/current?userId=&lat=&lon=` | 200 preview; geocoding + weather enrichment (current incl. response-only `isDay`, plus a `forecast` array of the next `weather.forecast-hours` future hours — current hour skipped; each slice `time`, `temperature`, `weatherCode`, `uvIndex`, `precipitationProbability`, `isDay`); not persisted |
-| DELETE | `/api/positions/{id}?userId=` | 204 |
+| DELETE | `/api/positions/{id}?userId=` | 204; also deletes the photo files |
+| POST | `/api/positions/{id}/photo?userId=` | 200 updated position JSON (`photoKey`); body is the raw image (`image/jpeg`/`png`); server decodes (header ≤ `photo.max-dimension`/`photo.max-pixels`, `ImageIO` without temp-file cache), rejects > `photo.max-dimension` (header check) and > `photo.max-upload-bytes` (413), scales to `photo.max-edge`, re-encodes JPEG and derives the `photo.thumb-edge` thumbnail; stores both files, deletes the previous pair; `404` foreign/unknown; `pwa-critical` |
+| DELETE | `/api/positions/{id}/photo?userId=` | 204 removes the photo files and clears `photoKey`; the position stays; `404` foreign/unknown; `pwa-critical` |
+| GET | `/api/positions/{id}/photo?userId=&thumb=` | 200 `image/jpeg` (full, or thumbnail with `thumb=true`), `Cache-Control: private, max-age=300`; owner-only (`404` otherwise / no photo); own `photo` bucket (60 reads / 30 s per user) so a scrolling history does not exhaust the JSON read budget |
 | GET | `/api/positions/stats?adminKey=` | 200 `{"total", "perUser":[{"userId", "locations"}, ...]}` — total stored positions plus per-user counts (`perUser` ordered by `userId`); requires `adminKey` == `admin.key` (env `ADMIN_KEY`), otherwise 401; **not** rate-limited |
 
 Common errors: 400 invalid/missing `userId` or body; 401 unknown user, migrated account without a token, or invalid/missing `adminKey` on `/stats`; 429 per-user rate limit exceeded (`pwa-critical`: writes/deletes) — `Retry-After` header + JSON body `{"error":"TOO_MANY_REQUESTS","status":429}`. With a valid token the `userId` query parameter is ignored, and `DELETE` only removes a position owned by the authenticated user.
@@ -330,10 +337,11 @@ Common errors: 400 invalid/missing `userId` or `lat`/`lon`; 401 unknown user or 
 
 | Method | Endpoint | Notes |
 |----------|----------|----------|
-| POST | `/api/shares?userId=` | 201 (200 when the source already has a link) `{"token", "kind", "sourceId"?, "url", "createdAt", "expiresAt"?}`; body `{"kind":"place","sourceId":<positionId>?,"payload":{"title","subtitle","lat","lon"}}`; validates kind (`place` only, `trip` reserved), title 1–200, subtitle ≤200, coordinates in range, payload ≤64 KB; `pwa-critical` |
+| POST | `/api/shares?userId=` | 201 (200 when the source already has a link) `{"token", "kind", "sourceId"?, "url", "createdAt", "expiresAt"?}`; body `{"kind":"place","sourceId":<positionId>?,"payload":{"title","subtitle","lat","lon"}}`; validates kind (`place` only, `trip` reserved), title 1–200, subtitle ≤200, coordinates in range, payload ≤64 KB; a non-null `sourceId` must exist and belong to the caller (400 otherwise); `pwa-critical` |
 | GET | `/api/shares?userId=` | 200 array of the same shape for the caller's active (non-expired) links, newest first; `pwa-standard` |
 | DELETE | `/api/shares/{token}?userId=` | 204 and the token stops rendering; 404 for an unknown token or one owned by another account; `pwa-critical` |
-| GET | `/s/{token}` | **Public HTML** (no auth; served as `/api/s/{token}` and exposed as `/s/{token}` by the proxy): server-rendered Qute page with per-place `og:*`/`twitter:*`, the brand card, an OSM embed and localized labels (`Accept-Language`, EN/DE/ES/FR); 404 for unknown **and** expired tokens; `noindex` + `X-Robots-Tag`, `Cache-Control: public, max-age=60`; rate-limited by client address (`share-page`, 60/min) |
+| GET | `/s/{token}` | **Public HTML** (no auth; served as `/api/s/{token}` and exposed as `/s/{token}` by the proxy): server-rendered Qute page with per-place `og:*`/`twitter:*`, the brand card or the position's photo, an OSM embed and localized labels (`Accept-Language`, EN/DE/ES/FR); 404 for unknown **and** expired tokens; `noindex` + `X-Robots-Tag`, `Cache-Control: public, max-age=60`; rate-limited by client address (`share-page`, 60/min) |
+| GET | `/s/{token}/photo?thumb=` | **Public** `image/jpeg` of the shared position's current photo (full or thumbnail); resolved via the share's `sourceId` → position → `photoKey`, `404` when there is no source/photo; `Cache-Control: public, max-age=60`; `share-page` bucket. The share page uses it as hero image and as `og:image`; without a photo it falls back to the brand card |
 
 The payload is a frozen snapshot: the page never reads the source row, so a link keeps rendering after the position is deleted. `share.public-base-url` is what the API returns as `url` and what the page uses for `og:url` (PROD `https://www.locate-me.net`).
 
@@ -418,6 +426,7 @@ Single table, no relationships.
 | `website` String | `website` | VARCHAR(512) | Snapshot of the adopted place's website |
 | `openingHours` String | `opening_hours` | VARCHAR(512) | Snapshot of the adopted place's opening hours |
 | `wheelchair` String | `wheelchair` | VARCHAR(64) | Snapshot of the adopted place's wheelchair access (`yes`/`no`/`limited`/…) |
+| `photoKey` String | `photo_key` | VARCHAR(36) | Nullable; random key of the compressed photo pair on disk (`<key>.jpg`, `<key>_thumb.jpg` in `photo.directory`). Server-managed only (never read from client JSON), replaced on each upload; rows of `V12` backfill nothing |
 
 The four place-detail columns are a **snapshot**, deliberately not a foreign key to
 `places`: that table is a cache that is upserted on every Geoapify fetch and may be
@@ -582,6 +591,9 @@ Since 0.4.0 the schema is managed by **Flyway** (`quarkus-flyway`); Hibernate ru
   - `V11__add_saved_local_time.sql` — nullable `positions.saved_local_time TIMESTAMP(6)`,
     the wall-clock time at the place when the position was saved (client-supplied);
     rows saved before it keep rendering in the viewer's timezone.
+  - `V12__add_photo_to_positions.sql` — nullable `positions.photo_key VARCHAR(36)`,
+    the key of the optional compressed photo pair; no data migration (existing rows
+    have no photo).
 - **Existing databases** (DEV/PROD, already populated): on the first 0.4.0 start Flyway
   baselines them at version 1 (`quarkus.flyway.baseline-on-migrate=true`,
   `quarkus.flyway.baseline-version=1`). `V1__baseline.sql` is skipped and existing data is
@@ -635,7 +647,7 @@ ordering prefix).
 
 | Interface | Protocol | Purpose |
 |------------|------------|------------|
-| REST API | HTTP/JSON | Frontend → Quarkus (via Caddy2) |
+| REST API | HTTP/JSON | Frontend → Quarkus (via PROXY64 edge + origin Caddy) |
 | Health endpoints | HTTP | Monitoring `/q/health/*` |
 
 ## Outgoing
@@ -905,7 +917,7 @@ the backend from request flooding (e.g. a misbehaving client or a scripted attac
   the Geoapify and Nominatim call paths, while `ExternalApiRateLimitsTest` covers all
   three global buckets directly.
 - **Limitation / follow-up** — per-user quotas do not stop distributed floods or
-  connection-level DoS; per-IP rate limiting at the Caddy edge is the intended next
+  connection-level DoS; per-IP rate limiting at the PROXY64 edge is the intended next
   step (see Planned Technical Improvements).
 
 ## Session Management
@@ -915,7 +927,7 @@ Stateless REST; no sessions.
 ## Data Protection
 
 Parameterized JPQL only; database never exposed to clients; no secrets in the
-frontend; TLS terminated by the edge Caddy (the origin only speaks HTTP inside the
+frontend; TLS terminated by the PROXY64 edge (the origin only speaks HTTP inside the
 host). Coordinates are personal data — scope is self-hosted and private.
 
 ## Logging
@@ -1091,6 +1103,13 @@ is rotated.
 | `share.public-base-url` | Absolute base the API returns as the share URL and the page uses for `og:url`; PROD `https://www.locate-me.net`, `%dev` `http://localhost:8090/api`, `%test` `http://localhost:8081/api`; overridable via `SHARE_PUBLIC_BASE_URL` |
 | `share.og-image-url` | Absolute URL of the 1200×630 brand card used as `og:image`/`twitter:image` (overridable via `SHARE_OG_IMAGE_URL`) |
 | `share.app-url` | Install/app target linked from the public share page (overridable via `SHARE_APP_URL`) |
+| `quarkus.rate-limiter.buckets.photo.*` | Photo read bucket: `limits[0].permitted-uses=60`, `limits[0].period=30s`, `identity-resolver` (`security.UserIdIdentityResolver`), `shared=true`; keeps thumbnails off the 10-reading `pwa-standard` budget |
+| `photo.directory` | Directory for the stored photo pairs (`<key>.jpg` + `<key>_thumb.jpg`), default `./data/photos`; `%test` `target/test-photos`; overridable via `PHOTO_DIRECTORY`. Must be included in the backups |
+| `photo.max-upload-bytes` | Upload cap in bytes (default 2 MB, `%test` 200000); larger bodies answer 413; overridable via `PHOTO_MAX_UPLOAD_BYTES` |
+| `photo.max-dimension` | Header dimension limit checked before decoding (default 4096 px per side) |
+| `photo.max-pixels` | Header pixel-area cap checked before decoding (default 12,000,000 px) — a small compressed image cannot expand into an unbounded pixel buffer (decompression-bomb protection) |
+| `photo.max-edge`, `photo.thumb-edge` | Stored long edge (default 1600 px) and thumbnail long edge (default 400 px) |
+| `quarkus.http.limits.max-body-size` | `3M` — transport-level body backstop above the 2 MB photo cap, so oversized bodies are refused before they are buffered (instead of the 10 MB Quarkus default) |
 | `%dev.quarkus.http.port=8090` | DEV port |
 | `quarkus.log.*` | Console DEBUG for project package |
 
@@ -1103,8 +1122,8 @@ is rotated.
 | Test Type | Scope |
 |------------|------------|
 | Architecture (ArchUnit) | `BceArchitectureTest` — enforces the BCE rules during unit tests (Surefire): component/layer package structure, boundary/control/entity membership, dependency direction (no control→boundary, no entity→boundary/control), `EntityManager` only in controls, `@Transactional` only in boundary, JAX-RS boundary methods return `Response`, no constructor injection, REST clients end with `Client`, no prohibited class suffixes. Documented exceptions: `DatabaseHealthCheck` (health check in boundary), `SystemInfo` (`@ApplicationScoped` control), `security` infra package, static-util/REST-client interfaces in control |
-| Integration tests (IT) | REST + persistence + enrichment on in-memory H2 (`PositionsResourceIT`, incl. `createWithTagAndComment` and `createWithInvalidTag`; `PlacesResourceIT` — cache hit/miss, distance sorting, dedup, unnamed-place filtering, language). Authentication (`AuthRegistrationIT`, `AuthLoginIT`, `AuthClaimIT`, `JwtAuthorizationIT`, `UsersMeIT`, `UsersAdminIT`, `DemoUserIT`, `AuthRateLimitIT`, `PositionsJwtIT`) covers registration/duplicates, the generic 401 + cooldown, legacy claim and its effect on the old query-parameter path, token validation/disabled accounts, self-service fields/password/recovery email, admin CRUD + last-admin guard, the demo policy, the auth buckets and token-vs-query identity resolution; the pre-existing positions/places suites double as the regression proof that the legacy fallback still works. Sharing: `SharesResourceIT` covers create/reuse, the rendered public page incl. the preview tags, revocation, owner-only revoke and payload validation |
-| Unit tests | `DistanceCalculatorTest`, `GeoboxingTest`, `ClientLanguageTest`, `UserIdsTest`, `EmailsTest`, `PasswordsTest`, `LegacyUsersTest`, `UserTest`, `LogValuesTest`, `ShareLinksTest` (token format/uniqueness, payload round-trip, validation, expiry), `SharePagesTest` (labels, locale-independent URLs) |
+| Integration tests (IT) | REST + persistence + enrichment on in-memory H2 (`PositionsResourceIT`, incl. `createWithTagAndComment` and `createWithInvalidTag`; `PlacesResourceIT` — cache hit/miss, distance sorting, dedup, unnamed-place filtering, language). Authentication (`AuthRegistrationIT`, `AuthLoginIT`, `AuthClaimIT`, `JwtAuthorizationIT`, `UsersMeIT`, `UsersAdminIT`, `DemoUserIT`, `AuthRateLimitIT`, `PositionsJwtIT`) covers registration/duplicates, the generic 401 + cooldown, legacy claim and its effect on the old query-parameter path, token validation/disabled accounts, self-service fields/password/recovery email, admin CRUD + last-admin guard, the demo policy, the auth buckets and token-vs-query identity resolution; the pre-existing positions/places suites double as the regression proof that the legacy fallback still works. Sharing: `SharesResourceIT` covers create/reuse, the rendered public page incl. the preview tags, revocation, owner-only revoke and payload validation. Photos: `PositionPhotosResourceIT` covers upload + authorisation, full/thumbnail serving, replace, 413/400, foreign access and file cleanup on delete; `SharesResourceIT` also proves the shared page shows the photo and falls back after removal |
+| Unit tests | `DistanceCalculatorTest`, `GeoboxingTest`, `ClientLanguageTest`, `UserIdsTest`, `EmailsTest`, `PasswordsTest`, `LegacyUsersTest`, `UserTest`, `LogValuesTest`, `ShareLinksTest` (token format/uniqueness, payload round-trip, validation, expiry), `SharePagesTest` (labels, locale-independent URLs), `PhotosTest` (JPEG re-encode and scaling, thumbnail, non-image/size/dimension rejection, file delete) |
 | System tests (`backend-st`) | Run against a live backend on 8090 (`PositionsSystemIT` + `PositionsResourceClient`) |
 | Manual E2E | Real devices/browsers against DEV (Android Chrome/Brave, iOS Safari) |
 
@@ -1132,10 +1151,11 @@ is rotated.
 ## Technology
 
 - Quarkus 3.33.3.1, Java 25, H2 2.4.240.
-- Two chained Caddy2 instances: the edge proxy terminates HTTPS (Let's Encrypt) and
-  forwards plain HTTP to the origin Caddy, whose site blocks are written with an
-  explicit `http://` scheme and must stay that way. All responses (static + `/api`)
-  are sent with `Cache-Control: no-store` in every origin site block (DEV, PROD,
+- Two proxies are chained: the edge **PROXY64** (node64 module, separate VM) terminates
+  HTTPS (Let's Encrypt) and forwards plain HTTP to the homelab origin Caddy, whose site
+  blocks are written with an explicit `http://` scheme and must stay that way. All
+  responses (static + `/api`) are sent with `Cache-Control: no-store` in every origin
+  site block (DEV, PROD,
   `:8070` tunnel) — the browser HTTP cache is never used; `?v=` cache-busting query
   tokens remain as a safety net. The Workbox service worker's Cache Storage is
   independent of this header, so Network-First fallback caching works alongside
@@ -1159,7 +1179,7 @@ is rotated.
 | ID | Description | Status |
 |------|------|------|
 | TI-001 | Adopt Flyway for versioned, explicit schema migrations (Hibernate `update` → `none`; existing DBs baselined at v1) | Done (0.4.0) |
-| TI-002 | Add per-IP rate limiting at the Caddy edge (`mholt/caddy-ratelimit` plugin, custom `xcaddy` build) as the first line of defense against floods/DoS; the in-app per-user quotas (`quarkus.rate-limiter.*`) remain the per-user fair-use layer | Planned |
+| TI-002 | Add per-IP rate limiting at the edge (PROXY64's built-in visitor limits / CDN64, no custom Caddy plugin needed any more) as the first line of defense against floods/DoS; the in-app per-user quotas (`quarkus.rate-limiter.*`) remain the per-user fair-use layer | Planned |
 
 ---
 

@@ -137,6 +137,14 @@ public class Position {
     @Column(length = 64)
     String wheelchair;
 
+    // Random key of the optional compressed photo pair on disk (<key>.jpg and
+    // <key>_thumb.jpg). Server-managed: never read from client JSON, so a
+    // client cannot point a position at a key it does not own; a new upload
+    // always issues a new key.
+    @Size(max = 36)
+    @Column(name = "photo_key", length = 36)
+    String photoKey;
+
     public Position() {
     }
 
@@ -374,6 +382,15 @@ public class Position {
         return this;
     }
 
+    public String photoKey() {
+        return this.photoKey;
+    }
+
+    public Position photoKey(String photoKey) {
+        this.photoKey = photoKey;
+        return this;
+    }
+
     public JsonObject toJSON() {
         JsonObjectBuilder builder = Json.createObjectBuilder();
         if (this.id != null) {
@@ -459,6 +476,9 @@ public class Position {
         }
         if (this.wheelchair != null) {
             builder.add("wheelchair", this.wheelchair);
+        }
+        if (this.photoKey != null) {
+            builder.add("photoKey", this.photoKey);
         }
 
         return builder.build();

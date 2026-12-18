@@ -17,26 +17,13 @@ any time.
 Why: the app currently competes on Google Maps' feature axis (save a place,
 weather, POIs, distance), where it cannot win. These slices move it onto the
 axis Google cannot copy — *your* places, *your* moment, *your* server — and
-each one is independently shippable. R1 (the moment sentence) and R2 (local save
-time) shipped with 0.6.0; order for the rest: **R3 → R4**.
+each one is independently shippable. R1 (the moment sentence), R2 (local save
+time) and R3 (photo per moment) shipped with 0.6.0; next: **R4**.
 
 Guardrail: every Google-parity feature (more weather widgets, more POI filters)
 dilutes the differentiator and re-invites "I can do that with Google Maps too".
 Work in this section takes precedence over widening the checklist.
 
-- [ ] **R3 — photo per moment (backend + frontend, M; `V13__…`)**: one optional
-  photo per position. A single `<input type="file" accept="image/*">` covers
-  camera *and* gallery — no `capture` attribute, no media permissions. Compress
-  on the client (canvas downscale ~1600 px, JPEG q0.8) plus a ~400 px thumbnail;
-  canvas re-encoding strips EXIF deliberately, embedded GPS would contradict the
-  privacy claim. Store files on disk in a configurable directory
-  (`data/photos/` + path columns), not H2 BLOBs, and add the directory to the
-  backup routine; validate server-side (MIME, size cap, decode). Delete paths:
-  position delete → photo, explicit "remove photo" (keep the moment), account
-  wipe. Serve through an authorized endpoint — `<img>` cannot send the bearer
-  header, so fetch via `authorizedFetch` → `blob:` URL with
-  `IntersectionObserver` lazy loading; design the check to also accept a share
-  token later (R4b). One photo per position in v1; no gallery.
 - [ ] **R4 — trip recap (backend + frontend, M/L; `V14__…`)**: group saved
   positions into a named trip ("Hawaii"). `trips` (id, user_id, name,
   created_at, nullable start/end, visibility, nullable share_token) plus
@@ -55,7 +42,7 @@ Work in this section takes precedence over widening the checklist.
     (coordinates, addresses, timestamps, comments, photos) — show a "what will
     be visible" preview, make it revocable (regenerate/clear the token),
     rate-limit it, and let the photo endpoint accept the share token. The token
-    in the path lands in the Caddy access log; never log it at DEBUG.
+    in the path lands in the proxy access logs; never log it at DEBUG.
   - [ ] **R4c — community visibility (S)**: `visibility = 'community'` shows
     the trip to all logged-in users; a per-user ACL is overkill for this trusted
     small user base.
@@ -81,9 +68,9 @@ Work in this section takes precedence over widening the checklist.
 
 ## Backend
 
-- [ ] **Slice 4 — email-based password reset**: `V12__create_password_reset_tokens`
+- [ ] **Slice 4 — email-based password reset**: `V13__create_password_reset_tokens`
   (`V8` is the places country code, `V9` its backfill, `V10` the share links,
-  `V11` the saved local time),
+  `V11` the saved local time, `V12` the photo key),
   hashed single-use tokens with a 30-minute expiry, `quarkus-mailer` SMTP
   delivery, implement `/auth/password-reset/*`, frontend reset page. Until this
   ships, the only recovery is the admin reset, which creates a password the
@@ -154,7 +141,7 @@ enforcement is in place; only the lifecycle is missing.
   302 to `https://www.locate-me.net/` but has no certificate, so TLS-first
   browsers show a certificate error on the bare domain. `www.locate-me.net` and
   `app.locate-me.net` are CNAMEs to `folger.home64.de` and carry a Let's
-  Encrypt cert from Caddy, so only the apex is affected. Fix: move the apex DNS
+  Encrypt cert from the PROXY64 edge, so only the apex is affected. Fix: move the apex DNS
   to the server (prefer IONOS ALIAS/ANAME/CNAME-flattening to
   `folger.home64.de`, which survives the dynamic IP; otherwise an A record to
   the current address) and add a `locate-me.net` block to the origin Caddyfile that
@@ -166,8 +153,17 @@ enforcement is in place; only the lifecycle is missing.
   Mind the two-proxy topology: the redirect block belongs on the **origin** Caddy
   (`http://locate-me.net { redir https://www.locate-me.net{uri} permanent }`, scheme
   deliberate), while the certificate for `locate-me.net` has to be issued on the
-  **edge** proxy — so the apex must resolve to the edge (ALIAS/ANAME preferred) or the
-  hoster must forward to `https://www…` itself. Only then consider HSTS — not before the
+  **PROXY64 edge** (add the host there; node64 manages Let's Encrypt) — so the apex must
+  resolve to the edge (ALIAS/ANAME preferred) or the hoster must forward to
+  `https://www…` itself. Only then consider HSTS — not before the
   apex cert is verified. All app/website links already use `www`, so this only
   affects people typing the bare domain.
-- [ ] Consider Caddy edge rate limiting (TI-002) before public auth traffic.
+- [ ] Consider edge rate limiting (TI-002) at the PROXY64 edge (its built-in visitor
+  limits / CDN64) before public auth traffic.
+- [ ] **Verify `X-Forwarded-For` after the edge migration (PROXY64 → origin Caddy →
+  Quarkus)**: the per-IP buckets (`share-page`, login/registration/demo in
+  `AuthRateLimits`) key on the client address resolved through
+  `quarkus.http.proxy.proxy-address-forwarding=true`. Confirm PROXY64 forwards the real
+  client address and that different devices do not collapse into one bucket (e.g. hit
+  `/s/<token>` 61 times from one device and verify another device still gets a 200); if
+  they do, inspect the forwarded chain and `quarkus.http.proxy.trusted-proxies`.

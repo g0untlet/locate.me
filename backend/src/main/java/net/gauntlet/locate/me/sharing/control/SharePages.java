@@ -22,34 +22,37 @@ public class SharePages {
             String privacy, String mapTitle) {
     }
 
+    // The two action labels are brand names and stay untranslated: they must sit
+    // side by side on a 320 px phone, and the long "Open in Google Maps" forms
+    // wrapped onto separate rows.
     static final Labels ENGLISH = new Labels(
             "A place shared via locate.me",
-            "Open in Google Maps",
-            "Open locate.me",
+            "Google Maps",
+            "locate.me",
             "locate.me — your places, always within reach.",
             "The place is read from this link only — nothing about it is stored on the server.",
             "Map");
 
     static final Labels GERMAN = new Labels(
             "Ein Ort, geteilt über locate.me",
-            "In Google Maps öffnen",
-            "locate.me öffnen",
+            "Google Maps",
+            "locate.me",
             "locate.me — deine Orte, immer in Reichweite.",
             "Der Ort steckt nur in diesem Link — auf dem Server wird nichts dazu gespeichert.",
             "Karte");
 
     static final Labels SPANISH = new Labels(
             "Un lugar compartido con locate.me",
-            "Abrir en Google Maps",
-            "Abrir locate.me",
+            "Google Maps",
+            "locate.me",
             "locate.me — tus lugares, siempre a tu alcance.",
             "El lugar solo está en este enlace: en el servidor no se guarda nada sobre él.",
             "Mapa");
 
     static final Labels FRENCH = new Labels(
             "Un lieu partagé avec locate.me",
-            "Ouvrir dans Google Maps",
-            "Ouvrir locate.me",
+            "Google Maps",
+            "locate.me",
             "locate.me — vos lieux, toujours à portée de main.",
             "Le lieu n’existe que dans ce lien — rien n’est enregistré à son sujet sur le serveur.",
             "Carte");

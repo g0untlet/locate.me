@@ -1,8 +1,9 @@
-import { apiGetCurrentPosition, apiGetPlaces, apiPostPosition, apiCreateShare } from '../api.js';
+import { apiGetCurrentPosition, apiGetPlaces, apiPostPosition, apiCreateShare, apiUploadPhoto } from '../api.js';
 import { getCachedLocatePosition, setCachedLocatePosition, getLastKnownFix, setLastKnownFix } from '../state.js';
 import { showLocateMap, showLocateSavedMap } from '../ui/map.js';
 import { showError } from '../ui/status.js';
 import { showToast } from '../ui/toast.js';
+import { compressPhoto } from '../ui/photo.js';
 import {
     subscribeHeading,
     startHeadingSource,
@@ -215,9 +216,11 @@ function updateSaveOptionsSummary() {
 
 function resetSaveOptions() {
     const { block, chips, comment, counter } = getSaveOptionsElements();
+    clearPendingPhoto();
     if (!block) return;
     block.classList.add('hidden');
     setSaveOptionsExpanded(false);
+    setPhotoExpanded(false);
     if (chips) {
         chips.querySelectorAll('.tag-chip--selected').forEach(c => c.classList.remove('tag-chip--selected'));
     }
@@ -1322,26 +1325,45 @@ function fetchCurrentPosition(position, { getActiveUserId, checkBackendStatus },
 function sendPositionToBackend(payload, { getActiveUserId, checkBackendStatus, silentBadgeSync }) {
     const statusText = document.getElementById('status');
     statusText.innerText = t('locate.sending');
+    const photo = pendingPhoto;
 
     apiPostPosition(getActiveUserId(), payload)
         .then(data => {
-            showSavedCard(data);
-            hideViews();
-            showView('saved');
-            showLocateSavedMap(data.latitude, data.longitude);
+            const showSaved = (savedData) => {
+                showSavedCard(savedData);
+                setSavedPhoto(savedData, photo);
+                hideViews();
+                showView('saved');
+                showLocateSavedMap(savedData.latitude, savedData.longitude);
 
-            resetSaveOptions();
-            // Preview bewusst NICHT verwerfen: der "Back"-Button der Saved-
-            // Ansicht kehrt in den Chooser zurück (Weiter/Save erneut möglich).
-            selectedPlace = null;
-            setFallbackBanner(false);
-            document.getElementById('btn-fetch-location').textContent = t('locate.fetchLocation');
+                resetSaveOptions();
+                // Preview bewusst NICHT verwerfen: der "Back"-Button der Saved-
+                // Ansicht kehrt in den Chooser zurück (Weiter/Save erneut möglich).
+                selectedPlace = null;
+                setFallbackBanner(false);
+                document.getElementById('btn-fetch-location').textContent = t('locate.fetchLocation');
 
-            statusText.innerText = t('locate.saved');
-            statusText.className = "status-success";
+                statusText.innerText = t('locate.saved');
+                statusText.className = "status-success";
 
-            silentBadgeSync(getActiveUserId());
-            checkBackendStatus();
+                silentBadgeSync(getActiveUserId());
+                checkBackendStatus();
+            };
+
+            if (!photo) {
+                showSaved(data);
+                return;
+            }
+            // The position is already saved: a failed photo upload must not roll
+            // it back, so the confirmation still appears and a toast reports it.
+            return apiUploadPhoto(getActiveUserId(), data.id, photo)
+                .then(updated => showSaved(updated))
+                .catch(err => {
+                    console.error('Photo upload failed:', err);
+                    showSaved(data);
+                    const key = err && err.status === 413 ? 'errors.photoTooLarge' : 'errors.photoFailed';
+                    showToast(t(key), 'offline');
+                });
         })
         .catch(err => {
             if (err && err.status === 429) {
@@ -1398,6 +1420,128 @@ function applyPlaceDetails(payload, place) {
             delete payload[key];
         }
     });
+}
+
+/* ==========================================================================
+   Internal: Saver photo (R3)
+
+   One optional photo per moment: picked in the saver, compressed in the browser
+   and uploaded right after the position is saved. Only in-memory state; the
+   picker resets with the save options and on a language reset.
+   ========================================================================== */
+let pendingPhoto = null;
+let pendingPhotoUrl = null;
+let savedPhotoObjectUrl = null;
+
+function updatePhotoPickerUi() {
+    const empty = document.getElementById('saver-photo-empty');
+    const preview = document.getElementById('saver-photo-preview');
+    const img = document.getElementById('saver-photo-img');
+    if (!empty || !preview || !img) return;
+    if (pendingPhoto && pendingPhotoUrl) {
+        img.src = pendingPhotoUrl;
+        empty.classList.add('hidden');
+        preview.classList.remove('hidden');
+    } else {
+        img.removeAttribute('src');
+        empty.classList.remove('hidden');
+        preview.classList.add('hidden');
+    }
+    updatePhotoSummary();
+}
+
+/* Photo accordion (same disclosure pattern as Tag & Comment above it):
+   collapsed by default so the save step stays quiet, the header summary
+   reports a staged photo while collapsed. */
+function getPhotoElements() {
+    return {
+        section: document.getElementById('saver-photo'),
+        toggle: document.getElementById('saver-photo-toggle'),
+        summary: document.getElementById('saver-photo-summary')
+    };
+}
+
+function setPhotoExpanded(expanded) {
+    const { section, toggle } = getPhotoElements();
+    if (!section) return;
+    section.classList.toggle('expanded', expanded);
+    if (toggle) toggle.setAttribute('aria-expanded', expanded ? 'true' : 'false');
+}
+
+function updatePhotoSummary() {
+    const { summary } = getPhotoElements();
+    if (!summary) return;
+    const attached = Boolean(pendingPhoto && pendingPhotoUrl);
+    summary.textContent = attached ? t('photo.attached') : '';
+    summary.classList.toggle('hidden', !attached);
+}
+
+function clearPendingPhoto() {
+    if (pendingPhotoUrl) URL.revokeObjectURL(pendingPhotoUrl);
+    pendingPhoto = null;
+    pendingPhotoUrl = null;
+    updatePhotoPickerUi();
+}
+
+function clearSavedPhoto() {
+    if (savedPhotoObjectUrl) URL.revokeObjectURL(savedPhotoObjectUrl);
+    savedPhotoObjectUrl = null;
+    const block = document.getElementById('saved-photo');
+    const img = document.getElementById('saved-photo-img');
+    if (img) img.removeAttribute('src');
+    if (block) block.classList.add('hidden');
+}
+
+function setSavedPhoto(data, blob) {
+    clearSavedPhoto();
+    const block = document.getElementById('saved-photo');
+    const img = document.getElementById('saved-photo-img');
+    if (!block || !img) return;
+    if (!data || !data.photoKey || !blob) return;
+    savedPhotoObjectUrl = URL.createObjectURL(blob);
+    img.src = savedPhotoObjectUrl;
+    block.classList.remove('hidden');
+}
+
+function initPhotoPicker() {
+    const input = document.getElementById('saver-photo-input');
+    const toggle = document.getElementById('saver-photo-toggle');
+    const cameraBtn = document.getElementById('btn-saver-photo-camera');
+    const chooseBtn = document.getElementById('btn-saver-photo-choose');
+    const removeBtn = document.getElementById('btn-saver-photo-remove');
+    if (!input) return;
+    if (toggle) {
+        toggle.addEventListener('click', () => {
+            const { section } = getPhotoElements();
+            setPhotoExpanded(!(section && section.classList.contains('expanded')));
+        });
+    }
+    // `capture` switches the same file input to the camera; without it the
+    // normal chooser (gallery/files) opens. Desktop browsers ignore it.
+    const pick = (useCamera) => {
+        if (useCamera) input.setAttribute('capture', 'environment');
+        else input.removeAttribute('capture');
+        input.click();
+    };
+    if (cameraBtn) cameraBtn.addEventListener('click', () => pick(true));
+    if (chooseBtn) chooseBtn.addEventListener('click', () => pick(false));
+    input.addEventListener('change', () => {
+        const file = input.files && input.files[0];
+        input.value = '';
+        if (!file) return;
+        compressPhoto(file)
+            .then(blob => {
+                clearPendingPhoto();
+                pendingPhoto = blob;
+                pendingPhotoUrl = URL.createObjectURL(blob);
+                updatePhotoPickerUi();
+            })
+            .catch(err => {
+                console.error('Photo processing failed:', err);
+                showError(t('errors.photoFailed'));
+            });
+    });
+    if (removeBtn) removeBtn.addEventListener('click', clearPendingPhoto);
 }
 
 /* ==========================================================================
@@ -1494,6 +1638,7 @@ function handleContinue() {
     renderPlaceInfo(selectedPlace);
 
     showSaveOptions();
+    setPhotoExpanded(false);
     showView('saver');
     // Preview the point that will be saved: the chosen place when one is
     // adopted, otherwise the GPS fix.
@@ -1509,6 +1654,7 @@ function handleContinue() {
 export function initLocatePage(deps) {
 
     initSaveOptions();
+    initPhotoPicker();
     // Android/Brave/Desktop sofort (ohne Permission) auf Sensor-Events hören;
     // iOS startet über die Permission im Fetch-Tap weiter unten.
     initCompass();
@@ -1648,6 +1794,7 @@ export function resetLocatePage() {
     renderForecast(null);
     renderPlaceInfo(null);
     resetSaveOptions();
+    clearSavedPhoto();
 
     showReadyGreeting();
 

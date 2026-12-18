@@ -11,8 +11,8 @@ GitHub: https://github.com/g0untlet/locate.me
 | Architecture | BCE (Boundry, Control, Entity) (~20 classes), separate skill available |
 | Frontend | Vanilla JS, ES6 modules, HTML/CSS, no bundler, separate skill available |
 | Website | Static trilingual (EN/DE/ES) marketing/install site, Vanilla HTML/CSS/JS, separate skill available |
-| Reverse Proxy | Two chained Caddy2 instances on Debian Linux: an **edge proxy** terminates HTTPS and holds the Let's Encrypt certificates; the **origin Caddy** (Docker) runs `http://` site blocks, serves the static frontend/website and proxies `/api` + `/s` to Quarkus. Never drop the `http://` scheme from the origin blocks |
-| Protection | fail2ban watches the **edge** proxy logs (they carry the real client IPs) and jails unwanted addresses to prevent DoS attacks |
+| Reverse Proxy | Two-proxy chain on the homelab: the **edge** is **PROXY64** (module of node64, Docker in a separate VM) — terminates HTTPS and holds the Let's Encrypt certificates; the **origin Caddy** (homelab, unchanged) runs `http://` site blocks, serves the static frontend/website and proxies `/api` + `/s` to Quarkus. Never drop the `http://` scheme from the origin blocks |
+| Protection | PROXY64's built-in blocking (access lists, blocklists, Honeypot64 community list) replaced fail2ban when the edge moved off Caddy |
 | Clients | Android Chrome PWA, Android Brave, iOS Safari PWA |
 | Mapping | Leaflet.js + OpenStreetMap/Nominatim |
 | Weather | Open-Meteo API |

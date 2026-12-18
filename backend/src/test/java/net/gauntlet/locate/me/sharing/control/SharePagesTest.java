@@ -12,13 +12,21 @@ class SharePagesTest {
     final SharePages sharePages = new SharePages();
 
     @Test
-    void labelsFollowTheRecipientLanguageAndFallBackToEnglish() {
-        assertThat(this.sharePages.labels("de").openMaps()).isEqualTo("In Google Maps öffnen");
-        assertThat(this.sharePages.labels("es").openMaps()).isEqualTo("Abrir en Google Maps");
-        assertThat(this.sharePages.labels("fr").openMaps()).isEqualTo("Ouvrir dans Google Maps");
-        assertThat(this.sharePages.labels("en").openMaps()).isEqualTo("Open in Google Maps");
-        assertThat(this.sharePages.labels("pt").openMaps()).isEqualTo("Open in Google Maps");
-        assertThat(this.sharePages.labels(null).openMaps()).isEqualTo("Open in Google Maps");
+    void actionLabelsAreBrandNamesWhileCopyFollowsTheLanguage() {
+        // The two action buttons stay "Google Maps" / "locate.me" in every
+        // language so they fit side by side on a narrow phone; the rest of the
+        // page copy follows the recipient's language with an English fallback.
+        for (String language : new String[]{"en", "de", "es", "fr", "pt", null}) {
+            SharePages.Labels labels = this.sharePages.labels(language);
+            assertThat(labels.openMaps()).isEqualTo("Google Maps");
+            assertThat(labels.openApp()).isEqualTo("locate.me");
+        }
+        assertThat(this.sharePages.labels("de").eyebrow()).isEqualTo("Ein Ort, geteilt über locate.me");
+        assertThat(this.sharePages.labels("es").eyebrow()).isEqualTo("Un lugar compartido con locate.me");
+        assertThat(this.sharePages.labels("fr").eyebrow()).isEqualTo("Un lieu partagé avec locate.me");
+        assertThat(this.sharePages.labels("en").eyebrow()).isEqualTo("A place shared via locate.me");
+        assertThat(this.sharePages.labels("pt").eyebrow()).isEqualTo("A place shared via locate.me");
+        assertThat(this.sharePages.labels(null).eyebrow()).isEqualTo("A place shared via locate.me");
     }
 
     @Test

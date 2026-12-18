@@ -269,6 +269,68 @@ export async function apiDeleteShare(userId, token) {
 }
 
 /* ==========================================================================
+   POST /api/positions/{id}/photo
+   Uploads (or replaces) the compressed photo. The body is the JPEG blob itself
+   (no multipart), so the size limit is checked on the raw bytes by the server.
+   ========================================================================== */
+export async function apiUploadPhoto(userId, id, blob) {
+    const response = await authorizedFetch(
+        `${API_BASE_URL}${API_PATH}/positions/${id}/photo?userId=${encodeURIComponent(userId)}`,
+        {
+            method: 'POST',
+            headers: { 'Content-Type': blob.type || 'image/jpeg' },
+            body: blob
+        }
+    );
+    if (response.status === 429) throw tooManyRequestsError(response);
+    if (response.status === 413) {
+        const error = new Error(t('errors.photoTooLarge'));
+        error.status = 413;
+        throw error;
+    }
+    if (!response.ok) {
+        const error = new Error(`Server returned status ${response.status}`);
+        error.status = response.status;
+        throw error;
+    }
+    return response.json();
+}
+
+/* ==========================================================================
+   DELETE /api/positions/{id}/photo – removes the photo, keeps the position.
+   ========================================================================== */
+export async function apiDeletePhoto(userId, id) {
+    const response = await authorizedFetch(
+        `${API_BASE_URL}${API_PATH}/positions/${id}/photo?userId=${encodeURIComponent(userId)}`,
+        { method: 'DELETE' }
+    );
+    if (response.status === 429) throw tooManyRequestsError(response);
+    if (!response.ok && response.status !== 404) {
+        const error = new Error(`Server returned status ${response.status}`);
+        error.status = response.status;
+        throw error;
+    }
+}
+
+/* ==========================================================================
+   GET /api/positions/{id}/photo – returns the image as a Blob.
+   The <img> tag cannot send the Authorization header, so the caller turns the
+   blob into an object URL (and revokes it when the card goes away).
+   ========================================================================== */
+export async function apiFetchPhoto(userId, id, { thumb = false } = {}) {
+    const response = await authorizedFetch(
+        `${API_BASE_URL}${API_PATH}/positions/${id}/photo?thumb=${thumb ? 'true' : 'false'}&userId=${encodeURIComponent(userId)}`
+    );
+    if (response.status === 429) throw tooManyRequestsError(response);
+    if (!response.ok) {
+        const error = new Error(`Server returned status ${response.status}`);
+        error.status = response.status;
+        throw error;
+    }
+    return response.blob();
+}
+
+/* ==========================================================================
    POST /api/positions
    Speichert eine neue Position.
    Returns: gespeichertes position object inkl. Wetter-Daten vom Backend.

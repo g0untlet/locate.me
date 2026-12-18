@@ -8,6 +8,7 @@ import java.time.LocalDateTime;
 import java.time.ZoneOffset;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Optional;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 import jakarta.inject.Inject;
@@ -84,6 +85,9 @@ public class Positions {
 
     @Inject
     EntityManager em;
+
+    @Inject
+    Photos photos;
 
     @Inject
     @RestClient
@@ -341,7 +345,45 @@ public class Positions {
             LOG.log(System.Logger.Level.WARNING, "Ignoring delete of position {0} for user {1}", id, userId);
             return;
         }
+        this.photos.delete(position.photoKey());
         this.em.remove(position);
+    }
+
+    public Optional<Position> findByIdForUser(Long id, String userId) {
+        if (id == null) {
+            return Optional.empty();
+        }
+        Position position = this.em.find(Position.class, id);
+        return position != null && position.userId().equals(userId)
+                ? Optional.of(position)
+                : Optional.empty();
+    }
+
+    /**
+     * Stores the uploaded image, points the position at the new key and only
+     * then removes the files of the previous photo, so a replace never leaves
+     * the position without an existing file on disk.
+     */
+    public Position replacePhoto(Position position, byte[] upload) {
+        String key = this.photos.store(upload);
+        String previousKey = position.photoKey();
+        position.photoKey(key);
+        this.em.flush();
+        if (previousKey != null) {
+            this.photos.delete(previousKey);
+        }
+        LOG.log(System.Logger.Level.DEBUG, "Replaced photo of position {0}", position.id());
+        return position;
+    }
+
+    public Position removePhoto(Position position) {
+        String previousKey = position.photoKey();
+        position.photoKey(null);
+        this.em.flush();
+        if (previousKey != null) {
+            this.photos.delete(previousKey);
+        }
+        return position;
     }
 
     public List<Position> findByUserId(String userId) {
