@@ -6,6 +6,7 @@ import { updateHistoryBadge } from '../ui/badge.js';
 import { showToast } from '../ui/toast.js';
 import { compressPhoto, openPhotoViewer } from '../ui/photo.js';
 import { subscribeHeading, getHeading, requestHeadingPermission } from '../ui/compass.js';
+import { openCollectionDialogFor } from './collections.js';
 import {
     getWeatherIconSvg,
     getLocationIconSvg,
@@ -626,6 +627,14 @@ function buildHistoryCard(pos, index, activeUserId, listContainer, deps) {
                 <button type="button" class="photo-link-btn btn-photo-choose">${t('photo.choose')}</button>
                 ${hasPhoto ? `<button type="button" class="photo-link-btn btn-remove-photo">${t('photo.remove')}</button>` : ''}
             </div>`;
+    const collectionActionHtml = `<div class="log-card-collection-actions">
+                <button type="button" class="photo-link-btn btn-add-collection">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                        <path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"></path>
+                    </svg>
+                    <span>${t('collections.addToCollection')}</span>
+                </button>
+            </div>`;
 
     card.innerHTML = `
         <div class="log-card-clickable-area">
@@ -656,6 +665,7 @@ function buildHistoryCard(pos, index, activeUserId, listContainer, deps) {
             <div class="log-card-action-tray-inner">
                 <div class="log-card-details">
                     ${photoActionsHtml}
+                    ${collectionActionHtml}
                     ${placeDetailsHtml}
                     <div class="log-card-details-gps">
                         ${coordsHtml}
@@ -737,6 +747,12 @@ function buildHistoryCard(pos, index, activeUserId, listContainer, deps) {
     card.querySelector('.btn-photo-choose')?.addEventListener('click', (e) => {
         e.stopPropagation();
         pickPhotoFor(card, pos, activeUserId, false);
+    });
+
+    // --- Collections: assign this stop from the expanded details ---
+    card.querySelector('.btn-add-collection')?.addEventListener('click', (e) => {
+        e.stopPropagation();
+        openCollectionDialogFor(pos, activeUserId);
     });
 
     // --- Maps Link: stopPropagation ---
@@ -869,9 +885,10 @@ function initPullToRefresh(deps) {
     }
 
     page.addEventListener('touchstart', (e) => {
-        // Map-View: Pull-to-Refresh aus, damit Pinch-Zoom/Pan der Leaflet-Karte
-        // keinen Reload auslöst. In der List-View bleibt PTR aktiv.
-        if (getCurrentHistoryView() === 'map') return;
+        // Map/Collections-Views: Pull-to-Refresh aus, damit Pinch-Zoom/Pan der
+        // Leaflet-Karte oder das Scrollen der Sammlungen keinen Reload auslöst.
+        // In der List-View bleibt PTR aktiv.
+        if (getCurrentHistoryView() !== 'list') return;
         if (refreshing) return;
         if (list.scrollTop > 0) return;
         startY  = e.touches[0].clientY;
@@ -879,7 +896,7 @@ function initPullToRefresh(deps) {
     }, { passive: true });
 
     page.addEventListener('touchmove', (e) => {
-        if (getCurrentHistoryView() === 'map') return;
+        if (getCurrentHistoryView() !== 'list') return;
         if (!pulling || refreshing) return;
         const pullY = e.touches[0].clientY - startY;
         if (pullY <= 0) { pulling = false; return; }

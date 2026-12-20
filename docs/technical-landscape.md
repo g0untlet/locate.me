@@ -115,11 +115,11 @@ Browser (PWA) --HTTPS--> PROXY64 edge (node64 module, separate VM; TLS terminati
 | `js/config.js` | API base URL resolution (dev port vs. relative proxy paths) |
 | `js/auth.js` | Bearer-token session storage (`token`, `expiresAt`, `userId`); expired/malformed sessions and sessions of another identity are dropped |
 | `js/profile.js` | Cached account display name: `GET /users/me` once per launch when a session exists, stored per identity in `locate-me.profile` and only trusted for the active identity while its session exists, for the Locate greeting; cleared on identity change/session expiry and refreshed after login/claim/register |
-| `js/api.js` | Fetch wrappers for all REST endpoints; adds the bearer token, keeps `?userId=` as the service-worker cache key and turns a 401 into the session-expired event; the public auth endpoints never send a token; `apiCreateShare`/`apiDeleteShare` drive the share links; `apiUploadPhoto` (raw image body), `apiDeletePhoto` and `apiFetchPhoto` (returns a Blob) drive the position photos |
+| `js/api.js` | Fetch wrappers for all REST endpoints; adds the bearer token, keeps `?userId=` as the service-worker cache key and turns a 401 into the session-expired event; the public auth endpoints never send a token; `apiCreateShare`/`apiDeleteShare` drive the share links; `apiUploadPhoto` (raw image body), `apiDeletePhoto` and `apiFetchPhoto` (returns a Blob) drive the position photos; `apiGetCollections`/`apiGetCollection`/`apiCreateCollection`/`apiRenameCollection`/`apiDeleteCollection`/`apiAddCollectionPositions`/`apiRemoveCollectionPosition` drive the collections |
 | `js/state.js` | Central mutable state (maps, cached fix, history data) |
 | `js/utils.js` | Formatting helpers (relative/weekday dates — `formatRelativeDate(timestamp, savedLocalTime)` prefers the save location's wall-clock time and falls back to the timestamp in the viewer's timezone when absent; `localIsoDateTime` builds the client's `savedLocalTime`; address, weather text/icons, UV level, elevation, travel-time formatting + walk/bike/drive icons), `describeMoment` (the deterministic comma-joined "moment" sentence from a position's stored weather code, temperature, UV index and elevation — fragment keys only, no AI and no request), the shared place-detail renderer (`buildPlaceInfoRows` — phone/website/opening hours/wheelchair rows used by the saver card, the places-list accordion and the History card) plus `escapeHtml`, `shareLocation` (native share = localized `share.leadIn` + the short link, because the app's link preview already shows the place; clipboard fallback = `<address> — <moment>` + link), and compass helpers (`bearingDegrees`, `compassPoint`, `directionShort`, `directionName` — client-side port of the backend `Geoboxing`, localizes the 8-point direction; `arrowRotation`/`shortestPathRotation` for heading-relative arrow angles; `distanceMeters` haversine for the live-movement gate) |
 | `js/ui/` | Reusable UI: `status.js`, `badge.js`, `toast.js`, `map.js` (Leaflet wrapper), `world.js` (World page in the bottom navigation: own Leaflet instance, rounded city pins with escaped "City, Country" popups, localized country chips (`Intl.DisplayNames`, code-based grouping with cached-name/Unknown fallbacks), country filter + fit, loading/empty/error/login overlay, feature-flag nav visibility and login handling), `install.js` (PWA install banner / iOS hint), `compass.js` (shared device-heading source: `deviceorientation` + `deviceorientationabsolute` with tilt-compensated `computeYawDeg`, `subscribeHeading`/`getHeading`/`hasHeading`, `requestHeadingPermission` for the iOS motion-sensor gate), `release-notes.js` (once-per-version “What's new” dialog, awaited before the authentication gate; first-launch guard, the install banner no longer suppresses it), `photo.js` (client-side photo compression — canvas downscale + JPEG, EXIF orientation applied and metadata dropped as a side effect, size loop under 2 MB — and the full-screen `<dialog>` photo viewer) |
-| `js/pages/` | Screens: `locate.js`, `history.js`, `settings.js`, `auth.js` (claim/login/register/demo gate; deps injected) |
+| `js/pages/` | Screens: `locate.js`, `history.js`, `settings.js`, `auth.js` (claim/login/register/demo gate; deps injected), `collections.js` (History's third segment: collection list cards with cover thumbnails, rename/delete/name dialogs, detail timeline with stats, Leaflet numbered markers + timestamp-order polyline, day sections, photo thumbnails/viewer, add-places picker, remove stop, and the History-tile Add-to-collection dialog with inline create) |
 | `games/` | Hidden Arcade hub (`index.html`, `arcade.css`), linked from Settings → VERSION; cabinet cards for Breakout and Backgammon, theme handoff to the game pages |
 | `games/breakout/` | Standalone Breakout easter egg (`index.html`, `breakout.js`, `breakout.css`), linked from the Arcade hub; imports nothing from the app, reads `userId` / `locate-me.auth` directly and calls the game highscore endpoint (GET on start, POST on a new best) best-effort — dashes on failure — while keeping a local fallback high score |
 | `games/backgammon/` | Standalone Backgammon easter egg (`index.html`, `backgammon.js`, `backgammon.css`): CSS/DOM board with a three-tone rail/point palette, complete rules, sequence-based AI, 2-player local mode, Web Audio effects and the combined `winType × 1000 + loserPips` high score under game key `backgammon` (vs-AI human wins only); the header's rotate button switches to a landscape composition (board left, compact status/dice/controls column right) and, because the installed PWA is portrait-locked, rotates the screen into the portrait viewport with a CSS transform instead of changing the device orientation — the state is page-local and never persisted; **Quick** deals a balanced mid-game position by replaying 12–24 random legal turns through the same `getLegalMoves`/`applyMoveToBoard` engine, filtered on bar/off/pip balance, and is always unscored (`state.challenge` suppresses the high score); no app imports, offline-friendly |
@@ -153,9 +153,11 @@ when a bearer token is present.
   active tab state is managed in `app.js`. The entries are Locate, History, World
   and Settings (World directly right of History). The World entry is rendered only
   while `features.worldMap` is on; if the flag turns off at runtime, `world.js`
-  hides the entry and `app.js` switches back to Locate. History has two views
-  (list/map); the World page owns the anonymous city map, its country chips and
-  the login prompt.
+  hides the entry and `app.js` switches back to Locate. History has three views
+  (list/map/collections); `setHistoryView` toggles all three containers and
+  dispatches `locateme:history-view-changed`, which `collections.js` listens to for
+  loading/cleanup; the World page owns the anonymous city map, its country chips
+  and the login prompt.
 
 ## UI Components
 
@@ -210,6 +212,10 @@ net.gauntlet.locate.me
 │   ├── boundary/   SharesResource, SharePagesResource
 │   ├── control/    ShareLinks, SharePages
 │   └── entity/     ShareLink
+├── collections/                owner-only collections + timeline (BCE)
+│   ├── boundary/   CollectionsResource
+│   ├── control/    Collections
+│   └── entity/     Collection, CollectionEntry
 ├── notifications/              operator notifications feature (BCE)
 │   └── control/   GotifyClient, NotificationDispatcher
 └── security/                   cross-cutting infrastructure (not a BCE component)
@@ -228,6 +234,7 @@ net.gauntlet.locate.me
 | `game` | Personal best per `(user, game)` and the community high score derived from those rows (highest score, earliest achievement on a tie); nickname resolved from the account at read time |
 | `notifications` | Operator push notifications: observes the asynchronous account events and posts them to a self-hosted Gotify server; no persistent state, no boundary |
 | `sharing` | Short, revocable share links: stores a frozen snapshot per link, serves the authenticated share API (`/api/shares`) and the public HTML page (`/api/s/{token}`, exposed as `/s/{token}` on the website host). `kind` is plain text so trip shares can reuse the same table, page and token without a schema change |
+| `collections` | Owner-only named collections of saved positions (join table `collection_positions`, memberships survive collection deletion): create/list/rename/delete, idempotent bulk add and single remove, summaries (stop count, date range, member/cover photo ids) and the timestamp-ordered collection detail backing the frontend timeline |
 | `security` | Cross-cutting infrastructure: Bucket4j rate limiting (`UserIdIdentityResolver` segments the `pwa-*` buckets by token subject / `userId` query param / demo client address; `AuthRateLimits` protects the authentication endpoints; `TooManyRequestsMapper` custom 429 JSON body + `Retry-After` + INFO log), `AuthErrors` (shared JSON error shape) and `AdminKeyVerifier` (constant-time check of the `adminKey` query param against `admin.key` for the admin stats endpoints) |
 
 ---
@@ -247,6 +254,8 @@ net.gauntlet.locate.me
 | `UserRole` | Authorization vocabulary (enum): USER, ADMIN — persisted as String |
 | `UserStatus` | Account lifecycle (enum): ACTIVE, DISABLED — persisted as String |
 | `GameHighscore` | One row per `(userId, game)`: personal best, server timestamp and optional city; `game` is plain text (not an enum) so future games need no migration; JSON projection `toJSON` and a `fromJson` that reads only `score` / `city` (never the identity) |
+| `Collection` | Owner-scoped named collection (`id`, `userId`, `name`, `createdAt`); lean on purpose — stats and members are derived/joined by the control; `toJSON` projects the collection fields |
+| `CollectionEntry` | Membership row linking a `Collection` to a saved `Position` (`id`, `collectionId`, `positionId`, `addedAt`); flat entity without JPA relationships, unique `(collection_id, position_id)`, DB cascades on both sides |
 
 ## Control Components
 
@@ -274,6 +283,7 @@ net.gauntlet.locate.me
 | `UserEvents` | Account lifecycle events (sealed `AccountEvent` hierarchy plus the bootstrap import) fired with `fireAsync`; payloads carry only the userId/count and timestamp, never credentials, recovery data or request state |
 | `GameScores` | Game-key validation (`[a-z0-9_-]{1,32}`, lower-cased), personal best lookup, community best (`ORDER BY score DESC, achievedAt ASC, userId ASC LIMIT 1`) and an upsert that only replaces a strictly higher score with the server timestamp; sole `EntityManager` access for `game_highscores` |
 | `NotificationDispatcher` | `@ObservesAsync` consumer of the account events; builds the Gotify message (title/body/priority), checks `enabled` + token, posts it with a 3 s connect / 5 s read budget and logs failures without the token; disabled by default |
+| `Collections` | Collection CRUD and membership logic: name normalization (trim, 1–100 chars), owner-scoped lookup (`findOwned`), list summaries derived from member positions (ordered by timestamp, stop count, earliest/latest timestamp, up to three photo-bearing member ids), timestamp-ordered detail, idempotent bulk add that validates all position ids belong to the caller before persisting, single remove; sole `EntityManager` access for `collections`/`collection_positions` (and joins to `positions` for ownership/order) |
 
 ## Boundary Components
 
@@ -286,6 +296,7 @@ net.gauntlet.locate.me
 | `AuthResource` | REST `/auth`: register, login, legacy claim, migration-status; password-reset endpoints are 501 placeholders; rate limiting via `AuthRateLimits` |
 | `UsersResource` | REST `/users`: self-service `/me` (profile, password, recovery email) requires a token; `/users[/{userId}]` CRUD requires ADMIN |
 | `GameScoresResource` | REST `/games/{game}/highscore`: public GET (personal + community view), POST records the caller's best via `CurrentUser` (token, demo or unmigrated legacy id) and returns the refreshed views; nickname resolved through `UserAccounts.displayName` with `anonymous` fallback; `pwa-standard` / `pwa-critical` buckets |
+| `CollectionsResource` | REST `/collections`: list summaries, create, detail (full positions ordered by timestamp), rename, delete (positions survive), bulk add `{positionIds}` (`{added}`) and remove membership; identity via `CurrentUser`, owner-scoped `404` for foreign/unknown collections, `400` for invalid bodies/names/foreign positions; reads `pwa-standard`, writes/deletes `pwa-critical` |
 
 ### Rules
 
@@ -337,7 +348,7 @@ Common errors: 400 invalid/missing `userId` or `lat`/`lon`; 401 unknown user or 
 
 | Method | Endpoint | Notes |
 |----------|----------|----------|
-| POST | `/api/shares?userId=` | 201 (200 when the source already has a link) `{"token", "kind", "sourceId"?, "url", "createdAt", "expiresAt"?}`; body `{"kind":"place","sourceId":<positionId>?,"payload":{"title","subtitle","lat","lon"}}`; validates kind (`place` only, `trip` reserved), title 1–200, subtitle ≤200, coordinates in range, payload ≤64 KB; a non-null `sourceId` must exist and belong to the caller (400 otherwise); `pwa-critical` |
+| POST | `/api/shares?userId=` | 201 (200 when the source already has a link) `{"token", "kind", "sourceId"?, "url", "createdAt", "expiresAt"?}`; body `{"kind":"place","sourceId":<positionId>?,"payload":{"title","subtitle","lat","lon"}}`; validates kind (`place` only; R4b will add `collection`), title 1–200, subtitle ≤200, coordinates in range, payload ≤64 KB; a non-null `sourceId` must exist and belong to the caller (400 otherwise); `pwa-critical` |
 | GET | `/api/shares?userId=` | 200 array of the same shape for the caller's active (non-expired) links, newest first; `pwa-standard` |
 | DELETE | `/api/shares/{token}?userId=` | 204 and the token stops rendering; 404 for an unknown token or one owned by another account; `pwa-critical` |
 | GET | `/s/{token}` | **Public HTML** (no auth; served as `/api/s/{token}` and exposed as `/s/{token}` by the proxy): server-rendered Qute page with per-place `og:*`/`twitter:*`, the brand card or the position's photo, an OSM embed and localized labels (`Accept-Language`, EN/DE/ES/FR); 404 for unknown **and** expired tokens; `noindex` + `X-Robots-Tag`, `Cache-Control: public, max-age=60`; rate-limited by client address (`share-page`, 60/min) |
@@ -392,6 +403,23 @@ Common errors: 400 invalid game key, missing identity (`userId` absent and no
 token), invalid/missing score or over-long city; 401 a migrated account without a
 token; 409 a concurrent insert lost the `(user_id, game)` unique constraint (the
 next read shows the winner); 429 rate limit exceeded.
+
+## CollectionsResource (`/collections`)
+
+| Method | Endpoint | Notes |
+|----------|----------|----------|
+| GET | `/api/collections?userId=` | 200 `[{id, name, createdAt, stopCount, startedAt?, endedAt?, positionIds, photoPositionIds}]`, newest first; members ordered by `timestamp` asc / id tie-break; up to three photo-bearing member ids; empty collections omit `startedAt`/`endedAt`; `pwa-standard` |
+| POST | `/api/collections?userId=` | 201 + `Location`, body `{name}` (trimmed, 1–100 chars), returns the summary; 400 invalid body/name; `pwa-critical` |
+| GET | `/api/collections/{id}?userId=` | 200 `{id, name, createdAt, positions:[full position JSON ordered by timestamp asc, id asc]}`; 404 foreign/unknown; `pwa-standard` |
+| PUT | `/api/collections/{id}?userId=` | 200 updated summary; body `{name}`; 400 invalid name; 404 foreign/unknown; `pwa-critical` |
+| DELETE | `/api/collections/{id}?userId=` | 204 deletes the collection and its memberships (DB cascade); underlying positions are untouched; 404 foreign/unknown; `pwa-critical` |
+| POST | `/api/collections/{id}/positions?userId=` | 200 `{added}`; body `{positionIds:[...]}` (1–500 unique positive ids); existing memberships are skipped (idempotent); any foreign/unknown position id rejects the whole call with 400; 404 foreign/unknown collection; `pwa-critical` |
+| DELETE | `/api/collections/{id}/positions/{positionId}?userId=` | 204 removes the membership (idempotent; position stays); 404 foreign/unknown collection; `pwa-critical` |
+
+Deleting a position drops its memberships through the `ON DELETE CASCADE` FK on
+`collection_positions.position_id`; deleting a collection cascades on
+`collection_positions.collection_id`. A foreign collection or position is never
+distinguished from an unknown one where ownership applies.
 
 ## Health & Tooling
 
@@ -519,6 +547,30 @@ Constraints: unique `(user_id, game)` and index `idx_game_highscores_game_score
 (game, score)` for the community query. `GameHighscore.toJSON` projects the row;
 `nickname` is added by the boundary from the account, not persisted.
 
+## Entity: `Collection` (table `collections`) and `CollectionEntry` (table `collection_positions`)
+
+A collection is a named, owner-only group of saved positions; membership is a
+join table so a position can belong to any number of collections and keeps its
+tag.
+
+| Attribute (Java) | DB Column | DB Type | Notes |
+|-------------|-------------|-------------|-------------|
+| `Collection.id` Long | `id` | BIGINT identity | surrogate PK |
+| `Collection.userId` String | `user_id` | VARCHAR(32) | not null; plain text, no FK to `users` (demo/legacy collections are possible) |
+| `Collection.name` String | `name` | VARCHAR(100) | not null; validated trimmed 1–100 |
+| `Collection.createdAt` Instant | `created_at` | TIMESTAMP(6) WITH TIME ZONE | not null; server timestamp |
+| `CollectionEntry.id` Long | `id` | BIGINT identity | surrogate PK |
+| `CollectionEntry.collectionId` Long | `collection_id` | BIGINT | not null; FK → `collections(id)` `ON DELETE CASCADE` |
+| `CollectionEntry.positionId` Long | `position_id` | BIGINT | not null; FK → `positions(id)` `ON DELETE CASCADE` |
+| `CollectionEntry.addedAt` Instant | `added_at` | TIMESTAMP(6) WITH TIME ZONE | not null; server timestamp |
+
+Constraints: unique `(collection_id, position_id)`, index
+`collections_user_created (user_id, created_at)` for the list query and
+`collection_positions_position (position_id)` for the position-side cascade.
+Timeline stats are not stored: they are derived from the joined member positions
+on read (in the control/boundary), and the membership rows are deleted by the
+database cascades on either side.
+
 ---
 
 # Persistence
@@ -538,6 +590,8 @@ DEV/tests: in-memory (`jdbc:h2:mem:locator_dev`, `jdbc:h2:mem:locator_test`). Cr
 | `user_roles` | Roles per account (element collection; cascades on user deletion) |
 | `game_highscores` | Personal best per `(user_id, game)`; the community best is derived from these rows |
 | `share_links` | One row per share link: opaque token (PK), owner, `kind` (`place`, later `trip`), the frozen render payload (CLOB JSON), the optional `source_id` (unique per owner+kind for idempotent re-sharing; NULL for an unsaved place), `created_at` and an optional `expires_at` |
+| `collections` | Owner-scoped named collections: `id` identity, `user_id`, `name` (VARCHAR 100), `created_at`; index `collections_user_created` |
+| `collection_positions` | Join table of collection memberships: `id` identity, `collection_id` and `position_id` FKs with `ON DELETE CASCADE`, `added_at`, unique `(collection_id, position_id)`, index on `position_id` |
 | `flyway_schema_history` | Flyway bookkeeping (applied migration versions/checksums) |
 
 ## Schema Management
@@ -594,6 +648,13 @@ Since 0.4.0 the schema is managed by **Flyway** (`quarkus-flyway`); Hibernate ru
   - `V12__add_photo_to_positions.sql` — nullable `positions.photo_key VARCHAR(36)`,
     the key of the optional compressed photo pair; no data migration (existing rows
     have no photo).
+  - `V13__create_collections.sql` — `collections` (`id` identity, `user_id`, `name`
+    VARCHAR(100), `created_at`) and `collection_positions` (`id` identity,
+    `collection_id`/`position_id` FKs `ON DELETE CASCADE`, `added_at`, unique
+    `(collection_id, position_id)`) plus `collections_user_created` and
+    `collection_positions_position`; a position can belong to several collections,
+    deleting a collection unlinks (never deletes) its positions, deleting a position
+    drops its memberships.
 - **Existing databases** (DEV/PROD, already populated): on the first 0.4.0 start Flyway
   baselines them at version 1 (`quarkus.flyway.baseline-on-migrate=true`,
   `quarkus.flyway.baseline-version=1`). `V1__baseline.sql` is skipped and existing data is
@@ -638,6 +699,13 @@ The game scores are looked up per `(game, LOWER(user_id))` for the personal view
 and, for the community view, with a single `ORDER BY score DESC, achieved_at ASC,
 user_id ASC LIMIT 1` query (served by `idx_game_highscores_game_score` for the
 ordering prefix).
+
+Collections are queried owner-scoped: the list loads the owner's rows ordered by
+`created_at DESC, id DESC` and one join query over `collection_positions` +
+`positions` builds the summaries; the detail joins the same way ordered by
+`p.timestamp ASC, p.id ASC`. Bulk add validates caller ownership of every
+requested `position_ids` before inserting missing membership rows; deleting a
+position or a collection relies on the database `ON DELETE CASCADE` FKs.
 
 ---
 
@@ -867,8 +935,11 @@ config namespace `quarkus.rate-limiter.*`) throttles requests **per user** to pr
 the backend from request flooding (e.g. a misbehaving client or a scripted attack).
 
 - **Buckets** — `pwa-standard` (reads: `GET /positions`, `GET /positions/current`,
-  `GET /places`, `GET /places/cities`, `GET /games/{game}/highscore`) and `pwa-critical` (writes/deletes:
-  `POST /positions`, `DELETE /positions/{id}`, `POST /games/{game}/highscore`). Both
+  `GET /places`, `GET /places/cities`, `GET /games/{game}/highscore`,
+  `GET /collections` and `GET /collections/{id}`) and `pwa-critical` (writes/deletes:
+  `POST /positions`, `DELETE /positions/{id}`, `POST /games/{game}/highscore`,
+  `POST /collections`, `PUT /collections/{id}`, `DELETE /collections/{id}`,
+  `POST /collections/{id}/positions`, `DELETE /collections/{id}/positions/{positionId}`). Both
   are `shared=true` pools keyed by
   `UserIdIdentityResolver`: the verified token subject when authenticated, otherwise
   the `userId` query parameter; the demo user is keyed by client address, and
@@ -1122,8 +1193,8 @@ is rotated.
 | Test Type | Scope |
 |------------|------------|
 | Architecture (ArchUnit) | `BceArchitectureTest` — enforces the BCE rules during unit tests (Surefire): component/layer package structure, boundary/control/entity membership, dependency direction (no control→boundary, no entity→boundary/control), `EntityManager` only in controls, `@Transactional` only in boundary, JAX-RS boundary methods return `Response`, no constructor injection, REST clients end with `Client`, no prohibited class suffixes. Documented exceptions: `DatabaseHealthCheck` (health check in boundary), `SystemInfo` (`@ApplicationScoped` control), `security` infra package, static-util/REST-client interfaces in control |
-| Integration tests (IT) | REST + persistence + enrichment on in-memory H2 (`PositionsResourceIT`, incl. `createWithTagAndComment` and `createWithInvalidTag`; `PlacesResourceIT` — cache hit/miss, distance sorting, dedup, unnamed-place filtering, language). Authentication (`AuthRegistrationIT`, `AuthLoginIT`, `AuthClaimIT`, `JwtAuthorizationIT`, `UsersMeIT`, `UsersAdminIT`, `DemoUserIT`, `AuthRateLimitIT`, `PositionsJwtIT`) covers registration/duplicates, the generic 401 + cooldown, legacy claim and its effect on the old query-parameter path, token validation/disabled accounts, self-service fields/password/recovery email, admin CRUD + last-admin guard, the demo policy, the auth buckets and token-vs-query identity resolution; the pre-existing positions/places suites double as the regression proof that the legacy fallback still works. Sharing: `SharesResourceIT` covers create/reuse, the rendered public page incl. the preview tags, revocation, owner-only revoke and payload validation. Photos: `PositionPhotosResourceIT` covers upload + authorisation, full/thumbnail serving, replace, 413/400, foreign access and file cleanup on delete; `SharesResourceIT` also proves the shared page shows the photo and falls back after removal |
-| Unit tests | `DistanceCalculatorTest`, `GeoboxingTest`, `ClientLanguageTest`, `UserIdsTest`, `EmailsTest`, `PasswordsTest`, `LegacyUsersTest`, `UserTest`, `LogValuesTest`, `ShareLinksTest` (token format/uniqueness, payload round-trip, validation, expiry), `SharePagesTest` (labels, locale-independent URLs), `PhotosTest` (JPEG re-encode and scaling, thumbnail, non-image/size/dimension rejection, file delete) |
+| Integration tests (IT) | REST + persistence + enrichment on in-memory H2 (`PositionsResourceIT`, incl. `createWithTagAndComment` and `createWithInvalidTag`; `PlacesResourceIT` — cache hit/miss, distance sorting, dedup, unnamed-place filtering, language). Authentication (`AuthRegistrationIT`, `AuthLoginIT`, `AuthClaimIT`, `JwtAuthorizationIT`, `UsersMeIT`, `UsersAdminIT`, `DemoUserIT`, `AuthRateLimitIT`, `PositionsJwtIT`) covers registration/duplicates, the generic 401 + cooldown, legacy claim and its effect on the old query-parameter path, token validation/disabled accounts, self-service fields/password/recovery email, admin CRUD + last-admin guard, the demo policy, the auth buckets and token-vs-query identity resolution; the pre-existing positions/places suites double as the regression proof that the legacy fallback still works. Sharing: `SharesResourceIT` covers create/reuse, the rendered public page incl. the preview tags, revocation, owner-only revoke and payload validation. Photos: `PositionPhotosResourceIT` covers upload + authorisation, full/thumbnail serving, replace, 413/400, foreign access and file cleanup on delete; `SharesResourceIT` also proves the shared page shows the photo and falls back after removal. Collections: `CollectionsResourceIT` covers CRUD/summary stats, timestamp ordering, owner isolation (404/400), invalid names/bodies, idempotent bulk add/remove and the cascades (deleting a position drops only its memberships; deleting a collection keeps positions and other memberships) |
+| Unit tests | `DistanceCalculatorTest`, `GeoboxingTest`, `ClientLanguageTest`, `UserIdsTest`, `EmailsTest`, `PasswordsTest`, `LegacyUsersTest`, `UserTest`, `LogValuesTest`, `ShareLinksTest` (token format/uniqueness, payload round-trip, validation, expiry), `SharePagesTest` (labels, locale-independent URLs), `PhotosTest` (JPEG re-encode and scaling, thumbnail, non-image/size/dimension rejection, file delete), `CollectionsTest` (name normalization, summary ordering/date range/cover photos, bulk id validation) |
 | System tests (`backend-st`) | Run against a live backend on 8090 (`PositionsSystemIT` + `PositionsResourceClient`) |
 | Manual E2E | Real devices/browsers against DEV (Android Chrome/Brave, iOS Safari) |
 

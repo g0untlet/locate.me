@@ -22,6 +22,7 @@ import {
     onHistoryPageShown,
     onHistoryPageHidden
 } from './js/pages/history.js';
+import { initCollectionsPage } from './js/pages/collections.js';
 
 /* ==========================================================================
    Global Helper: Aktive User-ID aus LocalStorage lesen
@@ -240,6 +241,8 @@ document.addEventListener('DOMContentLoaded', async () => {
         checkBackendStatus,
         silentBadgeSync
     });
+
+    initCollectionsPage({ getActiveUserId, checkBackendStatus });
 
     updateDemoModeNote();
 

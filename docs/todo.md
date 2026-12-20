@@ -18,34 +18,29 @@ Why: the app currently competes on Google Maps' feature axis (save a place,
 weather, POIs, distance), where it cannot win. These slices move it onto the
 axis Google cannot copy — *your* places, *your* moment, *your* server — and
 each one is independently shippable. R1 (the moment sentence), R2 (local save
-time) and R3 (photo per moment) shipped with 0.6.0; next: **R4**.
+time), R3 (photo per moment) and R4a (owner-only collections) shipped with
+0.6.0; next: **R4b/R4c**.
 
 Guardrail: every Google-parity feature (more weather widgets, more POI filters)
 dilutes the differentiator and re-invites "I can do that with Google Maps too".
 Work in this section takes precedence over widening the checklist.
 
-- [ ] **R4 — trip recap (backend + frontend, M/L; `V14__…`)**: group saved
-  positions into a named trip ("Hawaii"). `trips` (id, user_id, name,
-  created_at, nullable start/end, visibility, nullable share_token) plus
-  `positions.trip_id` (nullable FK, `ON DELETE SET NULL`, indexed) — deleting a
-  trip unlinks its stops, it never deletes them. Minimal CRUD:
-  create/list/rename/delete and assign/unassign a stop (History action tray)
-  with a bulk "assign these N" picker. Timeline page: day sections in local time
-  (R2), each stop with time, address, moment sentence (R1), photo (R3) and
-  note, a stats header (days, stops, distance sum, cities/countries, highest
-  elevation) and a Leaflet polyline through the stops in timestamp order — a
-  trace, not a route (no routing provider).
-  - [ ] **R4a — owner-only timeline (M)**: the slices above; already a distinct
-    product on its own.
+- [ ] **R4 — collection recap, follow-ups (backend + frontend)**: R4a shipped
+  with 0.6.0 — owner-only **collections** (`V13__create_collections.sql`:
+  `collections` + `collection_positions`, a position can belong to several
+  collections; CRUD, bulk add/remove, History Collections segment, list cards,
+  stats header, day-grouped timeline with local save time, photos/moments and a
+  timestamp-order Leaflet polyline). Remaining slices:
   - [ ] **R4b — public read-only link (S–M)**: unguessable 128-bit token →
-    read-only page, recipients register nothing. It exposes the whole trip
+    read-only page, recipients register nothing. It exposes the whole collection
     (coordinates, addresses, timestamps, comments, photos) — show a "what will
     be visible" preview, make it revocable (regenerate/clear the token),
     rate-limit it, and let the photo endpoint accept the share token. The token
-    in the path lands in the proxy access logs; never log it at DEBUG.
-  - [ ] **R4c — community visibility (S)**: `visibility = 'community'` shows
-    the trip to all logged-in users; a per-user ACL is overkill for this trusted
-    small user base.
+    in the path lands in the proxy access logs; never log it at DEBUG. Reuse
+    `share_links` (`kind = 'collection'`, `source_id = collection.id`).
+  - [ ] **R4c — community visibility (S)**: `visibility = 'community'` (new
+    column on `collections`) shows the collection to all logged-in users; a
+    per-user ACL is overkill for this trusted small user base.
 
 ## Frontend
 
@@ -68,9 +63,9 @@ Work in this section takes precedence over widening the checklist.
 
 ## Backend
 
-- [ ] **Slice 4 — email-based password reset**: `V13__create_password_reset_tokens`
+- [ ] **Slice 4 — email-based password reset**: `V14__create_password_reset_tokens`
   (`V8` is the places country code, `V9` its backfill, `V10` the share links,
-  `V11` the saved local time, `V12` the photo key),
+  `V11` the saved local time, `V12` the photo key, `V13` the collections),
   hashed single-use tokens with a 30-minute expiry, `quarkus-mailer` SMTP
   delivery, implement `/auth/password-reset/*`, frontend reset page. Until this
   ships, the only recovery is the admin reset, which creates a password the

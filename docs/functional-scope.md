@@ -125,6 +125,15 @@ The condition shown (current and for each forecast hour) is mapped from the WMO 
 - Photos are owner-only: they are fetched with the same identity policy as positions, never served as a public file. Uploading again replaces the photo (a new key, the old files are deleted); removing a photo keeps the position; deleting the position deletes its photo files.
 - A position shared from the saved history shows its current photo on the public share page as a hero image and uses it as the preview (`og:image`); without a photo (unsaved share, removed photo, deleted position) the page falls back to the brand card.
 
+### 1.13. Collections (owner-only timeline)
+- A **collection** is a named, owner-only group of saved positions — a trip ("Hawaii") or any other curated set ("Best photo spots", "Restaurants"). Tags remain per-place labels; a position keeps its tag and can belong to **any number of collections** (join table), so collections and tags complement each other.
+- Collections are managed from the third segment of the History view toggle (List / Map / Collections). Creating, listing, renaming and deleting are available; deleting a collection only unlinks its stops, the positions stay in History. Stops can be removed from a collection without deleting the position, and adding a stop that is already a member is idempotent.
+- Collection list cards show the name, stop count, date range of the stops and up to three photo thumbnails of member stops that carry a photo; each card offers rename and delete (delete confirms that the places stay in History).
+- The collection detail is a timeline: a header with back/rename/delete, a stats row (days, stops, straight-line distance sum between consecutive stops in timestamp order, distinct cities, distinct countries, highest elevation), a Leaflet map with numbered markers and a polyline through the stops in timestamp order (a straight trace, no routing provider), and day sections grouped by each stop's local save date (`savedLocalTime`, falling back to the timestamp when absent). Each stop shows its time, address, moment sentence, photo thumbnail (tap opens the full photo viewer), comment and a remove-from-collection action.
+- **Add places** opens a multi-select picker of the account's saved positions not yet in the collection and bulk-adds the selected stops. From an expanded History tile, **Add to collection** opens a dialog with one checkbox per collection (toggling adds or removes the stop immediately) and an inline field to create a new collection and add the stop to it.
+- Collections are owner-only and private. A public read-only collection link and community visibility are later slices; the list API already exposes the member `positionIds` (and up to three photo-bearing position ids) for the assignment/cover UI, and the detail API returns full position JSON ordered by timestamp.
+- Validation: names are trimmed and must be 1–100 characters; every operation is scoped to the resolved owner, a foreign or unknown collection answers `404`, and a bulk add containing a foreign or unknown position id is rejected with `400` without adding anything.
+
 ## 2. User Interface
 
 The application is a single-page application (SPA) with three main views:
@@ -144,11 +153,11 @@ The application is a single-page application (SPA) with three main views:
 
 ### 2.2. History View
 - This view displays the user's saved locations.
-- It has two modes: a list view and a map view.
+- It has three modes: a list view, a map view and the **Collections** view (list of collections and, on opening one, its timeline; see §1.13). The History filter bar and pull-to-refresh apply only to the list view.
 - The list view shows a chronological list of saved locations.
 - Each entry shows the resolved address across the full width of the tile.
 - Below the address each entry shows its **moment**: a muted sentence built from the data stored with the entry — condition, temperature, UV level and elevation, e.g. `Clear sky, 25 °C, UV high, 521 m above sea level`. It is composed deterministically from the stored fields (no AI, no request) and skips anything the entry does not carry, so entries saved before UV-Index and elevation existed still show their weather. The weather icon leads the line. Collapsed, the sentence may use two lines and only truncates beyond that (the German and French wordings need the second line); an expanded tile always shows it in full.
-- A tile can be expanded into a **details section** (rendered above the Map / Share / Delete buttons): the photo actions, the place-details block (if any) and a GPS line with a small satellite icon, the raw coordinates rounded to four decimals (e.g. `48.1372, 11.5755`) and — only when the fix was poor — the GPS accuracy pill (amber, worse than 30 m). A good fix shows no accuracy at all. Only one tile is expanded at a time; tapping it again collapses it. The section animates to its natural height (grid `0fr → 1fr`), so long content is never clipped.
+- A tile can be expanded into a **details section** (rendered above the Map / Share / Delete buttons): the photo actions, an **Add to collection** action (opens the collection assignment dialog described in §1.13), the place-details block (if any) and a GPS line with a small satellite icon, the raw coordinates rounded to four decimals (e.g. `48.1372, 11.5755`) and — only when the fix was poor — the GPS accuracy pill (amber, worse than 30 m). A good fix shows no accuracy at all. Only one tile is expanded at a time; tapping it again collapses it. The section animates to its natural height (grid `0fr → 1fr`), so long content is never clipped.
 - An entry with a photo shows a 60 px rounded **thumbnail button** to the right of its address/moment block in the collapsed tile (tiles without a photo render no thumbnail element), loaded lazily when it scrolls into view. Tapping the thumbnail opens the full compressed photo in a full-screen viewer (`<dialog>`, closed by tapping the backdrop, the × button or Escape) — the expanded tile reserves no space for the picture. The expanded details carry only the photo actions: **Take photo**, **Choose photo** and, when a photo exists, **Remove photo** (camera hidden on desktop). The chosen image is compressed in the browser before upload; the card is rebuilt in place with its expanded state and the active filter kept.
 - When the entry was saved from a place the user picked in "Places around me" and that place carried contact data, the details section starts with a compact **place-details block** above the GPS line: phone (`tel:` link), website (external link), opening hours and wheelchair access, rendered by the same builder as the saver's PLACE DETAILS card. Entries without such data look and behave exactly as before.
 - Each entry shows a tag as a pill next to the date and the comment as a line below the address (list mode only).
@@ -198,7 +207,7 @@ The backend provides a REST API with the following endpoints. Until the frontend
 - `GET /places/stats?adminKey={adminKey}`: Admin-only. Returns the number of entries in the places cache together with a per-city breakdown as `{"count": ..., "perCity": [{"city": ..., "places": ...}]}` (`perCity` ordered by `city`). Places without a city are included in `count` but omitted from `perCity`. Requires the `adminKey` query parameter (same check as above); a missing or mismatched key returns `401 Unauthorized`. Not rate-limited.
 - `GET /games/{game}/highscore?userId={userId}`: Public. Returns the caller's personal best (`personal`) and the community best (`community`) for one game. A game without scores answers `personal.score: 0` and `community.score: 0` with `nickname: "anonymous"`. The winner's nickname is resolved from the account on every read (never stored in the score row), so a later rename is reflected.
 - `POST /games/{game}/highscore?userId={userId}`: Records `{score, city?}` as the caller's personal best — only a strictly higher score replaces the stored one, with a server timestamp — and returns the same shape as the GET. Identity follows the position/place policy (token, shared demo or unmigrated legacy account); a request without an identity is rejected. `game` matches `[a-z0-9_-]{1,32}` and `score` must be between 1 and 1,000,000,000.
-- `POST /shares?userId={userId}`: Creates a share link and answers `201` with `{"token", "kind", "sourceId"?, "url", "createdAt", "expiresAt"?}`. Body: `{"kind":"place","sourceId":<positionId>?,"payload":{"title","subtitle","lat","lon"}}`. `kind` is `place` today (`trip` is reserved and rejected); `sourceId` is optional and binds the link to a saved position — it must exist and belong to the caller (`400` otherwise), and a re-share returns the existing link with `200` instead of minting a second token. The payload is a frozen snapshot (title ≤ 200 characters, subtitle ≤ 200, valid coordinates, ≤ 64 KB) — it is rendered by the public page and never returned by the API. Identity follows the position/place policy; rate-limited with `pwa-critical`.
+- `POST /shares?userId={userId}`: Creates a share link and answers `201` with `{"token", "kind", "sourceId"?, "url", "createdAt", "expiresAt"?}`. Body: `{"kind":"place","sourceId":<positionId>?,"payload":{"title","subtitle","lat","lon"}}`. `kind` is `place` today (any other kind is rejected; R4b will use `collection`); `sourceId` is optional and binds the link to a saved position — it must exist and belong to the caller (`400` otherwise), and a re-share returns the existing link with `200` instead of minting a second token. The payload is a frozen snapshot (title ≤ 200 characters, subtitle ≤ 200, valid coordinates, ≤ 64 KB) — it is rendered by the public page and never returned by the API. Identity follows the position/place policy; rate-limited with `pwa-critical`.
 - `GET /shares?userId={userId}`: Lists the caller's active share links as an array of the same shape (expired links are omitted).
 - `DELETE /shares/{token}?userId={userId}`: Revokes a share link (owner only) and answers `204`; an unknown token or another account's token answers `404`. Revocation is a hard delete, so the token stops rendering immediately and the source may be shared again.
 - `GET /s/{token}`: **Public HTML** share page (no authentication). Renders the frozen snapshot: address, moment, coordinates, an OpenStreetMap embed and two side-by-side buttons — **Google Maps** and **locate.me** (brand names, untranslated so they fit one row on narrow phones). The other labels follow the visitor's `Accept-Language` (EN/DE/ES/FR, English fallback). The response is `noindex` (`meta` + `X-Robots-Tag`), cached for 60 s and rate-limited per client address with the `share-page` bucket. Unknown and expired tokens answer `404` without telling them apart. The reverse proxy exposes this path as `https://www.locate-me.net/s/{token}`; `share.public-base-url` is what the API returns as `url`. When the shared position has a photo, the page shows it as a hero image and uses `https://…/s/{token}/photo` as `og:image`/`twitter:image`; otherwise the brand card is used.
@@ -206,6 +215,15 @@ The backend provides a REST API with the following endpoints. Until the frontend
 - `DELETE /positions/{id}/photo?userId={userId}`: Removes the photo files and clears `photoKey`; the position stays. `204`, or `404` for a foreign/unknown position (idempotent for a position without a photo).
 - `GET /positions/{id}/photo?userId={userId}&thumb={bool}`: Returns the owner's photo as `image/jpeg` (full, or the thumbnail with `thumb=true`), `Cache-Control: private, max-age=300`; `404` when the position has no photo or belongs to someone else. Identity follows the position policy; writes use `pwa-critical`, reads have their own `photo` budget (60 per 30 s per user) so a history with many thumbnails does not run into the 10-read API limit.
 - `GET /s/{token}/photo?thumb={bool}`: Public photo of a share (no authentication): resolves the share, then its `sourceId`'s position; `404` when the share has no source, the position has no photo or the photo was deleted. Rate-limited with the `share-page` bucket and cached for 60 s.
+- `GET /collections?userId={userId}`: Lists the caller's collections as `[{"id", "name", "createdAt", "stopCount", "startedAt"?, "endedAt"?, "positionIds":[...], "photoPositionIds":[...]}]`, newest first. `positionIds` are ordered by stop timestamp (id tie-break); `photoPositionIds` carries up to three photo-bearing member position ids for the card covers; `startedAt`/`endedAt` are the earliest/latest stop timestamps and are omitted while empty. Owner-only; `pwa-standard`.
+- `POST /collections?userId={userId}`: Creates a collection from `{"name"}` (trimmed, 1–100 characters) and answers `201` with its summary (`Location: /collections/{id}`); invalid/blank names answer `400`. `pwa-critical`.
+- `GET /collections/{id}?userId={userId}`: Returns the collection (`id`, `name`, `createdAt`) plus `positions`: the full position JSON of its members ordered by `timestamp` ascending (id tie-break). A foreign or unknown id answers `404`. `pwa-standard`.
+- `PUT /collections/{id}?userId={userId}`: Renames the collection from `{"name"}` and returns the updated summary; `400` invalid name, `404` foreign/unknown. `pwa-critical`.
+- `DELETE /collections/{id}?userId={userId}`: Deletes the collection and its memberships; the positions survive. `204`, or `404` for a foreign/unknown id. `pwa-critical`.
+- `POST /collections/{id}/positions?userId={userId}`: Bulk-adds stops from `{"positionIds":[...]}` (1–500 unique positive ids) and returns `{"added": <new memberships>}`; adding an existing member is skipped, any foreign/unknown position id rejects the whole call with `400`, a foreign/unknown collection answers `404`. `pwa-critical`.
+- `DELETE /collections/{id}/positions/{positionId}?userId={userId}`: Removes the membership (idempotent, `204`); the position stays in History; `404` for a foreign/unknown collection. `pwa-critical`.
+
+Collection endpoints follow the position identity policy (bearer token, shared demo user or unmigrated legacy account); every query and mutation is owner-scoped, so another account's collection is indistinguishable from an unknown one.
 
 Position responses include the persisted weather-related fields `temperature`, `weatherCode`, `uvIndex`, and `elevation`. They also include `savedLocalTime` (formatted `yyyy-MM-dd'T'HH:mm:ss`) when the entry carries it; older rows omit it. An entry with a photo includes `photoKey` (a server-generated random key; never accepted from client JSON); entries without one omit it. The `/positions/current` preview additionally returns a response-only `isDay` flag for the current conditions and a `forecast` array with the next `weather.forecast-hours` future hours (the current hour is skipped); each slice carries `time`, `temperature`, `weatherCode`, `uvIndex`, `precipitationProbability` and `isDay`. Neither `isDay` nor `forecast` is persisted, and they are not returned by the other endpoints. No new endpoints were introduced for UV-Index and elevation; they are persisted and returned by the existing endpoints above.
 
@@ -226,7 +244,8 @@ the secret `adminKey`. Limits:
 `pwa-standard` = 10 reads / 30 s, `pwa-critical` = 5 writes+deletes / 30 s, both as
 shared pools keyed by `userId`. The game endpoints use the same buckets
 (`GET /games/{game}/highscore` reads, `POST /games/{game}/highscore` writes), as
-does the world map (`GET /places/cities`, reads).
+does the world map (`GET /places/cities`, reads) and the collection endpoints
+(reads `pwa-standard`, writes/deletes `pwa-critical`).
 
 On top of these per-user request limits, outgoing calls to external services are
 protected by **global** token buckets shared by all users, because the providers
@@ -278,6 +297,14 @@ A third business object is the `GameHighscore`, the best score of one account in
 - `city`: The city of that score, nullable and not shown yet.
 - The nickname is **not** stored; it is resolved from the account on read, so a rename is reflected and a missing name falls back to `anonymous`.
 
+A fourth business object is the `Collection`, a named, owner-only group of saved positions:
+
+- `id`: The primary key.
+- `userId`: The owner; collections are private and every access is owner-scoped.
+- `name`: Trimmed, 1–100 characters.
+- `createdAt`: Server timestamp.
+- The stops are represented by `CollectionEntry` rows (join table): one row per `(collectionId, positionId)` with `id` and `addedAt`. A position can belong to several collections; deleting a collection removes its entries but never the positions, and deleting a position removes its entries. The timeline stats (stop count, date range, distance, cities/countries, highest elevation) are derived from the member positions on read, not stored.
+
 ### 4.1. Managing the Tag Vocabulary (`PositionTag`)
 
 The selectable tags are defined by the `PositionTag` enum on the backend and mirrored in the `PREDEFINED_TAGS` list in the frontend (`frontend/js/pages/locate.js`).
@@ -306,8 +333,9 @@ controls (business logic) and entities (business objects). This documentation
 describes the system from a functional point of view; the complete technical
 component breakdown lives in `docs/technical-landscape.md` → ECB Architecture.
 Each feature — `locator` for positions, `aroundme` for places, `users` for accounts,
-`game` for the game high scores and `sharing` for share links and the public share
-page — is a separate BCE component.
+`game` for the game high scores, `sharing` for share links and the public share
+page and `collections` for named groups and their owner-only timeline — is a
+separate BCE component.
 
 ## 6. Change Log
 
