@@ -33,7 +33,7 @@ Read only the section(s) relevant to the change (grep by heading). Read a whole 
 - The changelog is the record of what shipped; never leave implemented items in the todo list.
 
 ## Repo Map
-- `backend/` Quarkus service, BCE components `aroundme/`, `collections/`, `game/`, `locator/`, `notifications/`, `sharing/`, `system/`, `users/` (each boundary/control/entity; `sharing/` also owns the public share page).
+- `backend/` Quarkus service, BCE components `aroundme/`, `collections/`, `game/`, `locator/`, `notifications/`, `sharing/`, `system/`, `users/` (each boundary/control/entity; `sharing/` also owns the public share pages).
 - `backend/src/main/resources/db/migration/` Flyway. Never edit an applied migration (checksum) — add a new `V<n>__*.sql`.
 - `backend-st/` out-of-process system tests (REST client → :8090).
 - `frontend/` PWA, no bundler: `index.html` (APP_VERSION/APP_BUILD), `sw.js` (precache), `js/`, `locales/`, `css/style.css`.

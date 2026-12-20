@@ -24,12 +24,15 @@ public class TooManyRequestsMapper implements ExceptionMapper<RateLimitException
     @Override
     public Response toResponse(RateLimitException exception) {
         long retryAfterSeconds = Math.max(1, exception.getWaitTimeInMilliSeconds() / 1000);
-        String userId = this.routingContext.request().getParam("userId");
+        String rawUserId = this.routingContext.request().getParam("userId");
+        String userId = rawUserId == null || rawUserId.isBlank()
+                ? "unknown"
+                : LogValues.safe(rawUserId);
         String method = this.routingContext.request().method().name();
-        String path = this.routingContext.request().path();
+        String path = LogValues.safe(LogValues.redactSharePath(this.routingContext.request().path()));
         LOG.log(System.Logger.Level.INFO,
                 "Rate limit exceeded for user {0}: {1} {2} – retry after {3}s",
-                userId == null ? "unknown" : userId, method, path, retryAfterSeconds);
+                userId, method, path, retryAfterSeconds);
 
         return TooManyRequests.response(retryAfterSeconds);
     }

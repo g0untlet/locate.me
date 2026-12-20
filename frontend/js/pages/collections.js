@@ -6,6 +6,8 @@ import {
     apiDeleteCollection,
     apiAddCollectionPositions,
     apiRemoveCollectionPosition,
+    apiCreateShare,
+    apiDeleteShare,
     apiFetchPhoto,
     apiGetPositionsWithMeta
 } from '../api.js';
@@ -23,16 +25,20 @@ import {
     getWeatherIconSvg,
     formatDistanceKm,
     formatElevation,
-    distanceMeters
+    distanceMeters,
+    shareLocation,
+    showCopied
 } from '../utils.js';
 
 /* ==========================================================================
-   Collections (R4a): owner-only named groups of saved positions.
+   Collections (R4a + R4b): owner-managed named groups of saved positions and
+   their public read-only share links.
 
    Lives as the third segment of the History view toggle. The module owns the
-   list, the detail timeline (day sections, stats, Leaflet trace) and the
-   "Add to collection" / "Add places" dialogs. It fetches everything it needs
-   from /api/collections instead of relying on the history list's state.
+   list, the detail timeline (day sections, stats, Leaflet trace), the share
+   preview/link/revoke dialog and the "Add to collection" / "Add places"
+   dialogs. It fetches everything it needs from /api/collections and
+   /api/shares instead of relying on the history list's state.
    ========================================================================== */
 
 const OSM_TILE_URL = 'https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png';
@@ -638,6 +644,17 @@ function renderDetail(detail, userId) {
                 </button>
                 <h2 class="collection-detail-title">${escapeHtml(detail.name)}</h2>
                 <div class="collection-detail-actions">
+                    <button type="button" class="collection-icon-btn btn-share-collection"
+                            aria-label="${escapeHtml(t('history.share'))}" title="${escapeHtml(t('history.share'))}"
+                            ${positions.length === 0 ? 'disabled' : ''}>
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                            <circle cx="18" cy="5" r="3"></circle>
+                            <circle cx="6" cy="12" r="3"></circle>
+                            <circle cx="18" cy="19" r="3"></circle>
+                            <line x1="8.59" y1="13.51" x2="15.42" y2="17.49"></line>
+                            <line x1="15.41" y1="6.51" x2="8.59" y2="10.49"></line>
+                        </svg>
+                    </button>
                     <button type="button" class="collection-icon-btn btn-detail-rename"
                             aria-label="${escapeHtml(t('collections.rename'))}" title="${escapeHtml(t('collections.rename'))}">
                         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
@@ -669,6 +686,9 @@ function renderDetail(detail, userId) {
         </div>`;
 
     container.querySelector('.btn-collection-back').addEventListener('click', () => loadCollections());
+    container.querySelector('.btn-share-collection').addEventListener('click', () => {
+        openCollectionShareDialog(detail, positions, userId);
+    });
     container.querySelector('.btn-detail-rename').addEventListener('click', () => {
         openNameDialog({
             title: t('collections.dialogTitleRename'),
@@ -1065,6 +1085,171 @@ export function openCollectionDialogFor(pos, userId) {
                 : t('collections.loadFailed');
             stateEl.classList.remove('hidden');
         });
+}
+
+/* --------------------------------------------------------------------------
+   Share dialog for a collection detail: first a "what will be visible"
+   preview, then the active short link (copy / native share / revoke). A
+   revoked link can be regenerated with a fresh token. The snapshot itself is
+   built by the backend from the owned collection — the client sends only the
+   collection id.
+   -------------------------------------------------------------------------- */
+function openCollectionShareDialog(collection, positions, userId) {
+    const dialog = document.createElement('dialog');
+    dialog.className = 'collection-dialog collection-share-dialog';
+    dialog.innerHTML = `<div class="collection-dialog-card collection-share-card"></div>`;
+    const card = dialog.querySelector('.collection-share-card');
+    let busy = false;
+    let share = null;
+
+    const closeDialog = () => dialog.close();
+    dialog.addEventListener('click', (e) => {
+        if (e.target === dialog) closeDialog();
+    });
+    dialog.addEventListener('close', () => dialog.remove());
+
+    const photoCount = positions.filter(pos => Boolean(pos.photoKey)).length;
+    const commentCount = positions.filter(pos => pos.comment && String(pos.comment).trim() !== '').length;
+    const previewStops = positions.slice(0, 4).map(pos => `
+        <li class="collection-share-stop">
+            <span class="collection-share-stop-address">${escapeHtml(formatShortAddress(pos))}</span>
+            <span class="collection-share-stop-date">${escapeHtml(formatRelativeDate(pos.timestamp, pos.savedLocalTime))}</span>
+        </li>`).join('');
+    const moreStops = positions.length > 4
+        ? `<li class="collection-share-more">${escapeHtml(t('collections.moreStops', { count: positions.length - 4 }))}</li>`
+        : '';
+
+    const createShare = (triggerBtn) => {
+        if (busy) return;
+        busy = true;
+        const originalLabel = triggerBtn ? triggerBtn.textContent : '';
+        if (triggerBtn) {
+            triggerBtn.disabled = true;
+            triggerBtn.textContent = t('collections.loading');
+        }
+        apiCreateShare(userId, { kind: 'collection', sourceId: Number(collection.id) })
+            .then(created => {
+                busy = false;
+                share = created;
+                renderLink();
+            })
+            .catch(err => {
+                busy = false;
+                console.warn('Could not create collection share link:', err);
+                if (triggerBtn) {
+                    triggerBtn.disabled = false;
+                    triggerBtn.textContent = originalLabel;
+                }
+                const message = err && err.status === 429 ? t('errors.tooManyRequests') : t('errors.shareFailed');
+                renderPreview(message);
+            });
+    };
+
+    const copyShareLink = (url, btn, input) => {
+        const fallback = () => {
+            input.focus();
+            input.select();
+            if (typeof document.execCommand === 'function') {
+                let copied = false;
+                try { copied = document.execCommand('copy'); } catch (e) { /* clipboard blocked */ }
+                if (copied) showCopied(btn);
+            }
+        };
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+            navigator.clipboard.writeText(url).then(() => showCopied(btn)).catch(fallback);
+        } else {
+            fallback();
+        }
+    };
+
+    const renderPreview = (errorMessage) => {
+        card.innerHTML = `
+            <h2 class="collection-dialog-title">${escapeHtml(t('collections.shareTitle'))}</h2>
+            <p class="collection-dialog-subtitle">${escapeHtml(collection.name)}</p>
+            <div class="collection-share-preview">
+                <span class="label">${escapeHtml(t('collections.sharePreviewTitle'))}</span>
+                <p class="collection-share-summary">${escapeHtml(t('collections.shareSummary', {
+                    stops: positions.length,
+                    photos: photoCount,
+                    comments: commentCount
+                }))}</p>
+                <ul class="collection-share-stops">${previewStops}${moreStops}</ul>
+                <p class="collection-share-warning">${escapeHtml(t('collections.shareWarning'))}</p>
+                ${errorMessage ? `<p class="collection-dialog-error" role="alert">${escapeHtml(errorMessage)}</p>` : ''}
+            </div>
+            <div class="collection-dialog-actions">
+                <button type="button" class="collection-dialog-cancel btn-share-cancel">${escapeHtml(t('collections.cancel'))}</button>
+                <button type="button" class="collection-dialog-submit btn-share-create">${escapeHtml(t('collections.createLink'))}</button>
+            </div>`;
+        card.querySelector('.btn-share-cancel').addEventListener('click', closeDialog);
+        card.querySelector('.btn-share-create').addEventListener('click', (e) => createShare(e.currentTarget));
+    };
+
+    const renderRevoked = () => {
+        card.innerHTML = `
+            <h2 class="collection-dialog-title">${escapeHtml(t('collections.shareTitle'))}</h2>
+            <p class="collection-dialog-subtitle">${escapeHtml(collection.name)}</p>
+            <p class="collection-share-revoked">${escapeHtml(t('collections.linkRevoked'))}</p>
+            <div class="collection-dialog-actions">
+                <button type="button" class="collection-dialog-cancel btn-share-done">${escapeHtml(t('collections.done'))}</button>
+                <button type="button" class="collection-dialog-submit btn-share-create-new">${escapeHtml(t('collections.newLink'))}</button>
+            </div>`;
+        card.querySelector('.btn-share-done').addEventListener('click', closeDialog);
+        card.querySelector('.btn-share-create-new').addEventListener('click', (e) => createShare(e.currentTarget));
+    };
+
+    const renderLink = () => {
+        card.innerHTML = `
+            <h2 class="collection-dialog-title">${escapeHtml(t('collections.shareTitle'))}</h2>
+            <p class="collection-dialog-subtitle">${escapeHtml(collection.name)}</p>
+            <label class="label" for="collection-share-url">${escapeHtml(t('collections.linkTitle'))}</label>
+            <input id="collection-share-url" class="settings-input collection-share-url" type="text"
+                   readonly value="${escapeHtml(share.url)}" aria-label="${escapeHtml(t('collections.linkTitle'))}">
+            <div class="collection-share-link-actions">
+                <button type="button" class="collection-dialog-submit btn-copy-share">${escapeHtml(t('collections.copyLink'))}</button>
+                <button type="button" class="collection-dialog-cancel btn-native-share">${escapeHtml(t('history.share'))}</button>
+            </div>
+            <div class="collection-share-revoke-row">
+                <button type="button" class="collection-link-btn btn-revoke-share">${escapeHtml(t('collections.revokeLink'))}</button>
+            </div>
+            <div class="collection-dialog-actions">
+                <button type="button" class="collection-dialog-done btn-share-done">${escapeHtml(t('collections.done'))}</button>
+            </div>`;
+        const input = card.querySelector('.collection-share-url');
+        const copyBtn = card.querySelector('.btn-copy-share');
+        const nativeBtn = card.querySelector('.btn-native-share');
+        const revokeBtn = card.querySelector('.btn-revoke-share');
+
+        input.addEventListener('focus', () => input.select());
+        input.addEventListener('click', () => input.select());
+        copyBtn.addEventListener('click', () => copyShareLink(share.url, copyBtn, input));
+        nativeBtn.addEventListener('click', () => {
+            shareLocation(collection.name, share.url).then(copied => {
+                if (copied) showCopied(nativeBtn);
+            });
+        });
+        revokeBtn.addEventListener('click', () => {
+            if (!share || !window.confirm(t('collections.confirmRevoke'))) return;
+            revokeBtn.disabled = true;
+            const token = share.token;
+            apiDeleteShare(userId, token)
+                .then(() => {
+                    share = null;
+                    renderRevoked();
+                })
+                .catch(err => {
+                    console.warn('Could not revoke collection share link:', err);
+                    revokeBtn.disabled = false;
+                    showToast(t('collections.actionFailed'), 'offline');
+                });
+        });
+        card.querySelector('.btn-share-done').addEventListener('click', closeDialog);
+    };
+
+    document.body.appendChild(dialog);
+    if (typeof dialog.showModal === 'function') dialog.showModal();
+    else dialog.setAttribute('open', '');
+    renderPreview(null);
 }
 
 /* --------------------------------------------------------------------------

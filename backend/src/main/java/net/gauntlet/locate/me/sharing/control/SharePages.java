@@ -3,7 +3,17 @@
 //==============================================================================
 package net.gauntlet.locate.me.sharing.control;
 
+import java.time.Instant;
+import java.time.LocalDate;
+import java.time.ZoneOffset;
+import java.time.format.DateTimeFormatter;
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Locale;
+import java.util.Map;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 import net.gauntlet.locate.me.Control;
 
 /**
@@ -21,6 +31,56 @@ public class SharePages {
     public record Labels(String eyebrow, String openMaps, String openApp, String foot,
             String privacy, String mapTitle) {
     }
+
+    public record CollectionLabels(String eyebrow, String openApp, String foot,
+            String privacy, String mapTitle, String empty) {
+    }
+
+    /** One stop rendered on the public collection page. */
+    public record StopView(int index, String address, String time, String coordinates,
+            String latitude, String longitude, String comment, String tag,
+            boolean hasPhoto, String photoUrl) {
+    }
+
+    public record DayView(String label, List<StopView> stops) {
+    }
+
+    static final Pattern SAVED_LOCAL_TIME = Pattern.compile("^(\\d{4}-\\d{2}-\\d{2})T(\\d{2}:\\d{2})");
+    static final DateTimeFormatter TIME_FORMAT = DateTimeFormatter.ofPattern("HH:mm");
+    static final DateTimeFormatter DAY_FORMAT_EN =
+            DateTimeFormatter.ofPattern("EEEE, d MMMM yyyy", Locale.ENGLISH);
+
+    static final CollectionLabels COLLECTION_EN = new CollectionLabels(
+            "A collection shared via locate.me",
+            "locate.me",
+            "locate.me — your places, always within reach.",
+            "Anyone with this link can see the places, photos and comments in this collection.",
+            "Map",
+            "No places in this collection.");
+
+    static final CollectionLabels COLLECTION_DE = new CollectionLabels(
+            "Eine Sammlung, geteilt über locate.me",
+            "locate.me",
+            "locate.me — deine Orte, immer in Reichweite.",
+            "Jeder mit diesem Link kann die Orte, Fotos und Kommentare dieser Sammlung sehen.",
+            "Karte",
+            "Keine Orte in dieser Sammlung.");
+
+    static final CollectionLabels COLLECTION_ES = new CollectionLabels(
+            "Una colección compartida con locate.me",
+            "locate.me",
+            "locate.me — tus lugares, siempre a tu alcance.",
+            "Cualquier persona con este enlace puede ver los lugares, las fotos y los comentarios de esta colección.",
+            "Mapa",
+            "No hay lugares en esta colección.");
+
+    static final CollectionLabels COLLECTION_FR = new CollectionLabels(
+            "Une collection partagée avec locate.me",
+            "locate.me",
+            "locate.me — vos lieux, toujours à portée de main.",
+            "Toute personne disposant de ce lien peut voir les lieux, les photos et les commentaires de cette collection.",
+            "Carte",
+            "Aucun lieu dans cette collection.");
 
     // The two action labels are brand names and stay untranslated: they must sit
     // side by side on a 320 px phone, and the long "Open in Google Maps" forms
@@ -64,6 +124,112 @@ public class SharePages {
             case "fr" -> FRENCH;
             default -> ENGLISH;
         };
+    }
+
+    public CollectionLabels collectionLabels(String language) {
+        return switch (language == null ? "" : language) {
+            case "de" -> COLLECTION_DE;
+            case "es" -> COLLECTION_ES;
+            case "fr" -> COLLECTION_FR;
+            default -> COLLECTION_EN;
+        };
+    }
+
+    public String collectionDescription(String language, int stopCount) {
+        String count = String.valueOf(stopCount);
+        return switch (language == null ? "" : language) {
+            case "de" -> stopCount == 1
+                    ? "1 Ort, geteilt über locate.me"
+                    : count + " Orte, geteilt über locate.me";
+            case "es" -> stopCount == 1
+                    ? "1 lugar compartido con locate.me"
+                    : count + " lugares compartidos con locate.me";
+            case "fr" -> stopCount == 1
+                    ? "1 lieu partagé avec locate.me"
+                    : count + " lieux partagés avec locate.me";
+            default -> stopCount == 1
+                    ? "1 place shared via locate.me"
+                    : count + " places shared via locate.me";
+        };
+    }
+
+    /**
+     * Groups the frozen collection stops into day sections and formats each
+     * stop's local time. Saved local time (R2) is preferred; older snapshot
+     * stops without it fall back to the UTC timestamp so the output stays
+     * deterministic. Photo URLs are resolved by the boundary from the owner's
+     * current positions; stops whose photo disappeared simply omit it.
+     */
+    public List<DayView> collectionDays(ShareLinks.CollectionPayload payload,
+            Map<Long, String> photoUrls, String language) {
+        Map<String, List<StopView>> byDay = new LinkedHashMap<>();
+        int stopIndex = 0;
+        for (ShareLinks.CollectionStop stop : payload.stops()) {
+            stopIndex++;
+            String dayKey;
+            String time;
+            Matcher local = SAVED_LOCAL_TIME.matcher(
+                    stop.savedLocalTime() == null ? "" : stop.savedLocalTime());
+            if (local.find()) {
+                dayKey = local.group(1);
+                time = local.group(2);
+            } else if (stop.timestamp() != null && !stop.timestamp().isBlank()) {
+                try {
+                    var instant = Instant.parse(stop.timestamp()).atZone(ZoneOffset.UTC);
+                    dayKey = instant.toLocalDate().toString();
+                    time = instant.toLocalTime().format(TIME_FORMAT);
+                } catch (RuntimeException e) {
+                    dayKey = "";
+                    time = "";
+                }
+            } else {
+                dayKey = "";
+                time = "";
+            }
+            String photoUrl = stop.positionId() == null ? null : photoUrls.get(stop.positionId());
+            StopView view = new StopView(
+                    stopIndex,
+                    stop.address(),
+                    time,
+                    coordinates(stop.latitude(), stop.longitude()),
+                    rawCoordinate(stop.latitude()),
+                    rawCoordinate(stop.longitude()),
+                    stop.comment(),
+                    stop.tag(),
+                    photoUrl != null,
+                    photoUrl);
+            byDay.computeIfAbsent(dayKey, key -> new ArrayList<>()).add(view);
+        }
+        DateTimeFormatter formatter = dayFormatter(language);
+        List<DayView> days = new ArrayList<>();
+        for (var entry : byDay.entrySet()) {
+            String label = entry.getKey();
+            if (!label.isBlank()) {
+                try {
+                    label = LocalDate.parse(entry.getKey()).format(formatter);
+                } catch (RuntimeException e) {
+                    // keep the raw key when a snapshot carries an odd date
+                }
+            }
+            days.add(new DayView(label, List.copyOf(entry.getValue())));
+        }
+        return List.copyOf(days);
+    }
+
+    static DateTimeFormatter dayFormatter(String language) {
+        Locale locale = switch (language == null ? "" : language) {
+            case "de" -> Locale.GERMAN;
+            case "es" -> Locale.forLanguageTag("es");
+            case "fr" -> Locale.FRENCH;
+            default -> Locale.ENGLISH;
+        };
+        return "en".equals(language) || language == null || language.isBlank()
+                ? DAY_FORMAT_EN
+                : DateTimeFormatter.ofPattern("EEEE, d MMMM yyyy", locale);
+    }
+
+    static String rawCoordinate(double value) {
+        return String.format(Locale.ROOT, "%.6f", value);
     }
 
     public String coordinates(double latitude, double longitude) {

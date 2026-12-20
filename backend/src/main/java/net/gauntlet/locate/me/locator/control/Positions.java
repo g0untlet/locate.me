@@ -8,6 +8,7 @@ import java.time.LocalDateTime;
 import java.time.ZoneOffset;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
 import java.util.Optional;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
@@ -218,6 +219,41 @@ public class Positions {
         return parts.isEmpty() ? null : String.join(", ", parts);
     }
 
+    /**
+     * Mirrors the short address shown in the History list: an adopted place
+     * name or street first, with city and country appended; a plain display
+     * name is kept whole, and coordinates are the last resort. Used when a
+     * collection is frozen into a public share snapshot.
+     */
+    public static String shortAddress(Position position) {
+        if (position == null) {
+            return "";
+        }
+        String base;
+        boolean appendPlace = false;
+        if (present(position.osmName())) {
+            base = position.osmName().trim();
+            appendPlace = true;
+        } else if (present(position.road())) {
+            base = Stream.of(position.road(), position.houseNumber())
+                    .filter(Positions::present)
+                    .collect(Collectors.joining(" "));
+            appendPlace = true;
+        } else if (present(position.displayName())) {
+            base = position.displayName();
+        } else {
+            base = String.format(Locale.ROOT, "%.4f, %.4f",
+                    position.latitude(), position.longitude());
+        }
+        if (appendPlace) {
+            List<String> parts = Stream.of(base, position.city(), position.country())
+                    .filter(Positions::present)
+                    .toList();
+            base = String.join(", ", parts);
+        }
+        return base;
+    }
+
     static String firstValue(JsonObject object, String... names) {
         return Stream.of(names)
                 .map(name -> object.getString(name, null))
@@ -357,6 +393,23 @@ public class Positions {
         return position != null && position.userId().equals(userId)
                 ? Optional.of(position)
                 : Optional.empty();
+    }
+
+    /**
+     * Batch owner-scoped lookup for the public collection share page, so it
+     * can decide which snapshot stops still have a photo without one query per
+     * stop.
+     */
+    public List<Position> findByIdsForUser(String userId, List<Long> ids) {
+        if (userId == null || userId.isBlank() || ids == null || ids.isEmpty()) {
+            return List.of();
+        }
+        return this.em.createQuery(
+                        "SELECT p FROM Position p WHERE p.userId = :userId AND p.id IN :ids",
+                        Position.class)
+                .setParameter("userId", userId)
+                .setParameter("ids", ids)
+                .getResultList();
     }
 
     /**

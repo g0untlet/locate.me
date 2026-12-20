@@ -18,26 +18,22 @@ Why: the app currently competes on Google Maps' feature axis (save a place,
 weather, POIs, distance), where it cannot win. These slices move it onto the
 axis Google cannot copy — *your* places, *your* moment, *your* server — and
 each one is independently shippable. R1 (the moment sentence), R2 (local save
-time), R3 (photo per moment) and R4a (owner-only collections) shipped with
-0.6.0; next: **R4b/R4c**.
+time), R3 (photo per moment), R4a (owner-only collections) and R4b (public
+read-only collection link) shipped with 0.6.0; next: **R4c**.
 
 Guardrail: every Google-parity feature (more weather widgets, more POI filters)
 dilutes the differentiator and re-invites "I can do that with Google Maps too".
 Work in this section takes precedence over widening the checklist.
 
-- [ ] **R4 — collection recap, follow-ups (backend + frontend)**: R4a shipped
-  with 0.6.0 — owner-only **collections** (`V13__create_collections.sql`:
-  `collections` + `collection_positions`, a position can belong to several
-  collections; CRUD, bulk add/remove, History Collections segment, list cards,
-  stats header, day-grouped timeline with local save time, photos/moments and a
-  timestamp-order Leaflet polyline). Remaining slices:
-  - [ ] **R4b — public read-only link (S–M)**: unguessable 128-bit token →
-    read-only page, recipients register nothing. It exposes the whole collection
-    (coordinates, addresses, timestamps, comments, photos) — show a "what will
-    be visible" preview, make it revocable (regenerate/clear the token),
-    rate-limit it, and let the photo endpoint accept the share token. The token
-    in the path lands in the proxy access logs; never log it at DEBUG. Reuse
-    `share_links` (`kind = 'collection'`, `source_id = collection.id`).
+- [ ] **R4 — collection recap, follow-up (backend + frontend)**: R4a and R4b
+  shipped with 0.6.0 — **collections** (`V13__create_collections.sql`:
+  `collections` + `collection_positions`, CRUD, bulk add/remove, History
+  Collections segment, list cards, stats header, day-grouped timeline with local
+  save time, photos/moments and a timestamp-order Leaflet polyline) plus public
+  read-only links (`share_links` `kind = 'collection'`, snapshot with up to 200
+  stops, preview dialog, copy/share/revoke/regenerate UI, public Qute page with
+  timeline/Leaflet trace/token-scoped photos, `share-photo` bucket). Remaining
+  slice:
   - [ ] **R4c — community visibility (S)**: `visibility = 'community'` (new
     column on `collections`) shows the collection to all logged-in users; a
     per-user ACL is overkill for this trusted small user base.
@@ -78,15 +74,15 @@ Work in this section takes precedence over widening the checklist.
 
 ## Share Links
 
-State (0.6.0): a share row lives **forever** — `expires_at` is never set and there is
-no UI to revoke. `DELETE /api/shares/{token}` exists (owner-only, hard delete) but is
-only reachable via curl. The read path already honours an expiry
-(`ShareLinks.isReadable` → 404 via `findPublic`, hidden in `GET /api/shares`), so
-enforcement is in place; only the lifecycle is missing.
+State (0.6.0): a share row lives **forever** — `expires_at` is never set. Collection
+shares have an in-app preview/copy/revoke/regenerate dialog; place shares still have
+no in-app revoke (just `DELETE /api/shares/{token}` via curl). The read path already
+honours an expiry (`ShareLinks.isReadable` → 404 via `findPublic`, hidden in
+`GET /api/shares`), so enforcement is in place; only the lifecycle is missing.
 
 - [ ] **Default expiry**: `share.expiry-days` (0 = forever) and set `expires_at` on
   create; the public page and the share list already filter on it. Consider per-kind
-  defaults (place long, trip short) and exposing `expiresAt` in the API response so
+  defaults (place long, collection short) and exposing `expiresAt` in the API response so
   the app could show "expires in …".
 - [ ] **Collision-safe create** (must ship *with* expiry): an expired row still holds
   the unique `(user_id, kind, source_id)` key, so re-sharing that position would
@@ -96,9 +92,10 @@ enforcement is in place; only the lifecycle is missing.
   `create()`, no new dependency) or a daily job (`quarkus-scheduler` +
   `QuarkusTransaction.requiringNew()` in a control — `@Transactional` stays
   boundary-only by ArchUnit). Until then, expired rows accumulate unreachable.
-- [ ] **Revoke UI**: no in-app way to take a link back. `GET /api/shares`,
+- [ ] **Revoke UI for place shares / all links**: collection shares can be revoked
+  from their detail dialog, but place shares have no in-app revoke. `GET /api/shares`,
   `DELETE /api/shares/{token}` and `apiDeleteShare()` already exist — a Settings
-  panel listing the caller's links (or a toggle on the History tile) closes the gap.
+  panel listing the caller's links closes the remaining gap.
 - [ ] **Deactivated accounts**: their links keep rendering — the public page never
   looks at the owner's status. Decide whether to 404 shares of a disabled account.
 - [ ] Optional: dedupe **unsaved** shares (each Locate-view share creates a row, no
@@ -156,7 +153,7 @@ enforcement is in place; only the lifecycle is missing.
 - [ ] Consider edge rate limiting (TI-002) at the PROXY64 edge (its built-in visitor
   limits / CDN64) before public auth traffic.
 - [ ] **Verify `X-Forwarded-For` after the edge migration (PROXY64 → origin Caddy →
-  Quarkus)**: the per-IP buckets (`share-page`, login/registration/demo in
+  Quarkus)**: the per-IP buckets (`share-page`/`share-photo`, login/registration/demo in
   `AuthRateLimits`) key on the client address resolved through
   `quarkus.http.proxy.proxy-address-forwarding=true`. Confirm PROXY64 forwards the real
   client address and that different devices do not collapse into one bucket (e.g. hit

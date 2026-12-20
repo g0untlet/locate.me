@@ -3861,6 +3861,16 @@ button.attribution-link.attribution-version:focus-visible {
     color: var(--danger-color);
 }
 
+.collection-icon-btn:disabled {
+    opacity: 0.4;
+    cursor: not-allowed;
+}
+
+.collection-icon-btn:disabled:hover {
+    background: none;
+    color: var(--text-muted);
+}
+
 .collection-detail {
     display: flex;
     flex-direction: column;
@@ -4289,6 +4299,104 @@ button.attribution-link.attribution-version:focus-visible {
     width: 100%;
     height: 100%;
     object-fit: cover;
+}
+
+.collection-share-preview {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+}
+
+.collection-share-summary {
+    margin: 0;
+    font-size: 0.8rem;
+    color: var(--text-color);
+}
+
+.collection-share-stops {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    max-height: 160px;
+    overflow-y: auto;
+}
+
+.collection-share-stop {
+    display: flex;
+    flex-direction: column;
+    gap: 1px;
+    padding: 6px 8px;
+    border-radius: 8px;
+    background-color: var(--surface-subtle);
+    border: 1px solid var(--card-divider);
+}
+
+.collection-share-stop-address {
+    font-size: 0.8rem;
+    color: var(--text-color);
+    overflow-wrap: anywhere;
+}
+
+.collection-share-stop-date {
+    font-size: 0.68rem;
+    color: var(--text-muted);
+}
+
+.collection-share-more {
+    font-size: 0.72rem;
+    color: var(--text-muted);
+    padding: 2px 2px 0;
+}
+
+.collection-share-warning {
+    margin: 0;
+    font-size: 0.74rem;
+    line-height: 1.45;
+    color: var(--text-muted);
+}
+
+.collection-share-url {
+    width: 100%;
+    font-size: 0.78rem;
+}
+
+.collection-share-link-actions {
+    display: flex;
+    gap: 8px;
+}
+
+.collection-share-link-actions .collection-dialog-submit,
+.collection-share-link-actions .collection-dialog-cancel {
+    flex: 1 1 0;
+}
+
+.collection-share-revoke-row {
+    display: flex;
+    justify-content: center;
+}
+
+.collection-link-btn {
+    background: none;
+    border: none;
+    padding: 4px 6px;
+    border-radius: 6px;
+    font-size: 0.75rem;
+    font-weight: 600;
+    color: var(--danger-color);
+    cursor: pointer;
+}
+
+.collection-link-btn:hover { text-decoration: underline; }
+.collection-link-btn:disabled { opacity: 0.5; cursor: not-allowed; }
+
+.collection-share-revoked {
+    margin: 0;
+    font-size: 0.84rem;
+    line-height: 1.45;
+    color: var(--text-muted);
 }
 
 @media (max-width: 360px) {

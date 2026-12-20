@@ -23,9 +23,10 @@ import jakarta.validation.constraints.Size;
  * <p>The payload is stored as JSON text rather than a reference to a source row
  * because a link must keep rendering after the source changes or disappears,
  * and because a place can be shared from the Locate view before it is saved at
- * all. {@code kind} is plain text (like {@code GameHighscore.game}) so trip
- * shares need no schema change; {@code sourceId} is only used to make a
- * re-share of the same row idempotent and may be null.
+ * all. {@code kind} is plain text (like {@code GameHighscore.game}) so
+ * place and collection shares share the same table; {@code sourceId} is used to
+ * make a re-share of the same position/collection idempotent and is null for an
+ * unsaved place.
  */
 @Entity
 @Table(name = "share_links")

@@ -314,5 +314,17 @@
     "collections.distance": "Distancia",
     "collections.cities": "Ciudades",
     "collections.countries": "Países",
-    "collections.highest": "Punto más alto"
+    "collections.highest": "Punto más alto",
+    "collections.shareTitle": "Compartir colección",
+    "collections.sharePreviewTitle": "Qué será visible",
+    "collections.shareSummary": "{stops} lugares, {photos} fotos, {comments} comentarios",
+    "collections.shareWarning": "Cualquier persona con el enlace verá los lugares, direcciones, coordenadas, horas, comentarios y fotos. Puedes revocar el enlace en cualquier momento.",
+    "collections.moreStops": "+ {count} lugares más",
+    "collections.createLink": "Crear enlace",
+    "collections.linkTitle": "Enlace para compartir",
+    "collections.copyLink": "Copiar enlace",
+    "collections.revokeLink": "Revocar enlace",
+    "collections.confirmRevoke": "¿Revocar este enlace? Quien lo tenga perderá el acceso.",
+    "collections.linkRevoked": "Enlace revocado. Ya no funciona.",
+    "collections.newLink": "Crear enlace nuevo"
 }

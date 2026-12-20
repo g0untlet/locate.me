@@ -314,5 +314,17 @@
     "collections.distance": "Distance",
     "collections.cities": "Villes",
     "collections.countries": "Pays",
-    "collections.highest": "Point culminant"
+    "collections.highest": "Point culminant",
+    "collections.shareTitle": "Partager la collection",
+    "collections.sharePreviewTitle": "Ce qui sera visible",
+    "collections.shareSummary": "{stops} lieux, {photos} photos, {comments} commentaires",
+    "collections.shareWarning": "Toute personne disposant du lien verra les lieux, adresses, coordonnées, horaires, commentaires et photos. Vous pouvez révoquer le lien à tout moment.",
+    "collections.moreStops": "+ {count} autres lieux",
+    "collections.createLink": "Créer un lien",
+    "collections.linkTitle": "Lien de partage",
+    "collections.copyLink": "Copier le lien",
+    "collections.revokeLink": "Révoquer le lien",
+    "collections.confirmRevoke": "Révoquer ce lien ? Toute personne qui le possède perdra l’accès.",
+    "collections.linkRevoked": "Lien révoqué. Il ne fonctionne plus.",
+    "collections.newLink": "Créer un nouveau lien"
 }

@@ -3,6 +3,8 @@
 //==============================================================================
 package net.gauntlet.locate.me.sharing.boundary;
 
+import java.time.format.DateTimeFormatter;
+import java.util.List;
 import jakarta.annotation.security.PermitAll;
 import jakarta.inject.Inject;
 import jakarta.json.Json;
@@ -24,7 +26,9 @@ import jakarta.ws.rs.core.Response;
 import io.quarkiverse.bucket4j.runtime.RateLimited;
 import org.eclipse.microprofile.config.inject.ConfigProperty;
 import net.gauntlet.locate.me.Boundary;
+import net.gauntlet.locate.me.collections.control.Collections;
 import net.gauntlet.locate.me.locator.control.Positions;
+import net.gauntlet.locate.me.locator.entity.Position;
 import net.gauntlet.locate.me.sharing.control.ShareLinks;
 import net.gauntlet.locate.me.sharing.entity.ShareLink;
 import net.gauntlet.locate.me.users.control.CurrentUser;
@@ -33,8 +37,11 @@ import net.gauntlet.locate.me.users.control.CurrentUser;
  * Authenticated API for share links.
  *
  * <p>Creating a share is a write: the returned URL is the only thing the client
- * needs, and the payload stays on the server. Re-sharing a saved position
- * returns the existing link (200) instead of minting a second token (201).
+ * needs, and the payload stays on the server. Re-sharing a saved position or
+ * collection returns the existing link (200) instead of minting a second token
+ * (201). Place payloads are frozen from the client (a place may be shared
+ * before it is saved); collection snapshots are assembled server-side from the
+ * caller's owned collection — client-supplied stop data is never trusted.
  */
 @Boundary
 @Path("/shares")
@@ -44,6 +51,9 @@ public class SharesResource {
 
     static final System.Logger LOG = System.getLogger(SharesResource.class.getName());
 
+    static final DateTimeFormatter SAVED_LOCAL_TIME_FORMAT =
+            DateTimeFormatter.ofPattern("yyyy-MM-dd'T'HH:mm:ss");
+
     @Inject
     ShareLinks shareLinks;
 
@@ -52,6 +62,9 @@ public class SharesResource {
 
     @Inject
     Positions positions;
+
+    @Inject
+    Collections collections;
 
     @ConfigProperty(name = "share.public-base-url")
     String publicBaseUrl;
@@ -69,32 +82,79 @@ public class SharesResource {
 
         String kind;
         Long sourceId;
-        ShareLinks.SharePayload payload;
         try {
             kind = json.getString("kind", ShareLinks.KIND_PLACE);
             sourceId = json.containsKey("sourceId") && !json.isNull("sourceId")
                     ? json.getJsonNumber("sourceId").longValue()
                     : null;
+        } catch (RuntimeException e) {
+            throw new BadRequestException("Invalid share payload", e);
+        }
+
+        if (ShareLinks.KIND_COLLECTION.equals(kind)) {
+            return this.createCollectionShare(userId, sourceId);
+        }
+
+        ShareLinks.SharePayload payload;
+        try {
             payload = ShareLinks.SharePayload.fromJSON(json.getJsonObject("payload"));
         } catch (RuntimeException e) {
             throw new BadRequestException("Invalid share payload", e);
         }
 
-        // A share may only reference a saved position of the caller; the public
-        // page additionally checks ownership, this keeps foreign ids out of the
-        // table in the first place.
+        // A place share may only reference a saved position of the caller; the
+        // public page additionally checks ownership, this keeps foreign ids out
+        // of the table in the first place.
         if (sourceId != null && this.positions.findByIdForUser(sourceId, userId).isEmpty()) {
             throw new BadRequestException("sourceId does not belong to the caller");
         }
 
         try {
             ShareLinks.Created created = this.shareLinks.create(userId, kind, payload, sourceId);
-            return Response.status(created.existing() ? Response.Status.OK : Response.Status.CREATED)
-                    .entity(this.toJSON(created.link()))
-                    .build();
+            return this.createdResponse(created);
         } catch (IllegalArgumentException e) {
             throw new BadRequestException(e.getMessage(), e);
         }
+    }
+
+    Response createCollectionShare(String userId, Long sourceId) {
+        if (sourceId == null) {
+            throw new BadRequestException("sourceId is mandatory for collection shares");
+        }
+        Collections.CollectionDetail detail = this.collections.findWithPositions(sourceId, userId)
+                .orElseThrow(() -> new BadRequestException("sourceId does not belong to the caller"));
+        List<Position> positions = detail.positions();
+        if (positions.isEmpty()) {
+            throw new BadRequestException("collection has no places to share");
+        }
+        List<ShareLinks.CollectionStop> stops = positions.stream()
+                .map(position -> new ShareLinks.CollectionStop(
+                        position.id(),
+                        Positions.shortAddress(position),
+                        position.latitude(),
+                        position.longitude(),
+                        position.timestamp().toString(),
+                        position.savedLocalTime() != null
+                                ? position.savedLocalTime().format(SAVED_LOCAL_TIME_FORMAT)
+                                : null,
+                        position.comment(),
+                        position.tag() != null ? position.tag().name() : null,
+                        position.photoKey() != null))
+                .toList();
+        ShareLinks.CollectionPayload payload =
+                new ShareLinks.CollectionPayload(detail.collection().name(), stops);
+        try {
+            ShareLinks.Created created = this.shareLinks.createCollection(userId, payload, sourceId);
+            return this.createdResponse(created);
+        } catch (IllegalArgumentException e) {
+            throw new BadRequestException(e.getMessage(), e);
+        }
+    }
+
+    Response createdResponse(ShareLinks.Created created) {
+        return Response.status(created.existing() ? Response.Status.OK : Response.Status.CREATED)
+                .entity(this.toJSON(created.link()))
+                .build();
     }
 
     @GET

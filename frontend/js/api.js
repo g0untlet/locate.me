@@ -232,9 +232,10 @@ export async function apiGetWorldCities() {
 }
 
 /* ==========================================================================
-   POST /api/shares – create (or re-use) a short share link for a place.
-   The backend stores a frozen snapshot and answers with { token, url }, so the
-   message carries a short, opaque link instead of the place data itself.
+   POST /api/shares – create (or re-use) a short share link for a place or a
+   collection. The backend stores a frozen snapshot (for a collection it builds
+   it server-side from sourceId) and answers with { token, url }, so the message
+   carries a short, opaque link instead of the data itself.
    ========================================================================== */
 export async function apiCreateShare(userId, share) {
     const response = await authorizedFetch(
