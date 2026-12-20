@@ -223,7 +223,7 @@ public class Positions {
      * Mirrors the short address shown in the History list: an adopted place
      * name or street first, with city and country appended; a plain display
      * name is kept whole, and coordinates are the last resort. Used when a
-     * collection is frozen into a public share snapshot.
+     * collection is rendered on the public share page.
      */
     public static String shortAddress(Position position) {
         if (position == null) {
@@ -393,23 +393,6 @@ public class Positions {
         return position != null && position.userId().equals(userId)
                 ? Optional.of(position)
                 : Optional.empty();
-    }
-
-    /**
-     * Batch owner-scoped lookup for the public collection share page, so it
-     * can decide which snapshot stops still have a photo without one query per
-     * stop.
-     */
-    public List<Position> findByIdsForUser(String userId, List<Long> ids) {
-        if (userId == null || userId.isBlank() || ids == null || ids.isEmpty()) {
-            return List.of();
-        }
-        return this.em.createQuery(
-                        "SELECT p FROM Position p WHERE p.userId = :userId AND p.id IN :ids",
-                        Position.class)
-                .setParameter("userId", userId)
-                .setParameter("ids", ids)
-                .getResultList();
     }
 
     /**

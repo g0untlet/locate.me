@@ -252,6 +252,25 @@ public class Collections {
     }
 
     /**
+     * Live membership check used by the public collection photo route: a token
+     * may only serve a stop photo while the position is still part of the
+     * owner's collection.
+     */
+    public boolean containsPosition(Long collectionId, String userId, Long positionId) {
+        if (positionId == null || this.findOwned(collectionId, userId).isEmpty()) {
+            return false;
+        }
+        long count = this.em.createQuery(
+                        "SELECT COUNT(ce) FROM CollectionEntry ce "
+                                + "WHERE ce.collectionId = :collectionId AND ce.positionId = :positionId",
+                        Long.class)
+                .setParameter("collectionId", collectionId)
+                .setParameter("positionId", positionId)
+                .getSingleResult();
+        return count > 0;
+    }
+
+    /**
      * Removes one membership. Returns false only when the collection itself is
      * unknown or belongs to another user; removing a position that is not in
      * the collection is an idempotent success.

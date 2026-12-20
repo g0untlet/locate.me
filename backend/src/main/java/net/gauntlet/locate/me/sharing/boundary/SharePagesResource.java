@@ -3,12 +3,11 @@
 //==============================================================================
 package net.gauntlet.locate.me.sharing.boundary;
 
+import java.time.format.DateTimeFormatter;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.Objects;
 import java.util.Optional;
-import java.util.stream.Collectors;
 import jakarta.annotation.security.PermitAll;
 import jakarta.inject.Inject;
 import jakarta.ws.rs.DefaultValue;
@@ -27,6 +26,7 @@ import io.quarkus.qute.Template;
 import org.eclipse.microprofile.config.inject.ConfigProperty;
 import net.gauntlet.locate.me.Boundary;
 import net.gauntlet.locate.me.aroundme.control.ClientLanguage;
+import net.gauntlet.locate.me.collections.control.Collections;
 import net.gauntlet.locate.me.locator.control.Photos;
 import net.gauntlet.locate.me.locator.control.Positions;
 import net.gauntlet.locate.me.locator.entity.Position;
@@ -43,11 +43,12 @@ import net.gauntlet.locate.me.sharing.entity.ShareLink;
  * telling them apart. The pages are deliberately {@code noindex} but still
  * crawlable by link-preview fetchers, which ignore robots rules.
  *
- * <p>Place shares render the frozen place snapshot; collection shares render
- * the frozen collection snapshot with day sections, live-owned stop photos
- * addressed only through this token, and a Leaflet trace from DOM data
- * attributes (never from user data injected into script). Neither route logs
- * the token.
+ * <p>Place shares render the frozen place snapshot; collection shares render the
+ * owner's live collection (name, stats, stops and photos) with day sections,
+ * token-scoped photos and a Leaflet trace from DOM data attributes (never from
+ * user data injected into script). Collection pages/photos answer
+ * {@code Cache-Control: no-store} so edits and revocation are reflected
+ * immediately. Neither route logs the token.
  */
 @Boundary
 @Path("/s")
@@ -55,6 +56,9 @@ import net.gauntlet.locate.me.sharing.entity.ShareLink;
 public class SharePagesResource {
 
     static final System.Logger LOG = System.getLogger(SharePagesResource.class.getName());
+
+    static final DateTimeFormatter SAVED_LOCAL_TIME_FORMAT =
+            DateTimeFormatter.ofPattern("yyyy-MM-dd'T'HH:mm:ss");
 
     static final String NOT_FOUND_HTML = """
             <!DOCTYPE html>
@@ -86,6 +90,9 @@ public class SharePagesResource {
 
     @Inject
     Photos photos;
+
+    @Inject
+    Collections collections;
 
     @Inject
     @Location("share.html")
@@ -166,53 +173,62 @@ public class SharePagesResource {
                 .data("labelMapTitle", labels.mapTitle())
                 .render();
 
-        return pageResponse(html, language);
+        return pageResponse(html, language, "public, max-age=60");
     }
 
     Response collectionPage(ShareLink link, String acceptLanguage) {
-        ShareLinks.CollectionPayload payload;
-        try {
-            payload = this.shareLinks.collectionPayloadOf(link);
-        } catch (RuntimeException e) {
-            LOG.log(System.Logger.Level.WARNING, "Invalid collection snapshot for share kind {0}", link.kind());
+        if (link.sourceId() == null) {
+            return notFoundPage();
+        }
+        Collections.CollectionDetail detail = this.collections.findWithPositions(link.sourceId(), link.userId())
+                .orElse(null);
+        if (detail == null) {
             return notFoundPage();
         }
         String language = ClientLanguage.fromAcceptLanguage(acceptLanguage);
         SharePages.CollectionLabels labels = this.sharePages.collectionLabels(language);
 
-        // The snapshot fixes the stops; photos stay live from the owner's
-        // positions (a removed photo simply disappears from the page). The
-        // photo route additionally checks that the position belongs to the
-        // snapshot.
-        List<Long> stopIds = payload.stops().stream()
-                .map(ShareLinks.CollectionStop::positionId)
-                .filter(Objects::nonNull)
-                .distinct()
+        List<Position> positions = detail.positions();
+        List<SharePages.CollectionStop> stops = positions.stream()
+                .map(position -> new SharePages.CollectionStop(
+                        position.id(),
+                        Positions.shortAddress(position),
+                        position.latitude(),
+                        position.longitude(),
+                        position.timestamp().toString(),
+                        position.savedLocalTime() != null
+                                ? position.savedLocalTime().format(SAVED_LOCAL_TIME_FORMAT)
+                                : null,
+                        position.comment(),
+                        position.tag() != null ? position.tag().name() : null,
+                        position.elevation() != null ? position.elevation().doubleValue() : null,
+                        position.city(),
+                        position.country()))
                 .toList();
-        Map<Long, Position> livePositions = this.positions.findByIdsForUser(link.userId(), stopIds).stream()
-                .collect(Collectors.toMap(Position::id, position -> position, (first, second) -> first));
         Map<Long, String> photoUrls = new LinkedHashMap<>();
-        for (ShareLinks.CollectionStop stop : payload.stops()) {
-            Position live = livePositions.get(stop.positionId());
-            if (live != null && live.photoKey() != null) {
-                photoUrls.put(stop.positionId(),
-                        this.publicBaseUrl + "/s/" + link.token() + "/photo/" + stop.positionId());
+        for (Position position : positions) {
+            if (position.photoKey() != null) {
+                photoUrls.put(position.id(),
+                        this.publicBaseUrl + "/s/" + link.token() + "/photo/" + position.id());
             }
         }
-        String coverPhotoUrl = payload.stops().stream()
-                .map(stop -> photoUrls.get(stop.positionId()))
-                .filter(Objects::nonNull)
+        String coverPhotoUrl = positions.stream()
+                .filter(position -> position.photoKey() != null)
+                .map(position -> photoUrls.get(position.id()))
                 .findFirst()
                 .orElse(null);
         boolean hasPhoto = coverPhotoUrl != null;
-        boolean hasStops = !payload.stops().isEmpty();
-        String description = this.sharePages.collectionDescription(language, payload.stops().size());
+        boolean hasStops = !stops.isEmpty();
+        String description = this.sharePages.collectionDescription(language, stops.size());
+        SharePages.CollectionStats stats = this.sharePages.collectionStats(stops);
 
         String html = this.shareCollectionPage
                 .data("locale", language)
-                .data("title", payload.title())
+                .data("title", detail.collection().name())
                 .data("description", description)
-                .data("days", this.sharePages.collectionDays(payload, photoUrls, language))
+                .data("stats", stats)
+                .data("hasStats", hasStops)
+                .data("days", this.sharePages.collectionDays(stops, photoUrls, language))
                 .data("hasStops", hasStops)
                 .data("hasMap", hasStops)
                 .data("hasPhoto", hasPhoto)
@@ -225,9 +241,15 @@ public class SharePagesResource {
                 .data("labelPrivacy", labels.privacy())
                 .data("labelMapTitle", labels.mapTitle())
                 .data("labelEmpty", labels.empty())
+                .data("labelDays", labels.days())
+                .data("labelStops", labels.stops())
+                .data("labelDistance", labels.distance())
+                .data("labelCities", labels.cities())
+                .data("labelCountries", labels.countries())
+                .data("labelHighest", labels.highest())
                 .render();
 
-        return pageResponse(html, language);
+        return pageResponse(html, language, "no-store");
     }
 
     @GET
@@ -250,7 +272,7 @@ public class SharePagesResource {
         }
         Position position = this.positions.findByIdForUser(link.sourceId(), link.userId())
                 .orElse(null);
-        return photoResponse(position, thumb);
+        return photoResponse(position, thumb, "public, max-age=60");
     }
 
     @GET
@@ -266,27 +288,19 @@ public class SharePagesResource {
             return Response.status(Response.Status.NOT_FOUND).build();
         }
         ShareLink link = found.get();
-        if (!ShareLinks.KIND_COLLECTION.equals(link.kind()) || positionId == null) {
+        if (!ShareLinks.KIND_COLLECTION.equals(link.kind())
+                || positionId == null || link.sourceId() == null) {
             return Response.status(Response.Status.NOT_FOUND).build();
         }
-        ShareLinks.CollectionPayload payload;
-        try {
-            payload = this.shareLinks.collectionPayloadOf(link);
-        } catch (RuntimeException e) {
-            LOG.log(System.Logger.Level.WARNING, "Invalid collection snapshot for share kind {0}", link.kind());
-            return Response.status(Response.Status.NOT_FOUND).build();
-        }
-        boolean member = payload.stops().stream()
-                .anyMatch(stop -> positionId.equals(stop.positionId()));
-        if (!member) {
+        if (!this.collections.containsPosition(link.sourceId(), link.userId(), positionId)) {
             return Response.status(Response.Status.NOT_FOUND).build();
         }
         Position position = this.positions.findByIdForUser(positionId, link.userId())
                 .orElse(null);
-        return photoResponse(position, thumb);
+        return photoResponse(position, thumb, "no-store");
     }
 
-    Response photoResponse(Position position, boolean thumb) {
+    Response photoResponse(Position position, boolean thumb, String cacheControl) {
         if (position == null || position.photoKey() == null) {
             return Response.status(Response.Status.NOT_FOUND).build();
         }
@@ -296,7 +310,7 @@ public class SharePagesResource {
         }
         return Response.ok(image.get())
                 .type("image/jpeg")
-                .header(HttpHeaders.CACHE_CONTROL, "public, max-age=60")
+                .header(HttpHeaders.CACHE_CONTROL, cacheControl)
                 .build();
     }
 
@@ -310,12 +324,12 @@ public class SharePagesResource {
                 .orElse(null);
     }
 
-    static Response pageResponse(String html, String language) {
+    static Response pageResponse(String html, String language, String cacheControl) {
         return Response.ok(html)
                 .type(MediaType.TEXT_HTML)
                 .header("Content-Language", language)
                 .header("X-Robots-Tag", "noindex")
-                .header(HttpHeaders.CACHE_CONTROL, "public, max-age=60")
+                .header(HttpHeaders.CACHE_CONTROL, cacheControl)
                 .build();
     }
 

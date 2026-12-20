@@ -17,16 +17,17 @@ import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
 
 /**
- * One short share link: an opaque token pointing at a frozen snapshot of what
- * was shared.
+ * One short share link: an opaque token pointing at shared content.
  *
- * <p>The payload is stored as JSON text rather than a reference to a source row
- * because a link must keep rendering after the source changes or disappears,
- * and because a place can be shared from the Locate view before it is saved at
- * all. {@code kind} is plain text (like {@code GameHighscore.game}) so
- * place and collection shares share the same table; {@code sourceId} is used to
- * make a re-share of the same position/collection idempotent and is null for an
- * unsaved place.
+ * <p>A place share stores a frozen snapshot in the payload as JSON text rather
+ * than a reference to a source row, so a link keeps rendering after the source
+ * changes or disappears, and a place can be shared from the Locate view before
+ * it is saved at all. A collection share is a live reference: {@code sourceId}
+ * is the collection id and the payload holds only a marker; the public page
+ * reads the owner's current collection on each request. {@code kind} is plain
+ * text (like {@code GameHighscore.game}) so place and collection shares share
+ * the same table; {@code sourceId} also makes a re-share of the same
+ * position/collection idempotent and is null for an unsaved place.
  */
 @Entity
 @Table(name = "share_links")

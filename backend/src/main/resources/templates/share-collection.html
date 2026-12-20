@@ -61,6 +61,20 @@
             color: #000000; overflow-wrap: anywhere;
         }
         .description { margin: 0 0 18px; font-size: 0.9rem; color: #64748b; }
+        .stats {
+            display: grid; grid-template-columns: repeat(3, minmax(0, 1fr));
+            gap: 6px; margin-bottom: 22px;
+        }
+        .stat {
+            display: flex; flex-direction: column; align-items: center; gap: 2px;
+            padding: 8px 4px; text-align: center; border-radius: 10px;
+            background: #f8fafc; border: 1px solid #e2e8f0;
+        }
+        .stat-value { font-size: 0.85rem; font-weight: 700; color: #1e293b; font-variant-numeric: tabular-nums; }
+        .stat-label {
+            font-size: 0.62rem; font-weight: 600; letter-spacing: 0.3px;
+            text-transform: uppercase; color: #64748b;
+        }
         .map {
             height: 280px; border: 1px solid #e2e8f0; border-radius: 16px;
             overflow: hidden; margin-bottom: 22px; background: #e2e8f0;
@@ -126,6 +140,9 @@
             .brand .accent { color: #72b2dc; }
             .map { border-color: #334155; background: #0f172a; }
             .stop { background: #0f172a; border-color: #334155; }
+            .stat { background: #0f172a; border-color: #334155; }
+            .stat-value { color: #f8fafc; }
+            .stat-label { color: #94a3b8; }
             .stop-comment { color: #cbd5e1; border-color: #334155; }
             .tag { color: #7ec8e3; background: #1e3a4f; }
         }
@@ -147,6 +164,35 @@
         <div class="card">
             <h1>{title}</h1>
             <p class="description">{description}</p>
+
+            {#if hasStats}
+            <div class="stats">
+                <div class="stat">
+                    <span class="stat-value">{stats.days}</span>
+                    <span class="stat-label">{labelDays}</span>
+                </div>
+                <div class="stat">
+                    <span class="stat-value">{stats.stops}</span>
+                    <span class="stat-label">{labelStops}</span>
+                </div>
+                <div class="stat">
+                    <span class="stat-value">{stats.distance}</span>
+                    <span class="stat-label">{labelDistance}</span>
+                </div>
+                <div class="stat">
+                    <span class="stat-value">{stats.cities}</span>
+                    <span class="stat-label">{labelCities}</span>
+                </div>
+                <div class="stat">
+                    <span class="stat-value">{stats.countries}</span>
+                    <span class="stat-label">{labelCountries}</span>
+                </div>
+                <div class="stat">
+                    <span class="stat-value">{stats.highest}</span>
+                    <span class="stat-label">{labelHighest}</span>
+                </div>
+            </div>
+            {/if}
 
             {#if hasMap}
             <div id="collection-map" class="map" role="region" aria-label="{labelMapTitle}"></div>

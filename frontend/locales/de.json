@@ -296,7 +296,7 @@
     "collections.done": "Fertig",
     "collections.dialogTitleNew": "Neue Sammlung",
     "collections.dialogTitleRename": "Sammlung umbenennen",
-    "collections.confirmDelete": "Sammlung „{name}“ löschen? Die Orte bleiben in deiner History.",
+    "collections.confirmDelete": "Sammlung „{name}“ löschen? Die Orte bleiben in deiner History. Ein bestehender Freigabelink funktioniert danach nicht mehr.",
     "collections.nameRequired": "Bitte einen Namen eingeben.",
     "collections.actionFailed": "Aktion fehlgeschlagen. Bitte erneut versuchen.",
     "collections.loadFailed": "Sammlungen konnten nicht geladen werden. Bitte erneut versuchen.",
@@ -326,5 +326,6 @@
     "collections.revokeLink": "Link widerrufen",
     "collections.confirmRevoke": "Diesen Link widerrufen? Wer ihn hat, verliert den Zugriff.",
     "collections.linkRevoked": "Link widerrufen. Er funktioniert nicht mehr.",
-    "collections.newLink": "Neuen Link erstellen"
+    "collections.newLink": "Neuen Link erstellen",
+    "collections.shareLiveNote": "Dieser Link zeigt immer die aktuelle Sammlung: Orte, Name und Fotos aktualisieren sich für alle mit dem Link. Du kannst ihn jederzeit widerrufen."
 }

@@ -4358,6 +4358,16 @@ button.attribution-link.attribution-version:focus-visible {
     color: var(--text-muted);
 }
 
+.collection-share-live {
+    margin: 0;
+    padding: 7px 9px;
+    border-radius: 8px;
+    background-color: var(--primary-tint);
+    color: var(--primary-dark);
+    font-size: 0.74rem;
+    line-height: 1.45;
+}
+
 .collection-share-url {
     width: 100%;
     font-size: 0.78rem;

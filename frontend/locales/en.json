@@ -296,7 +296,7 @@
     "collections.done": "Done",
     "collections.dialogTitleNew": "New collection",
     "collections.dialogTitleRename": "Rename collection",
-    "collections.confirmDelete": "Delete collection \"{name}\"? The places stay in your History.",
+    "collections.confirmDelete": "Delete collection \"{name}\"? The places stay in your History. An existing share link will stop working.",
     "collections.nameRequired": "Please enter a name.",
     "collections.actionFailed": "Action failed. Please try again.",
     "collections.loadFailed": "Could not load collections. Please try again.",
@@ -326,5 +326,6 @@
     "collections.revokeLink": "Revoke link",
     "collections.confirmRevoke": "Revoke this link? Anyone who has it will lose access.",
     "collections.linkRevoked": "Link revoked. It no longer works.",
-    "collections.newLink": "Create new link"
+    "collections.newLink": "Create new link",
+    "collections.shareLiveNote": "This link always shows the current collection: places, name and photos update for everyone with the link. You can revoke it at any time."
 }

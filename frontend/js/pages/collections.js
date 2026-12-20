@@ -645,8 +645,7 @@ function renderDetail(detail, userId) {
                 <h2 class="collection-detail-title">${escapeHtml(detail.name)}</h2>
                 <div class="collection-detail-actions">
                     <button type="button" class="collection-icon-btn btn-share-collection"
-                            aria-label="${escapeHtml(t('history.share'))}" title="${escapeHtml(t('history.share'))}"
-                            ${positions.length === 0 ? 'disabled' : ''}>
+                            aria-label="${escapeHtml(t('history.share'))}" title="${escapeHtml(t('history.share'))}">
                         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                             <circle cx="18" cy="5" r="3"></circle>
                             <circle cx="6" cy="12" r="3"></circle>
@@ -1090,9 +1089,9 @@ export function openCollectionDialogFor(pos, userId) {
 /* --------------------------------------------------------------------------
    Share dialog for a collection detail: first a "what will be visible"
    preview, then the active short link (copy / native share / revoke). A
-   revoked link can be regenerated with a fresh token. The snapshot itself is
-   built by the backend from the owned collection — the client sends only the
-   collection id.
+   revoked link can be regenerated with a fresh token. The link is a live
+   reference to the collection — the client sends only the collection id and
+   the backend renders the current places, name and photos on each request.
    -------------------------------------------------------------------------- */
 function openCollectionShareDialog(collection, positions, userId) {
     const dialog = document.createElement('dialog');
@@ -1174,6 +1173,7 @@ function openCollectionShareDialog(collection, positions, userId) {
                     comments: commentCount
                 }))}</p>
                 <ul class="collection-share-stops">${previewStops}${moreStops}</ul>
+                <p class="collection-share-live">${escapeHtml(t('collections.shareLiveNote'))}</p>
                 <p class="collection-share-warning">${escapeHtml(t('collections.shareWarning'))}</p>
                 ${errorMessage ? `<p class="collection-dialog-error" role="alert">${escapeHtml(errorMessage)}</p>` : ''}
             </div>
@@ -1205,6 +1205,7 @@ function openCollectionShareDialog(collection, positions, userId) {
             <label class="label" for="collection-share-url">${escapeHtml(t('collections.linkTitle'))}</label>
             <input id="collection-share-url" class="settings-input collection-share-url" type="text"
                    readonly value="${escapeHtml(share.url)}" aria-label="${escapeHtml(t('collections.linkTitle'))}">
+            <p class="collection-share-live">${escapeHtml(t('collections.shareLiveNote'))}</p>
             <div class="collection-share-link-actions">
                 <button type="button" class="collection-dialog-submit btn-copy-share">${escapeHtml(t('collections.copyLink'))}</button>
                 <button type="button" class="collection-dialog-cancel btn-native-share">${escapeHtml(t('history.share'))}</button>

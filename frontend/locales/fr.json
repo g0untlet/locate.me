@@ -296,7 +296,7 @@
     "collections.done": "Terminé",
     "collections.dialogTitleNew": "Nouvelle collection",
     "collections.dialogTitleRename": "Renommer la collection",
-    "collections.confirmDelete": "Supprimer la collection « {name} » ? Les lieux restent dans votre historique.",
+    "collections.confirmDelete": "Supprimer la collection « {name} » ? Les lieux restent dans votre historique. Un lien de partage existant cessera de fonctionner.",
     "collections.nameRequired": "Veuillez saisir un nom.",
     "collections.actionFailed": "L’action a échoué. Veuillez réessayer.",
     "collections.loadFailed": "Impossible de charger les collections. Veuillez réessayer.",
@@ -326,5 +326,6 @@
     "collections.revokeLink": "Révoquer le lien",
     "collections.confirmRevoke": "Révoquer ce lien ? Toute personne qui le possède perdra l’accès.",
     "collections.linkRevoked": "Lien révoqué. Il ne fonctionne plus.",
-    "collections.newLink": "Créer un nouveau lien"
+    "collections.newLink": "Créer un nouveau lien",
+    "collections.shareLiveNote": "Ce lien affiche toujours la collection actuelle : les lieux, le nom et les photos se mettent à jour pour toute personne disposant du lien. Vous pouvez le révoquer à tout moment."
 }

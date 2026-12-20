@@ -3,8 +3,6 @@
 //==============================================================================
 package net.gauntlet.locate.me.sharing.boundary;
 
-import java.time.format.DateTimeFormatter;
-import java.util.List;
 import jakarta.annotation.security.PermitAll;
 import jakarta.inject.Inject;
 import jakarta.json.Json;
@@ -28,7 +26,6 @@ import org.eclipse.microprofile.config.inject.ConfigProperty;
 import net.gauntlet.locate.me.Boundary;
 import net.gauntlet.locate.me.collections.control.Collections;
 import net.gauntlet.locate.me.locator.control.Positions;
-import net.gauntlet.locate.me.locator.entity.Position;
 import net.gauntlet.locate.me.sharing.control.ShareLinks;
 import net.gauntlet.locate.me.sharing.entity.ShareLink;
 import net.gauntlet.locate.me.users.control.CurrentUser;
@@ -40,8 +37,8 @@ import net.gauntlet.locate.me.users.control.CurrentUser;
  * needs, and the payload stays on the server. Re-sharing a saved position or
  * collection returns the existing link (200) instead of minting a second token
  * (201). Place payloads are frozen from the client (a place may be shared
- * before it is saved); collection snapshots are assembled server-side from the
- * caller's owned collection — client-supplied stop data is never trusted.
+ * before it is saved); collection links are live references to an owned
+ * collection and ignore any client-supplied stop data.
  */
 @Boundary
 @Path("/shares")
@@ -50,9 +47,6 @@ import net.gauntlet.locate.me.users.control.CurrentUser;
 public class SharesResource {
 
     static final System.Logger LOG = System.getLogger(SharesResource.class.getName());
-
-    static final DateTimeFormatter SAVED_LOCAL_TIME_FORMAT =
-            DateTimeFormatter.ofPattern("yyyy-MM-dd'T'HH:mm:ss");
 
     @Inject
     ShareLinks shareLinks;
@@ -123,28 +117,12 @@ public class SharesResource {
         }
         Collections.CollectionDetail detail = this.collections.findWithPositions(sourceId, userId)
                 .orElseThrow(() -> new BadRequestException("sourceId does not belong to the caller"));
-        List<Position> positions = detail.positions();
-        if (positions.isEmpty()) {
+        if (detail.positions().isEmpty()
+                && this.shareLinks.findCollectionLink(userId, sourceId).isEmpty()) {
             throw new BadRequestException("collection has no places to share");
         }
-        List<ShareLinks.CollectionStop> stops = positions.stream()
-                .map(position -> new ShareLinks.CollectionStop(
-                        position.id(),
-                        Positions.shortAddress(position),
-                        position.latitude(),
-                        position.longitude(),
-                        position.timestamp().toString(),
-                        position.savedLocalTime() != null
-                                ? position.savedLocalTime().format(SAVED_LOCAL_TIME_FORMAT)
-                                : null,
-                        position.comment(),
-                        position.tag() != null ? position.tag().name() : null,
-                        position.photoKey() != null))
-                .toList();
-        ShareLinks.CollectionPayload payload =
-                new ShareLinks.CollectionPayload(detail.collection().name(), stops);
         try {
-            ShareLinks.Created created = this.shareLinks.createCollection(userId, payload, sourceId);
+            ShareLinks.Created created = this.shareLinks.createCollection(userId, sourceId);
             return this.createdResponse(created);
         } catch (IllegalArgumentException e) {
             throw new BadRequestException(e.getMessage(), e);

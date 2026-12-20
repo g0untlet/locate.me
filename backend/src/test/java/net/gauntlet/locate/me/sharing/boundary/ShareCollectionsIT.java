@@ -33,6 +33,13 @@ class ShareCollectionsIT extends AuthTestBase {
 
     long createPosition(String bearer, String timestamp, String displayName,
             double latitude, double longitude, String comment, String tag) {
+        return createPosition(bearer, timestamp, displayName, latitude, longitude,
+                comment, tag, null, null, null);
+    }
+
+    long createPosition(String bearer, String timestamp, String displayName,
+            double latitude, double longitude, String comment, String tag,
+            String city, String country, Double elevation) {
         JsonObjectBuilder body = Json.createObjectBuilder()
                 .add("latitude", latitude)
                 .add("longitude", longitude)
@@ -43,6 +50,15 @@ class ShareCollectionsIT extends AuthTestBase {
         }
         if (tag != null) {
             body.add("tag", tag);
+        }
+        if (city != null) {
+            body.add("city", city);
+        }
+        if (country != null) {
+            body.add("country", country);
+        }
+        if (elevation != null) {
+            body.add("elevation", elevation);
         }
         return ((Number) given().auth().oauth2(bearer).contentType(ContentType.JSON)
                 .body(body.build().toString())
@@ -114,14 +130,16 @@ class ShareCollectionsIT extends AuthTestBase {
     }
 
     @Test
-    void collectionShareRendersFrozenTimelineAndPreviewTags() {
+    void collectionShareRendersLiveTimelineStatsAndUpdates() {
         String bearer = register("tusrcolsh1", PASSWORD, "tusrcolsh1@example.test");
         long first = createPosition(bearer, "2026-12-14T09:32:00Z",
-                "Viktualienmarkt 2, München", 48.13724, 11.57549, "Sunset at the market", "LEISURE");
+                "Viktualienmarkt 2, München", 48.13724, 11.57549,
+                "Sunset at the market", "LEISURE", "München", "Deutschland", 521.0);
         long second = createPosition(bearer, "2026-12-15T18:00:00Z",
-                "Marienplatz, München", 48.13743, 11.57553, null, null);
+                "Marienplatz, München", 48.13743, 11.57553,
+                null, null, "Salzburg", "Österreich", 900.5);
         long collection = createCollection(bearer, "Hawaii");
-        // Add out of timestamp order: the server must snapshot in timestamp order.
+        // Add out of timestamp order: the live page must render in timestamp order.
         addPositions(bearer, collection, second, first);
 
         given().auth().oauth2(bearer).contentType(ContentType.JSON)
@@ -138,17 +156,9 @@ class ShareCollectionsIT extends AuthTestBase {
                 .body("[0].sourceId", is((int) collection))
                 .extract().path("[0].token");
 
-        // Re-sharing returns the existing link and keeps the frozen snapshot,
-        // even after the live collection is renamed.
-        given().auth().oauth2(bearer).contentType(ContentType.JSON)
-                .body("{\"name\":\"Renamed trip\"}")
-                .put("/api/collections/" + collection)
-                .then().statusCode(200);
-        given().auth().oauth2(bearer).contentType(ContentType.JSON)
-                .body("{\"kind\":\"collection\",\"sourceId\":" + collection + "}")
-                .post("/api/shares")
+        given().get("/api/s/" + token)
                 .then().statusCode(200)
-                .body("token", is(token));
+                .header("Cache-Control", containsString("no-store"));
 
         String html = publicPage(token, "en");
         assertThat(html)
@@ -167,7 +177,14 @@ class ShareCollectionsIT extends AuthTestBase {
                 .contains("data-lat=\"48.137240\"")
                 .contains("id=\"collection-map\"")
                 .contains("'https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png'")
-                .doesNotContain("Renamed trip")
+                .contains("<span class=\"stat-label\">Days</span>")
+                .contains("<span class=\"stat-label\">Stops</span>")
+                .contains("<span class=\"stat-label\">Distance</span>")
+                .contains("<span class=\"stat-label\">Cities</span>")
+                .contains("<span class=\"stat-label\">Countries</span>")
+                .contains("<span class=\"stat-label\">Highest</span>")
+                .contains(">900.5 m<")
+                .contains(">2</span>")
                 .doesNotContain("tusrcolsh1");
         // The first stop is ordered before the second in the rendered HTML.
         assertThat(html.indexOf("Viktualienmarkt 2, München"))
@@ -177,7 +194,58 @@ class ShareCollectionsIT extends AuthTestBase {
         assertThat(german)
                 .contains("Montag, 14 Dezember 2026")
                 .contains("2 Orte, geteilt über locate.me")
-                .contains("Eine Sammlung, geteilt über locate.me");
+                .contains("Eine Sammlung, geteilt über locate.me")
+                .contains(">Tage<")
+                .contains(">Stopps<")
+                .contains(">Distanz<")
+                .contains(">Städte<")
+                .contains(">Länder<")
+                .contains(">Höchster Punkt<");
+
+        // Live updates: adding a third stop appears on the same token, renames
+        // change the title, and removing a stop removes it from the page.
+        long third = createPosition(bearer, "2026-12-16T10:00:00Z",
+                "Berliner Dom, Berlin", 52.51915, 13.40113,
+                "Last stop", "LEISURE", "Berlin", "Deutschland", 100.0);
+        addPositions(bearer, collection, third);
+        String withThird = publicPage(token, "en");
+        assertThat(withThird)
+                .contains("Berliner Dom, Berlin")
+                .contains("3 places shared via locate.me")
+                .contains("<span class=\"stat-value\">3</span>")
+                .contains(">3</span>");
+
+        given().auth().oauth2(bearer).contentType(ContentType.JSON)
+                .body("{\"name\":\"Renamed trip\"}")
+                .put("/api/collections/" + collection)
+                .then().statusCode(200);
+        String renamed = publicPage(token, "en");
+        assertThat(renamed)
+                .contains("<title>Renamed trip — locate.me</title>")
+                .contains("<meta property=\"og:title\" content=\"Renamed trip\">")
+                .doesNotContain("<title>Hawaii");
+
+        given().auth().oauth2(bearer).delete("/api/collections/" + collection + "/positions/" + first)
+                .then().statusCode(204);
+        String afterRemove = publicPage(token, "en");
+        assertThat(afterRemove)
+                .doesNotContain("Viktualienmarkt 2, München")
+                .contains("Marienplatz, München")
+                .contains("Berliner Dom, Berlin")
+                .contains("2 places shared via locate.me");
+
+        // Re-sharing after edits keeps the token and naturally shows live data.
+        given().auth().oauth2(bearer).contentType(ContentType.JSON)
+                .body("{\"kind\":\"collection\",\"sourceId\":" + collection + "}")
+                .post("/api/shares")
+                .then().statusCode(200)
+                .body("token", is(token));
+
+        // Deleting the collection makes the live link stop working.
+        given().auth().oauth2(bearer).delete("/api/collections/" + collection)
+                .then().statusCode(204);
+        given().get("/api/s/" + token).then().statusCode(404);
+        given().get("/api/s/" + token + "/photo/" + second).then().statusCode(404);
     }
 
     @Test
@@ -249,7 +317,7 @@ class ShareCollectionsIT extends AuthTestBase {
     }
 
     @Test
-    void collectionPhotoRouteServesOnlySnapshotMembersAndFallsBack() throws Exception {
+    void collectionPhotoRouteFollowsLiveMembershipAndPhotoState() throws Exception {
         String bearer = register("tusrcolsh5", PASSWORD, "tusrcolsh5@example.test");
         long inCollection = createPosition(bearer, "2026-12-14T09:32:00Z", "In collection");
         long outside = createPosition(bearer, "2026-12-15T09:32:00Z", "Outside collection");
@@ -270,7 +338,9 @@ class ShareCollectionsIT extends AuthTestBase {
                 .contains("<img src=\"http://localhost:8081" + photoPath + "?thumb=true\"")
                 .doesNotContain("/photo/" + outside);
 
-        given().get(photoPath).then().statusCode(200).contentType(containsString("image/jpeg"));
+        given().get(photoPath).then().statusCode(200)
+                .contentType(containsString("image/jpeg"))
+                .header("Cache-Control", containsString("no-store"));
         given().get(photoPath + "?thumb=true").then().statusCode(200).contentType(containsString("image/jpeg"));
         given().get("/api/s/" + token + "/photo/" + outside).then().statusCode(404);
         given().get("/api/s/" + token + "/photo").then().statusCode(404);
@@ -286,6 +356,35 @@ class ShareCollectionsIT extends AuthTestBase {
                 .extract().path("token");
         given().get("/api/s/" + placeToken + "/photo/" + inCollection).then().statusCode(404);
 
+        // Removing the stop from the live collection hides it and its photo.
+        given().auth().oauth2(bearer)
+                .delete("/api/collections/" + collection + "/positions/" + inCollection)
+                .then().statusCode(204);
+        String withoutStop = publicPage(token, "en");
+        assertThat(withoutStop)
+                .doesNotContain("In collection")
+                .doesNotContain(photoPath)
+                .contains("og-image-v2.png")
+                .contains("No places in this collection.");
+        given().get(photoPath).then().statusCode(404);
+
+        // An existing link stays retrievable for revocation while the
+        // collection is empty; creating a brand-new link still requires a stop.
+        given().auth().oauth2(bearer).contentType(ContentType.JSON)
+                .body("{\"kind\":\"collection\",\"sourceId\":" + collection + "}")
+                .post("/api/shares")
+                .then().statusCode(200)
+                .body("token", is(token));
+        long otherEmpty = createCollection(bearer, "Empty again");
+        given().auth().oauth2(bearer).contentType(ContentType.JSON)
+                .body("{\"kind\":\"collection\",\"sourceId\":" + otherEmpty + "}")
+                .post("/api/shares")
+                .then().statusCode(400);
+
+        // Adding the stop back makes it live again; removing the photo then
+        // disappears from the page and the photo route returns 404.
+        addPositions(bearer, collection, inCollection);
+        assertThat(publicPage(token, "en")).contains(photoPath);
         given().auth().oauth2(bearer).delete("/api/positions/" + inCollection + "/photo")
                 .then().statusCode(204);
         String fallback = publicPage(token, "en");

@@ -296,7 +296,7 @@
     "collections.done": "Listo",
     "collections.dialogTitleNew": "Nueva colección",
     "collections.dialogTitleRename": "Renombrar colección",
-    "collections.confirmDelete": "¿Eliminar la colección \"{name}\"? Los lugares permanecen en tu historial.",
+    "collections.confirmDelete": "¿Eliminar la colección \"{name}\"? Los lugares permanecen en tu historial. Un enlace para compartir existente dejará de funcionar.",
     "collections.nameRequired": "Introduce un nombre.",
     "collections.actionFailed": "La acción ha fallado. Inténtalo de nuevo.",
     "collections.loadFailed": "No se pudieron cargar las colecciones. Inténtalo de nuevo.",
@@ -326,5 +326,6 @@
     "collections.revokeLink": "Revocar enlace",
     "collections.confirmRevoke": "¿Revocar este enlace? Quien lo tenga perderá el acceso.",
     "collections.linkRevoked": "Enlace revocado. Ya no funciona.",
-    "collections.newLink": "Crear enlace nuevo"
+    "collections.newLink": "Crear enlace nuevo",
+    "collections.shareLiveNote": "Este enlace muestra siempre la colección actual: los lugares, el nombre y las fotos se actualizan para todas las personas con el enlace. Puedes revocarlo en cualquier momento."
 }

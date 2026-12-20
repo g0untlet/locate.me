@@ -30,10 +30,10 @@ Work in this section takes precedence over widening the checklist.
   `collections` + `collection_positions`, CRUD, bulk add/remove, History
   Collections segment, list cards, stats header, day-grouped timeline with local
   save time, photos/moments and a timestamp-order Leaflet polyline) plus public
-  read-only links (`share_links` `kind = 'collection'`, snapshot with up to 200
-  stops, preview dialog, copy/share/revoke/regenerate UI, public Qute page with
-  timeline/Leaflet trace/token-scoped photos, `share-photo` bucket). Remaining
-  slice:
+  read-only links (`share_links` `kind = 'collection'` live reference, preview
+  dialog with live-link notice, copy/share/revoke/regenerate UI, public Qute
+  page with live stats header, timeline/Leaflet trace/token-scoped photos and
+  `no-store` caching, `share-photo` bucket). Remaining slice:
   - [ ] **R4c — community visibility (S)**: `visibility = 'community'` (new
     column on `collections`) shows the collection to all logged-in users; a
     per-user ACL is overkill for this trusted small user base.
