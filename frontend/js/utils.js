@@ -91,11 +91,12 @@ export function formatShortAddress(pos) {
    `title` almost everywhere (Android, WhatsApp, Telegram, SMS).
 
    A native share therefore sends only a short lead-in (in the sender's app
-   language) plus the link: chat apps unfurl the link into the page's preview
-   card, which already names the place and the moment, so repeating them in the
-   text would show everything twice. The clipboard fallback (desktop Firefox,
-   embedded browsers) has no preview at all and keeps the readable
-   `address — moment` message instead of degrading to a bare URL.
+   language; `leadInKey` lets collections use a collection-specific phrase) plus
+   the link: chat apps unfurl the link into the page's preview card, which
+   already names the content, so repeating it in the text would show everything
+   twice. The clipboard fallback (desktop Firefox, embedded browsers) has no
+   preview at all and keeps the readable `address — moment` message instead of
+   degrading to a bare URL.
 
    The link is a short, opaque locate.me URL created by the backend
    (POST /api/shares, see api.js), so the message needs no brand prefix.
@@ -104,9 +105,9 @@ export function formatShortAddress(pos) {
    can show its "copied" feedback; a native share (or a user cancel) resolves
    false because the OS already gave feedback.
    ========================================================================== */
-export function shareLocation(address, shareUrl, detail) {
+export function shareLocation(address, shareUrl, detail, leadInKey = 'share.leadIn') {
     if (navigator.share) {
-        return navigator.share({ title: 'locate.me', text: t('share.leadIn'), url: shareUrl })
+        return navigator.share({ title: 'locate.me', text: t(leadInKey), url: shareUrl })
             .then(() => false)
             .catch(err => {
                 console.log('Share cancelled or failed:', err.message);

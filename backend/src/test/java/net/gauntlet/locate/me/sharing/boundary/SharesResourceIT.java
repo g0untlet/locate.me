@@ -279,7 +279,10 @@ class SharesResourceIT extends AuthTestBase {
                 .then().statusCode(200)
                 .extract().asString();
         assertThat(html)
-                .contains("og:image\" content=\"http://localhost:8081/api/s/" + token + "/photo\"")
+                .contains("og:image\" content=\"http://localhost:8081/api/s/" + token + "/photo?thumb=true\"")
+                .contains("og:image:type\" content=\"image/jpeg\"")
+                .contains("og:image:width\" content=\"200\"")
+                .contains("og:image:height\" content=\"150\"")
                 .contains("<div class=\"photo\"><img src=\"http://localhost:8081/api/s/" + token + "/photo\"");
 
         given().get("/api/s/" + token + "/photo")
@@ -294,7 +297,10 @@ class SharesResourceIT extends AuthTestBase {
                 .extract().asString();
         assertThat(fallback)
                 .doesNotContain("/s/" + token + "/photo")
-                .contains("og-image-v2.png");
+                .contains("og-image-v2.png")
+                .contains("og:image:type\" content=\"image/png\"")
+                .contains("og:image:width\" content=\"1200\"")
+                .contains("og:image:height\" content=\"630\"");
         given().get("/api/s/" + token + "/photo")
                 .then().statusCode(404);
     }

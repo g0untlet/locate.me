@@ -334,7 +334,10 @@ class ShareCollectionsIT extends AuthTestBase {
         String html = publicPage(token, "en");
         String photoPath = "/api/s/" + token + "/photo/" + inCollection;
         assertThat(html)
-                .contains("og:image\" content=\"http://localhost:8081" + photoPath + "\"")
+                .contains("og:image\" content=\"http://localhost:8081" + photoPath + "?thumb=true\"")
+                .contains("og:image:type\" content=\"image/jpeg\"")
+                .contains("og:image:width\" content=\"200\"")
+                .contains("og:image:height\" content=\"150\"")
                 .contains("<img src=\"http://localhost:8081" + photoPath + "?thumb=true\"")
                 .doesNotContain("/photo/" + outside);
 
@@ -365,6 +368,7 @@ class ShareCollectionsIT extends AuthTestBase {
                 .doesNotContain("In collection")
                 .doesNotContain(photoPath)
                 .contains("og-image-v2.png")
+                .contains("og:image:type\" content=\"image/png\"")
                 .contains("No places in this collection.");
         given().get(photoPath).then().statusCode(404);
 

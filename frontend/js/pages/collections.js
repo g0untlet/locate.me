@@ -1225,7 +1225,7 @@ function openCollectionShareDialog(collection, positions, userId) {
         input.addEventListener('click', () => input.select());
         copyBtn.addEventListener('click', () => copyShareLink(share.url, copyBtn, input));
         nativeBtn.addEventListener('click', () => {
-            shareLocation(collection.name, share.url).then(copied => {
+            shareLocation(collection.name, share.url, '', 'share.leadInCollection').then(copied => {
                 if (copied) showCopied(nativeBtn);
             });
         });

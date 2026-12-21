@@ -52,6 +52,9 @@ public class Photos {
     static final float FULL_QUALITY = 0.82f;
     static final float THUMB_QUALITY = 0.75f;
 
+    public record Dimensions(int width, int height) {
+    }
+
     @ConfigProperty(name = "photo.directory", defaultValue = "./data/photos")
     String directory;
 
@@ -125,6 +128,39 @@ public class Photos {
             return Files.isReadable(file) ? Optional.of(Files.readAllBytes(file)) : Optional.empty();
         } catch (IOException e) {
             LOG.log(System.Logger.Level.WARNING, "Could not read photo {0}: {1}", key, e.getMessage());
+            return Optional.empty();
+        }
+    }
+
+    /**
+     * Reads pixel dimensions from the JPEG header only (no full decode), used
+     * for accurate og:image:width/height metadata of public share previews.
+     */
+    public Optional<Dimensions> dimensions(String key, boolean thumb) {
+        if (key == null || key.isBlank()) {
+            return Optional.empty();
+        }
+        Path file = Paths.get(this.directory).resolve(key + (thumb ? THUMB_SUFFIX : PHOTO_SUFFIX));
+        if (!Files.isReadable(file)) {
+            return Optional.empty();
+        }
+        try (ImageInputStream input = ImageIO.createImageInputStream(file.toFile())) {
+            if (input == null) {
+                return Optional.empty();
+            }
+            Iterator<ImageReader> readers = ImageIO.getImageReaders(input);
+            if (!readers.hasNext()) {
+                return Optional.empty();
+            }
+            ImageReader reader = readers.next();
+            try {
+                reader.setInput(input, true, true);
+                return Optional.of(new Dimensions(reader.getWidth(0), reader.getHeight(0)));
+            } finally {
+                reader.dispose();
+            }
+        } catch (IOException e) {
+            LOG.log(System.Logger.Level.WARNING, "Could not read photo dimensions {0}: {1}", key, e.getMessage());
             return Optional.empty();
         }
     }

@@ -150,9 +150,30 @@ public class SharePagesResource {
         // The text is a frozen snapshot, but the photo belongs to the position:
         // a share of a saved position shows its current photo and uses it as the
         // preview image; without one (unsaved share, removed photo, deleted
-        // position) the page falls back to the brand card.
-        String photoUrl = this.photoUrlFor(link);
-        boolean hasPhoto = photoUrl != null;
+        // position) the page falls back to the brand card. The link preview uses
+        // the smaller thumbnail variant plus its real dimensions.
+        Position photoPosition = this.photoPositionFor(link);
+        boolean hasPhoto = photoPosition != null;
+        String photoUrl = hasPhoto
+                ? this.publicBaseUrl + "/s/" + link.token() + "/photo"
+                : null;
+        String ogImage = this.ogImageUrl;
+        String ogImageType = "image/png";
+        int ogImageWidth = 1200;
+        int ogImageHeight = 630;
+        boolean hasOgImageDimensions = true;
+        if (hasPhoto) {
+            ogImage = photoUrl + "?thumb=true";
+            ogImageType = "image/jpeg";
+            Photos.Dimensions dimensions = this.photos.dimensions(photoPosition.photoKey(), true).orElse(null);
+            if (dimensions != null) {
+                ogImageWidth = dimensions.width();
+                ogImageHeight = dimensions.height();
+            } else {
+                hasOgImageDimensions = false;
+            }
+        }
+        String ogImageAlt = hasPhoto ? payload.title() : labels.eyebrow();
 
         String html = this.sharePage
                 .data("locale", language)
@@ -166,7 +187,12 @@ public class SharePagesResource {
                 .data("mapsUrl", this.sharePages.mapsUrl(payload.latitude(), payload.longitude()))
                 .data("mapUrl", this.sharePages.osmEmbedUrl(payload.latitude(), payload.longitude()))
                 .data("ogUrl", this.publicBaseUrl + "/s/" + link.token())
-                .data("ogImage", hasPhoto ? photoUrl : this.ogImageUrl)
+                .data("ogImage", ogImage)
+                .data("ogImageType", ogImageType)
+                .data("ogImageWidth", ogImageWidth)
+                .data("ogImageHeight", ogImageHeight)
+                .data("hasOgImageDimensions", hasOgImageDimensions)
+                .data("ogImageAlt", ogImageAlt)
                 .data("appUrl", this.appUrl)
                 .data("labelEyebrow", labels.eyebrow())
                 .data("labelOpenMaps", labels.openMaps())
@@ -215,12 +241,28 @@ public class SharePagesResource {
                         this.publicBaseUrl + "/s/" + link.token() + "/photo/" + position.id());
             }
         }
-        String coverPhotoUrl = positions.stream()
+        Position coverPosition = positions.stream()
                 .filter(position -> position.photoKey() != null)
-                .map(position -> photoUrls.get(position.id()))
                 .findFirst()
                 .orElse(null);
-        boolean hasPhoto = coverPhotoUrl != null;
+        boolean hasPhoto = coverPosition != null;
+        String ogImage = this.ogImageUrl;
+        String ogImageType = "image/png";
+        int ogImageWidth = 1200;
+        int ogImageHeight = 630;
+        boolean hasOgImageDimensions = true;
+        if (hasPhoto) {
+            ogImage = this.publicBaseUrl + "/s/" + link.token() + "/photo/" + coverPosition.id() + "?thumb=true";
+            ogImageType = "image/jpeg";
+            Photos.Dimensions dimensions = this.photos.dimensions(coverPosition.photoKey(), true).orElse(null);
+            if (dimensions != null) {
+                ogImageWidth = dimensions.width();
+                ogImageHeight = dimensions.height();
+            } else {
+                hasOgImageDimensions = false;
+            }
+        }
+        String ogImageAlt = hasPhoto ? detail.collection().name() : labels.eyebrow();
         boolean hasStops = !stops.isEmpty();
         String description = this.sharePages.collectionDescription(language, stops.size());
         SharePages.CollectionStats stats = this.sharePages.collectionStats(stops);
@@ -236,7 +278,12 @@ public class SharePagesResource {
                 .data("hasMap", hasStops)
                 .data("hasPhoto", hasPhoto)
                 .data("ogUrl", this.publicBaseUrl + "/s/" + link.token())
-                .data("ogImage", hasPhoto ? coverPhotoUrl : this.ogImageUrl)
+                .data("ogImage", ogImage)
+                .data("ogImageType", ogImageType)
+                .data("ogImageWidth", ogImageWidth)
+                .data("ogImageHeight", ogImageHeight)
+                .data("hasOgImageDimensions", hasOgImageDimensions)
+                .data("ogImageAlt", ogImageAlt)
                 .data("appUrl", this.appUrl)
                 .data("labelEyebrow", labels.eyebrow())
                 .data("labelOpenApp", labels.openApp())
@@ -318,13 +365,12 @@ public class SharePagesResource {
                 .build();
     }
 
-    String photoUrlFor(ShareLink link) {
+    Position photoPositionFor(ShareLink link) {
         if (!ShareLinks.KIND_PLACE.equals(link.kind()) || link.sourceId() == null) {
             return null;
         }
         return this.positions.findByIdForUser(link.sourceId(), link.userId())
                 .filter(position -> position.photoKey() != null)
-                .map(position -> this.publicBaseUrl + "/s/" + link.token() + "/photo")
                 .orElse(null);
     }
 

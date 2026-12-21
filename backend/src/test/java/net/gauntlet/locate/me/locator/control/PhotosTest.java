@@ -93,6 +93,17 @@ class PhotosTest {
     }
 
     @Test
+    void readsDimensionsFromStoredHeader() throws Exception {
+        Photos photos = photos();
+        String key = photos.store(image(3200, 2000, "png"));
+
+        assertThat(photos.dimensions(key, false)).contains(new Photos.Dimensions(1600, 1000));
+        assertThat(photos.dimensions(key, true)).contains(new Photos.Dimensions(400, 250));
+        assertThat(photos.dimensions("missing-key", true)).isEmpty();
+        assertThat(photos.dimensions(null, true)).isEmpty();
+    }
+
+    @Test
     void deleteRemovesBothFiles() throws Exception {
         Photos photos = photos();
         String key = photos.store(image(800, 600, "jpeg"));
