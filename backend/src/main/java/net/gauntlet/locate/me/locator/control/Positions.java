@@ -8,6 +8,7 @@ import java.time.LocalDateTime;
 import java.time.ZoneOffset;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
 import java.util.Optional;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
@@ -216,6 +217,41 @@ public class Positions {
         String street = Stream.of(road, houseNumber).filter(Positions::present).collect(Collectors.joining(" "));
         List<String> parts = Stream.of(street, city, country).filter(Positions::present).toList();
         return parts.isEmpty() ? null : String.join(", ", parts);
+    }
+
+    /**
+     * Mirrors the short address shown in the History list: an adopted place
+     * name or street first, with city and country appended; a plain display
+     * name is kept whole, and coordinates are the last resort. Used when a
+     * collection is rendered on the public share page.
+     */
+    public static String shortAddress(Position position) {
+        if (position == null) {
+            return "";
+        }
+        String base;
+        boolean appendPlace = false;
+        if (present(position.osmName())) {
+            base = position.osmName().trim();
+            appendPlace = true;
+        } else if (present(position.road())) {
+            base = Stream.of(position.road(), position.houseNumber())
+                    .filter(Positions::present)
+                    .collect(Collectors.joining(" "));
+            appendPlace = true;
+        } else if (present(position.displayName())) {
+            base = position.displayName();
+        } else {
+            base = String.format(Locale.ROOT, "%.4f, %.4f",
+                    position.latitude(), position.longitude());
+        }
+        if (appendPlace) {
+            List<String> parts = Stream.of(base, position.city(), position.country())
+                    .filter(Positions::present)
+                    .toList();
+            base = String.join(", ", parts);
+        }
+        return base;
     }
 
     static String firstValue(JsonObject object, String... names) {

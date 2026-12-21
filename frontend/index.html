@@ -10,8 +10,8 @@
     <meta name="apple-mobile-web-app-title" content="locate.me">
     <title>locate.me</title>
     <script>
-        const APP_VERSION = '0.6.0';
-        const APP_BUILD   = '20261218';
+        const APP_VERSION = '0.6.0_rc5';
+        const APP_BUILD   = '20261221_8';
         document.documentElement.dataset.appVersion = APP_VERSION;
         document.documentElement.dataset.theme = localStorage.getItem('theme') || 'light';
         document.documentElement.lang = localStorage.getItem('lang') || 'en';
@@ -33,7 +33,7 @@
             window.dispatchEvent(new Event('locateme:installed'));
         });
     </script>
-    <link rel="stylesheet" href="css/style.css?v=0.6.0_6">
+    <link rel="stylesheet" href="css/style.css?v=0.6.0_rc5_2">
 
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css" integrity="sha512-h9FcoyWjHcOcmEVkxOfTLnmZFWIH0iZhZT1H2TbOq55xssQGEJHEaIm+PgoUaZbRvQTNTluNOEfb1ZRy6D3BOw==" crossorigin="anonymous" referrerpolicy="no-referrer">
     <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js" integrity="sha512-puJW3E/qXDqYp9IfhAI54BJEaWIfloJ7JWs7OeD5i6ruC9JZL1gERT1wjtwXFlh7CjE7ZJ+/vcRZRkIYIb6p4g==" crossorigin="anonymous" referrerpolicy="no-referrer"></script>
@@ -43,7 +43,7 @@
     <link rel="apple-touch-icon" href="icons/icon_192.png">
 </head>
 <body>
-    <script type="module" src="app.js?v=0.5.0_1"></script>
+    <script type="module" src="app.js?v=0.6.0_rc5_1"></script>
 
     <div class="app-container">
         <header class="app-header">
@@ -442,9 +442,24 @@
             <div id="history-map" class="history-map hidden"></div>
         </section>
 
+        <section id="page-collections" class="app-page hidden">
+            <div id="collections-page" class="collections-page"></div>
+        </section>
+
         <section id="page-world" class="app-page hidden">
             <div id="world-view" class="world-view">
-                <p class="world-caption" data-i18n="world.caption">Cities where locate.me has been used</p>
+                <div class="world-top-row">
+                    <button id="btn-world-back" type="button" class="page-back-btn"
+                            aria-label="Back" title="Back"
+                            data-i18n-aria-label="world.back" data-i18n-title="world.back">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                            <line x1="19" y1="12" x2="5" y2="12"></line>
+                            <polyline points="12 19 5 12 12 5"></polyline>
+                        </svg>
+                    </button>
+                    <p class="world-caption" data-i18n="world.caption">Cities where locate.me has been used</p>
+                    <span class="world-top-spacer" aria-hidden="true"></span>
+                </div>
                 <div class="world-stage">
                     <div id="world-map" class="world-map"></div>
                     <div id="world-state" class="world-state hidden" role="status" aria-live="polite"></div>
@@ -497,8 +512,38 @@
 
                 <div class="form-group">
                     <label class="label" data-i18n="label.account">ACCOUNT</label>
+                    <div id="settings-account-status" class="account-status account-status--signed-out" role="status" aria-live="polite">
+                        <svg class="account-status-icon account-status-icon--in" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                            <polyline points="20 6 9 17 4 12"></polyline>
+                        </svg>
+                        <svg class="account-status-icon account-status-icon--out" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                            <circle cx="12" cy="12" r="10"></circle>
+                            <line x1="12" y1="16" x2="12" y2="12"></line>
+                            <line x1="12" y1="8" x2="12.01" y2="8"></line>
+                        </svg>
+                        <span class="account-status-body">
+                            <strong id="settings-account-status-title" class="account-status-title"></strong>
+                            <span id="settings-account-status-detail" class="account-status-detail"></span>
+                        </span>
+                    </div>
                     <button id="settings-account-btn" class="track-btn" type="button" data-i18n="settings.accountAction">Log in or create an account</button>
-                    <small class="help-text" data-i18n="settings.accountHelp">Demo mode needs no account.</small>
+                    <small id="settings-account-help" class="help-text" data-i18n="settings.accountHelp">Demo mode needs no account.</small>
+                </div>
+
+                <div id="settings-world-group" class="form-group hidden">
+                    <label class="label" data-i18n="label.worldMap">WORLD MAP</label>
+                    <button id="settings-world-btn" class="track-btn track-btn--secondary" type="button" data-i18n="settings.openWorld">Open World Map</button>
+                    <small class="help-text" data-i18n="world.caption">Cities where locate.me has been used</small>
+                </div>
+
+                <div id="settings-arcade-group" class="form-group">
+                    <label class="label" data-i18n="label.arcade">ARCADE</label>
+                    <a id="arcade-link" href="games/index.html"
+                       class="track-btn track-btn--secondary settings-link-btn"
+                       title="Open Arcade"
+                       data-i18n-title="settings.openArcade"
+                       data-i18n="settings.openArcade">Open Arcade</a>
+                    <small class="help-text" data-i18n="settings.arcadeHelp">Small games for a break: Breakout and Backgammon.</small>
                 </div>
 
                 <div id="settings-status" class="settings-status" aria-live="polite"></div>
@@ -513,10 +558,6 @@
                                 data-i18n-aria-label="releaseNotes.open"
                                 data-i18n-title="releaseNotes.open"></button>
                         <a href="https://www.locate-me.net/" target="_blank" rel="noopener" class="attribution-link">locate-me.net</a>
-                        <a id="arcade-link" href="games/index.html"
-                           class="attribution-link"
-                           title="Open the locate.me arcade"
-                           aria-label="Open the locate.me arcade">Arcade</a>
                     </div>
                     <div id="backend-info" class="attribution-block" style="border-top: none; margin-top: 6px; padding-top: 0;"></div>
                 </div>
@@ -580,17 +621,18 @@
                 </span>
             </button>
             
-            <button id="nav-world" class="nav-item hidden" data-target="page-world" type="button">
+            <button id="nav-collections" class="nav-item" data-target="page-collections" type="button">
                 <span class="nav-item-inner">
-                    <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                        <circle cx="12" cy="12" r="10"></circle>
-                        <line x1="2" y1="12" x2="22" y2="12"></line>
-                        <path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"></path>
-                    </svg>
-                    <span class="nav-label" data-i18n="nav.world">World</span>
+                    <span class="nav-icon-wrapper">
+                        <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                            <path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"></path>
+                        </svg>
+                        <span id="collections-badge" class="nav-badge" style="display: none;">0</span>
+                    </span>
+                    <span class="nav-label" data-i18n="nav.collections">Collections</span>
                 </span>
             </button>
-
+            
             <button class="nav-item" data-target="page-settings">
                 <span class="nav-item-inner">
                     <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">

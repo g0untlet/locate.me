@@ -61,9 +61,13 @@ class ShareLinksTest {
                 .isInstanceOf(IllegalArgumentException.class)
                 .hasMessageContaining("subtitle");
 
-        // 'trip' is reserved for the upcoming trip shares: rejecting it now keeps
-        // an unknown kind away from the public renderer.
+        // Any kind other than place is rejected by the place validator;
+        // collection links are created through createCollection.
         assertThatThrownBy(() -> this.shareLinks.validate("tusrshare", "trip", place()))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("kind");
+        assertThatThrownBy(() -> this.shareLinks.validate(
+                "tusrshare", ShareLinks.KIND_COLLECTION, place()))
                 .isInstanceOf(IllegalArgumentException.class)
                 .hasMessageContaining("kind");
     }

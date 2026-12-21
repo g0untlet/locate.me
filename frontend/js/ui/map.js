@@ -20,6 +20,7 @@ const OSM_ATTRIBUTION = '© <a href="https://www.openstreetmap.org/copyright">Op
    History View: List <-> Map Toggle
    ========================================================================== */
 export function setHistoryView(view) {
+    if (view !== 'map') view = 'list';
     setCurrentHistoryView(view);
     const listEl  = document.getElementById('history-list');
     const mapEl   = document.getElementById('history-map');
@@ -27,17 +28,13 @@ export function setHistoryView(view) {
     const mapBtn  = document.getElementById('toggle-map-btn');
     if (!listEl || !mapEl || !listBtn || !mapBtn) return;
 
+    listEl.classList.toggle('hidden', view !== 'list');
+    mapEl.classList.toggle('hidden', view !== 'map');
+    listBtn.classList.toggle('view-toggle-btn--active', view === 'list');
+    mapBtn.classList.toggle('view-toggle-btn--active', view === 'map');
+
     if (view === 'map') {
-        listEl.classList.add('hidden');
-        mapEl.classList.remove('hidden');
-        listBtn.classList.remove('view-toggle-btn--active');
-        mapBtn.classList.add('view-toggle-btn--active');
         initOrRefreshMap();
-    } else {
-        mapEl.classList.add('hidden');
-        listEl.classList.remove('hidden');
-        mapBtn.classList.remove('view-toggle-btn--active');
-        listBtn.classList.add('view-toggle-btn--active');
     }
 }
 

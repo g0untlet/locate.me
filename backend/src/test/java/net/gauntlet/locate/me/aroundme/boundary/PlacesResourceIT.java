@@ -18,7 +18,6 @@ import static org.mockito.Mockito.when;
 
 import java.time.Instant;
 import java.util.List;
-import java.util.Map;
 
 import jakarta.inject.Inject;
 import jakarta.json.Json;
@@ -111,7 +110,8 @@ public class PlacesResourceIT {
         // client response (Place.toJSON excludes it).
         List<?> places = response.jsonPath().getList("");
         assertThat(places).hasSize(1);
-        assertThat((Map<String, Object>) places.get(0)).doesNotContainKeys("fetchLat", "fetchLon");
+        assertThat(response.asString())
+                .doesNotContain("\"fetchLat\"", "\"fetchLon\"");
 
         // The stored cache row records where this fetch was centered (the user's
         // request lat/lon), distinct from the POI's own coordinates.

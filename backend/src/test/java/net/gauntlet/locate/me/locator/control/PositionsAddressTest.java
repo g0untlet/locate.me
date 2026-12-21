@@ -75,4 +75,21 @@ public class PositionsAddressTest {
         assertThat(position.city()).isNull();
         assertThat(position.road()).isNull();
     }
+
+    @Test
+    void shortAddressMirrorsTheHistoryTileLabel() {
+        Position adopted = new Position().osmName("Café am Markt")
+                .road("Marktplatz").houseNumber("1").city("München").country("Deutschland");
+        assertThat(Positions.shortAddress(adopted)).isEqualTo("Café am Markt, München, Deutschland");
+
+        Position street = new Position().road("Viktualienmarkt").houseNumber("2")
+                .city("München").country("Deutschland");
+        assertThat(Positions.shortAddress(street)).isEqualTo("Viktualienmarkt 2, München, Deutschland");
+
+        Position plain = new Position().displayName("Viktualienmarkt 2, München, Deutschland");
+        assertThat(Positions.shortAddress(plain)).isEqualTo("Viktualienmarkt 2, München, Deutschland");
+
+        Position coordinatesOnly = new Position().latitude(48.13724).longitude(11.57549);
+        assertThat(Positions.shortAddress(coordinatesOnly)).isEqualTo("48.1372, 11.5755");
+    }
 }

@@ -23,6 +23,7 @@ public class SystemBoundaryIT {
              .body("artifactId", is("locator-service"))
              .body("version", is("0.6.0"))
              .body("startupTime", notNullValue())
-             .body("features.worldMap", is(true));
+             .body("features.worldMap", is(true))
+             .body("features.collections", is(true));
     }
 }

@@ -232,9 +232,11 @@ export async function apiGetWorldCities() {
 }
 
 /* ==========================================================================
-   POST /api/shares – create (or re-use) a short share link for a place.
-   The backend stores a frozen snapshot and answers with { token, url }, so the
-   message carries a short, opaque link instead of the place data itself.
+   POST /api/shares – create (or re-use) a short share link for a place or a
+   collection. A place share stores a frozen snapshot; a collection share is a
+   live reference to sourceId (rendered live by the public page). The API answers
+   with { token, url }, so the message carries a short, opaque link instead of
+   the data itself.
    ========================================================================== */
 export async function apiCreateShare(userId, share) {
     const response = await authorizedFetch(
@@ -328,6 +330,95 @@ export async function apiFetchPhoto(userId, id, { thumb = false } = {}) {
         throw error;
     }
     return response.blob();
+}
+
+/* ==========================================================================
+   Collections API (owner-only): named groups of saved positions.
+   ========================================================================== */
+async function collectionJson(response) {
+    if (response.status === 429) throw tooManyRequestsError(response);
+    if (!response.ok) {
+        const error = new Error(`Server returned status ${response.status}`);
+        error.status = response.status;
+        throw error;
+    }
+    return response.json();
+}
+
+export async function apiGetCollections(userId) {
+    const response = await authorizedFetch(
+        `${API_BASE_URL}${API_PATH}/collections?userId=${encodeURIComponent(userId)}`
+    );
+    return collectionJson(response);
+}
+
+export async function apiGetCollection(userId, id) {
+    const response = await authorizedFetch(
+        `${API_BASE_URL}${API_PATH}/collections/${encodeURIComponent(id)}?userId=${encodeURIComponent(userId)}`
+    );
+    return collectionJson(response);
+}
+
+export async function apiCreateCollection(userId, name) {
+    const response = await authorizedFetch(
+        `${API_BASE_URL}${API_PATH}/collections?userId=${encodeURIComponent(userId)}`,
+        {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ name })
+        }
+    );
+    return collectionJson(response);
+}
+
+export async function apiRenameCollection(userId, id, name) {
+    const response = await authorizedFetch(
+        `${API_BASE_URL}${API_PATH}/collections/${encodeURIComponent(id)}?userId=${encodeURIComponent(userId)}`,
+        {
+            method: 'PUT',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ name })
+        }
+    );
+    return collectionJson(response);
+}
+
+export async function apiDeleteCollection(userId, id) {
+    const response = await authorizedFetch(
+        `${API_BASE_URL}${API_PATH}/collections/${encodeURIComponent(id)}?userId=${encodeURIComponent(userId)}`,
+        { method: 'DELETE' }
+    );
+    if (response.status === 429) throw tooManyRequestsError(response);
+    if (!response.ok && response.status !== 404) {
+        const error = new Error(`Server returned status ${response.status}`);
+        error.status = response.status;
+        throw error;
+    }
+}
+
+export async function apiAddCollectionPositions(userId, id, positionIds) {
+    const response = await authorizedFetch(
+        `${API_BASE_URL}${API_PATH}/collections/${encodeURIComponent(id)}/positions?userId=${encodeURIComponent(userId)}`,
+        {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ positionIds })
+        }
+    );
+    return collectionJson(response);
+}
+
+export async function apiRemoveCollectionPosition(userId, id, positionId) {
+    const response = await authorizedFetch(
+        `${API_BASE_URL}${API_PATH}/collections/${encodeURIComponent(id)}/positions/${encodeURIComponent(positionId)}?userId=${encodeURIComponent(userId)}`,
+        { method: 'DELETE' }
+    );
+    if (response.status === 429) throw tooManyRequestsError(response);
+    if (!response.ok && response.status !== 404) {
+        const error = new Error(`Server returned status ${response.status}`);
+        error.status = response.status;
+        throw error;
+    }
 }
 
 /* ==========================================================================

@@ -59,7 +59,8 @@ Browser (PWA) --HTTPS--> PROXY64 edge (node64 module, separate VM; TLS terminati
 - **Client addresses.** The edge (PROXY64) sets `X-Forwarded-For`, the origin appends its
   immediate peer, and Quarkus (`quarkus.http.proxy.proxy-address-forwarding=true`, trusted
   proxy = localhost) uses the leftmost address. The per-address buckets — the public
-  share page (`share-page`, 60/min) and the authentication limits (`AuthRateLimits`) —
+  share page (`share-page`, 60/min), public share photos (`share-photo`, 120/min) and
+  the authentication limits (`AuthRateLimits`) —
   depend on that chain. The edge logs/blocking carry the real client IPs; the origin logs
   show the edge as the client. fail2ban was retired with the migration: PROXY64's built-in
   access lists and blocklists (incl. the Honeypot64 community list) replaced it. Verify
@@ -68,9 +69,9 @@ Browser (PWA) --HTTPS--> PROXY64 edge (node64 module, separate VM; TLS terminati
   the origin sees `http://`; configuration that builds URLs (e.g.
   `share.public-base-url` on DEV) therefore uses `https://…`.
 - All REST endpoints live under `/api` (`@ApplicationPath("/api")`). The only path
-  exposed outside it is the public share page, served as `/api/s/{token}` and
-  published as `/s/{token}` on the website host, where the origin Caddy rewrites `/s/*`
-  onto `/api/s/*`.
+  exposed outside it are the public share pages and their photos, served as
+  `/api/s/{token}[/photo[/{positionId}]]` and published as `/s/{token}…` on the
+  website host, where the origin Caddy rewrites `/s/*` onto `/api/s/*`.
 - The frontend reaches `/api` directly through both proxies; map tiles and the
   three enrichment APIs (Open-Meteo, Nominatim, Geoapify) are the only external calls.
 
@@ -109,18 +110,18 @@ Browser (PWA) --HTTPS--> PROXY64 edge (node64 module, separate VM; TLS terminati
 
 | Module | Purpose |
 |----------|----------|
-| `app.js` | Entry point: bootstrap, tab navigation, backend status polling, install-prompt init, release-notes init, service worker registration |
+| `app.js` | Entry point: bootstrap, tab navigation (Locate/History/Collections/Settings plus the World page opened from Settings, with feature-flag fallbacks and badge sync), backend status polling, install-prompt init, release-notes init, service worker registration |
 | `sw.js` | Service worker: Workbox Network-First caching (app shell, same-origin JS/CSS) |
 | `js/release-notes.js` | App-local latest-release notes (EN/DE/ES/FR) for the “What's new” dialog |
 | `js/config.js` | API base URL resolution (dev port vs. relative proxy paths) |
 | `js/auth.js` | Bearer-token session storage (`token`, `expiresAt`, `userId`); expired/malformed sessions and sessions of another identity are dropped |
 | `js/profile.js` | Cached account display name: `GET /users/me` once per launch when a session exists, stored per identity in `locate-me.profile` and only trusted for the active identity while its session exists, for the Locate greeting; cleared on identity change/session expiry and refreshed after login/claim/register |
-| `js/api.js` | Fetch wrappers for all REST endpoints; adds the bearer token, keeps `?userId=` as the service-worker cache key and turns a 401 into the session-expired event; the public auth endpoints never send a token; `apiCreateShare`/`apiDeleteShare` drive the share links; `apiUploadPhoto` (raw image body), `apiDeletePhoto` and `apiFetchPhoto` (returns a Blob) drive the position photos |
+| `js/api.js` | Fetch wrappers for all REST endpoints; adds the bearer token, keeps `?userId=` as the service-worker cache key and turns a 401 into the session-expired event; the public auth endpoints never send a token; `apiCreateShare`/`apiDeleteShare` drive the share links; `apiUploadPhoto` (raw image body), `apiDeletePhoto` and `apiFetchPhoto` (returns a Blob) drive the position photos; `apiGetCollections`/`apiGetCollection`/`apiCreateCollection`/`apiRenameCollection`/`apiDeleteCollection`/`apiAddCollectionPositions`/`apiRemoveCollectionPosition` drive the collections |
 | `js/state.js` | Central mutable state (maps, cached fix, history data) |
-| `js/utils.js` | Formatting helpers (relative/weekday dates — `formatRelativeDate(timestamp, savedLocalTime)` prefers the save location's wall-clock time and falls back to the timestamp in the viewer's timezone when absent; `localIsoDateTime` builds the client's `savedLocalTime`; address, weather text/icons, UV level, elevation, travel-time formatting + walk/bike/drive icons), `describeMoment` (the deterministic comma-joined "moment" sentence from a position's stored weather code, temperature, UV index and elevation — fragment keys only, no AI and no request), the shared place-detail renderer (`buildPlaceInfoRows` — phone/website/opening hours/wheelchair rows used by the saver card, the places-list accordion and the History card) plus `escapeHtml`, `shareLocation` (native share = localized `share.leadIn` + the short link, because the app's link preview already shows the place; clipboard fallback = `<address> — <moment>` + link), and compass helpers (`bearingDegrees`, `compassPoint`, `directionShort`, `directionName` — client-side port of the backend `Geoboxing`, localizes the 8-point direction; `arrowRotation`/`shortestPathRotation` for heading-relative arrow angles; `distanceMeters` haversine for the live-movement gate) |
-| `js/ui/` | Reusable UI: `status.js`, `badge.js`, `toast.js`, `map.js` (Leaflet wrapper), `world.js` (World page in the bottom navigation: own Leaflet instance, rounded city pins with escaped "City, Country" popups, localized country chips (`Intl.DisplayNames`, code-based grouping with cached-name/Unknown fallbacks), country filter + fit, loading/empty/error/login overlay, feature-flag nav visibility and login handling), `install.js` (PWA install banner / iOS hint), `compass.js` (shared device-heading source: `deviceorientation` + `deviceorientationabsolute` with tilt-compensated `computeYawDeg`, `subscribeHeading`/`getHeading`/`hasHeading`, `requestHeadingPermission` for the iOS motion-sensor gate), `release-notes.js` (once-per-version “What's new” dialog, awaited before the authentication gate; first-launch guard, the install banner no longer suppresses it), `photo.js` (client-side photo compression — canvas downscale + JPEG, EXIF orientation applied and metadata dropped as a side effect, size loop under 2 MB — and the full-screen `<dialog>` photo viewer) |
-| `js/pages/` | Screens: `locate.js`, `history.js`, `settings.js`, `auth.js` (claim/login/register/demo gate; deps injected) |
-| `games/` | Hidden Arcade hub (`index.html`, `arcade.css`), linked from Settings → VERSION; cabinet cards for Breakout and Backgammon, theme handoff to the game pages |
+| `js/utils.js` | Formatting helpers (relative/weekday dates — `formatRelativeDate(timestamp, savedLocalTime)` prefers the save location's wall-clock time and falls back to the timestamp in the viewer's timezone when absent; `localIsoDateTime` builds the client's `savedLocalTime`; address, weather text/icons, UV level, elevation, travel-time formatting + walk/bike/drive icons), `describeMoment` (the deterministic comma-joined "moment" sentence from a position's stored weather code, temperature, UV index and elevation — fragment keys only, no AI and no request), the shared place-detail renderer (`buildPlaceInfoRows` — phone/website/opening hours/wheelchair rows used by the saver card, the places-list accordion and the History card) plus `escapeHtml`, `shareLocation` (native share = localized lead-in — `share.leadIn` for places, optional `share.leadInCollection` for collections — + the short link, because the app's link preview already shows the content; clipboard fallback = `<address> — <moment>` + link), and compass helpers (`bearingDegrees`, `compassPoint`, `directionShort`, `directionName` — client-side port of the backend `Geoboxing`, localizes the 8-point direction; `arrowRotation`/`shortestPathRotation` for heading-relative arrow angles; `distanceMeters` haversine for the live-movement gate) |
+| `js/ui/` | Reusable UI: `status.js`, `badge.js` (History and Collections bottom-nav counters, including startup/identity silent sync), `toast.js`, `map.js` (Leaflet wrapper), `world.js` (World page opened from the Settings entry: own Leaflet instance, rounded city pins with escaped "City, Country" popups, localized country chips (`Intl.DisplayNames`, code-based grouping with cached-name/Unknown fallbacks), country filter + fit, loading/empty/error/login overlay, feature-flag Settings-group visibility and login handling), `install.js` (PWA install banner / iOS hint), `compass.js` (shared device-heading source: `deviceorientation` + `deviceorientationabsolute` with tilt-compensated `computeYawDeg`, `subscribeHeading`/`getHeading`/`hasHeading`, `requestHeadingPermission` for the iOS motion-sensor gate), `release-notes.js` (once-per-version “What's new” dialog, awaited before the authentication gate; first-launch guard, the install banner no longer suppresses it), `photo.js` (client-side photo compression — canvas downscale + JPEG, EXIF orientation applied and metadata dropped as a side effect, size loop under 2 MB — and the full-screen `<dialog>` photo viewer) |
+| `js/pages/` | Screens: `locate.js`, `history.js`, `settings.js` (dark mode, language, user-ID field, account panel opener, and the signed-in/signed-out account status block driven by `readSession()`/`getProfileName()` and refreshed on identity/session/profile/language events), `auth.js` (claim/login/register/demo gate; deps injected), `collections.js` (own bottom-nav Collections page: collection list cards with cover thumbnails, rename/delete/name dialogs, detail timeline with stats, Leaflet numbered markers + timestamp-order polyline, day sections, photo thumbnails/viewer, add-places picker, remove stop, the History-tile Add-to-collection dialog with inline create, and the collection Share dialog with what-will-be-visible preview, single combined live/public-visibility notice, copy/native share, revoke and create-new-link regeneration; `showCollectionsPage`/`onCollectionsPageHidden` lifecycle, listens to `locateme:backend-info` to hide the nav entry and clear the badge when `features.collections` is off, and caches the flag in `locate-me.collections`) |
+| `games/` | Hidden Arcade hub (`index.html`, `arcade.css`), linked from Settings → ARCADE (`#settings-arcade-group` / `#arcade-link`); cabinet cards for Breakout and Backgammon, theme handoff to the game pages |
 | `games/breakout/` | Standalone Breakout easter egg (`index.html`, `breakout.js`, `breakout.css`), linked from the Arcade hub; imports nothing from the app, reads `userId` / `locate-me.auth` directly and calls the game highscore endpoint (GET on start, POST on a new best) best-effort — dashes on failure — while keeping a local fallback high score |
 | `games/backgammon/` | Standalone Backgammon easter egg (`index.html`, `backgammon.js`, `backgammon.css`): CSS/DOM board with a three-tone rail/point palette, complete rules, sequence-based AI, 2-player local mode, Web Audio effects and the combined `winType × 1000 + loserPips` high score under game key `backgammon` (vs-AI human wins only); the header's rotate button switches to a landscape composition (board left, compact status/dice/controls column right) and, because the installed PWA is portrait-locked, rotates the screen into the portrait viewport with a CSS transform instead of changing the device orientation — the state is page-local and never persisted; **Quick** deals a balanced mid-game position by replaying 12–24 random legal turns through the same `getLegalMoves`/`applyMoveToBoard` engine, filtered on bar/off/pip balance, and is always unscored (`state.challenge` suppresses the high score); no app imports, offline-friendly |
 
@@ -149,20 +150,31 @@ when a bearer token is present.
 
 ## Navigation / Routing
 
-- No URL router. Bottom navigation switches pages via `data-target` attributes;
-  active tab state is managed in `app.js`. The entries are Locate, History, World
-  and Settings (World directly right of History). The World entry is rendered only
-  while `features.worldMap` is on; if the flag turns off at runtime, `world.js`
-  hides the entry and `app.js` switches back to Locate. History has two views
-  (list/map); the World page owns the anonymous city map, its country chips and
-  the login prompt.
+- No URL router. `app.js` owns `navigateToPage(targetPageId)`: switches the
+  visible `.app-page`, manages the active/`aria-current` bottom-nav item, and
+  runs page lifecycle hooks. Bottom navigation has four entries via `data-target`:
+  Locate, History, Collections and Settings. History has two views (list/map);
+  `setHistoryView` toggles the two containers and History cleanup resets to List.
+  Collections is its own page (`#page-collections` → `#collections-page`) loaded
+  through `showCollectionsPage()` and cleaned by `onCollectionsPageHidden()`; its
+  nav entry and badge follow `features.collections` (hidden/cleared when off; an
+  open page falls back to History via `locateme:collections-disabled`). The World
+  page is not in the bottom nav: Settings contains the `#settings-world-group`
+  (`Open World Map`) entry, shown only while `features.worldMap` is on. Opening
+  it shows `#page-world` with the Settings tab still highlighted; the page's
+  Back button returns to Settings, and if the flag turns off at runtime,
+  `world.js` hides the Settings group and `locateme:world-disabled` sends an open
+  World page back to Settings. Collection dialogs are centered via `margin: auto`
+  on `.collection-dialog` (overriding the global margin reset, same as the
+  release-notes dialog). The World page owns the anonymous city map, its country
+  chips and the login prompt.
 
 ## UI Components
 
 | Component | Purpose |
 |-----------|-----------|
 | `status.js` | Backend reachability dot, inline errors, backend info (settings) |
-| `badge.js` | Position count badge in the bottom navigation |
+| `badge.js` | Position count (History) and collection count (Collections) badges in the bottom navigation; silent startup/identity sync |
 | `toast.js` | Transient status toasts |
 | `map.js` | Shared Leaflet init, markers, popups, map sharing button |
 
@@ -170,7 +182,7 @@ when a bearer token is present.
 
 | Storage | Usage |
 |------------------|---------|
-| Local Storage | `userId` (active user), `theme` (light/dark), `locate-me.auth` (`{token, userId, expiresAt}` bearer session), `locate-me.profile` (`{userId, name}` cached display name, only trusted for the active identity), `locate-me.worldMap` (last known World-page feature flag), `lang`, release-notes/install flags, `locate.me.lastFix.<userId>`, and the games' own `locate-me.breakout.highscore` / `locate-me.breakout.muted` and `locate-me.backgammon.highscore` / `locate-me.backgammon.muted` (high scores are offline fallbacks once the backend answered) |
+| Local Storage | `userId` (active user), `theme` (light/dark), `locate-me.auth` (`{token, userId, expiresAt}` bearer session), `locate-me.profile` (`{userId, name}` cached display name, only trusted for the active identity), `locate-me.worldMap` (last known World-page feature flag), `locate-me.collections` (last known Collections feature flag; absent/1 = on, 0 = off), `lang`, release-notes/install flags, `locate.me.lastFix.<userId>`, and the games' own `locate-me.breakout.highscore` / `locate-me.breakout.muted` and `locate-me.backgammon.highscore` / `locate-me.backgammon.muted` (high scores are offline fallbacks once the backend answered) |
 
 ---
 
@@ -206,10 +218,14 @@ net.gauntlet.locate.me
 │   ├── boundary/   GameScoresResource
 │   ├── control/    GameScores
 │   └── entity/     GameHighscore
-├── sharing/                    share links + public place page (BCE)
+├── sharing/                    share links + public place/collection pages (BCE)
 │   ├── boundary/   SharesResource, SharePagesResource
 │   ├── control/    ShareLinks, SharePages
 │   └── entity/     ShareLink
+├── collections/                owner-only collections + timeline (BCE)
+│   ├── boundary/   CollectionsResource
+│   ├── control/    Collections
+│   └── entity/     Collection, CollectionEntry
 ├── notifications/              operator notifications feature (BCE)
 │   └── control/   GotifyClient, NotificationDispatcher
 └── security/                   cross-cutting infrastructure (not a BCE component)
@@ -227,7 +243,8 @@ net.gauntlet.locate.me
 | `users` | Account lifecycle and authentication: registration, one-time legacy migration (`claim`), login, password/role/status state, ADMIN account operations, the shared demo policy, the legacy `allowed.user.ids` bootstrap and stateless JWT issuance |
 | `game` | Personal best per `(user, game)` and the community high score derived from those rows (highest score, earliest achievement on a tie); nickname resolved from the account at read time |
 | `notifications` | Operator push notifications: observes the asynchronous account events and posts them to a self-hosted Gotify server; no persistent state, no boundary |
-| `sharing` | Short, revocable share links: stores a frozen snapshot per link, serves the authenticated share API (`/api/shares`) and the public HTML page (`/api/s/{token}`, exposed as `/s/{token}` on the website host). `kind` is plain text so trip shares can reuse the same table, page and token without a schema change |
+| `sharing` | Short, revocable share links (`kind` `place` or `collection`, plain text, no schema change needed): place links store a client-frozen snapshot (unsaved places may be shared); collection links are live references (`source_id = collection.id`, marker payload) rendering the owner's current collection/stats/photos on each public request. Serves the authenticated share API (`/api/shares`), public HTML pages (`/api/s/{token}`, exposed as `/s/{token}` on the website host) and token-scoped photos. Public pages are `noindex`, localized EN/DE/ES/FR, rate-limited per client address (`share-page`/`share-photo`); place pages cache 60 s, live collection pages/photos use `no-store` |
+| `collections` | Owner-only named collections of saved positions (join table `collection_positions`, memberships survive collection deletion): create/list/rename/delete, idempotent bulk add and single remove, summaries (stop count, date range, member/cover photo ids), timestamp-ordered detail and live membership check backing the frontend timeline and public share page |
 | `security` | Cross-cutting infrastructure: Bucket4j rate limiting (`UserIdIdentityResolver` segments the `pwa-*` buckets by token subject / `userId` query param / demo client address; `AuthRateLimits` protects the authentication endpoints; `TooManyRequestsMapper` custom 429 JSON body + `Retry-After` + INFO log), `AuthErrors` (shared JSON error shape) and `AdminKeyVerifier` (constant-time check of the `adminKey` query param against `admin.key` for the admin stats endpoints) |
 
 ---
@@ -247,14 +264,17 @@ net.gauntlet.locate.me
 | `UserRole` | Authorization vocabulary (enum): USER, ADMIN — persisted as String |
 | `UserStatus` | Account lifecycle (enum): ACTIVE, DISABLED — persisted as String |
 | `GameHighscore` | One row per `(userId, game)`: personal best, server timestamp and optional city; `game` is plain text (not an enum) so future games need no migration; JSON projection `toJSON` and a `fromJson` that reads only `score` / `city` (never the identity) |
+| `Collection` | Owner-scoped named collection (`id`, `userId`, `name`, `createdAt`); lean on purpose — stats and members are derived/joined by the control; `toJSON` projects the collection fields |
+| `CollectionEntry` | Membership row linking a `Collection` to a saved `Position` (`id`, `collectionId`, `positionId`, `addedAt`); flat entity without JPA relationships, unique `(collection_id, position_id)`, DB cascades on both sides |
 
 ## Control Components
 
 | Control | Responsibility |
 |----------|----------|
-| `Positions` | Orchestrates enrich (preview: geocoding + current weather + short hourly forecast assembly) and persist-only create, delete, queries and per-user counts; sole `EntityManager` access. The address label is composed from the Nominatim address parts (road + house number, city with `town`/`village`/`municipality` fallback, country), so POI names from the geocoding response never reach the client; Nominatim's `name` is not stored as `osmName` (that field is reserved for user-picked Geoapify places) |
+| `Positions` | Orchestrates enrich (preview: geocoding + current weather + short hourly forecast assembly) and persist-only create, delete, queries and per-user counts; sole `EntityManager` access. The address label is composed from the Nominatim address parts (road + house number, city with `town`/`village`/`municipality` fallback, country), so POI names from the geocoding response never reach the client; Nominatim's `name` is not stored as `osmName` (that field is reserved for user-picked Geoapify places). `shortAddress(Position)` mirrors the History short label for the public collection page |
+| `Photos` | Validates, scales and stores the compressed JPEG photo pair (`<key>.jpg` / `<key>_thumb.jpg`), serves bytes and deletes pairs; `dimensions(key, thumb)` reads pixel dimensions from the JPEG header only for accurate `og:image:width/height` metadata on public share pages |
 | `DistanceCalculator` | Haversine distance + walking/biking/driving time estimation (static util). Walking and biking use a fixed speed × circuity factor; driving uses a continuous speed curve that ramps from city speed (22 km/h) to cruise speed (90 km/h) over the trip length (24 km scale), plus a start/stop cost and a congestion allowance on top of free-flow routing — no distance bands, so the estimate is strictly monotone |
-| `SystemInfo` | Application metadata (artifactId, version, startupTime) plus the `features` block the frontend uses to render feature-gated UI (`worldMap` ← `world.map.enabled`) |
+| `SystemInfo` | Application metadata (artifactId, version, startupTime) plus the `features` block the frontend uses to render feature-gated UI (`worldMap` ← `world.map.enabled`, `collections` ← `collections.enabled`) |
 | `GeocodingClient` | MicroProfile REST client → Nominatim reverse geocoding (`format`, `zoom`, `layer` configurable) |
 | `GotifyClient` | MicroProfile REST client → Gotify `/message`; the application token travels in the `X-Gotify-Key` header, never in the URL |
 | `WeatherClient` | MicroProfile REST client → Open-Meteo forecast (current + `hourly`, `forecast_hours`, `timezone`) |
@@ -274,6 +294,9 @@ net.gauntlet.locate.me
 | `UserEvents` | Account lifecycle events (sealed `AccountEvent` hierarchy plus the bootstrap import) fired with `fireAsync`; payloads carry only the userId/count and timestamp, never credentials, recovery data or request state |
 | `GameScores` | Game-key validation (`[a-z0-9_-]{1,32}`, lower-cased), personal best lookup, community best (`ORDER BY score DESC, achievedAt ASC, userId ASC LIMIT 1`) and an upsert that only replaces a strictly higher score with the server timestamp; sole `EntityManager` access for `game_highscores` |
 | `NotificationDispatcher` | `@ObservesAsync` consumer of the account events; builds the Gotify message (title/body/priority), checks `enabled` + token, posts it with a 3 s connect / 5 s read budget and logs failures without the token; disabled by default |
+| `Collections` | Collection CRUD and membership logic: name normalization (trim, 1–100 chars), owner-scoped lookup (`findOwned`), list summaries derived from member positions (ordered by timestamp, stop count, earliest/latest timestamp, up to three photo-bearing member ids), timestamp-ordered detail, idempotent bulk add that validates all position ids belong to the caller before persisting, single remove; sole `EntityManager` access for `collections`/`collection_positions` (and joins to `positions` for ownership/order) |
+| `ShareLinks` | Token creation (`SecureRandom` 128-bit base64url, 22 chars), place snapshot persistence/parsing (`SharePayload`) and validation (title/subtitle/coordinates/payload ≤64 KB), live collection link creation (`createCollection(userId, collectionId)` with `{"live":true}` marker payload; existing rows with legacy snapshot payloads still resolve live), idempotent re-share by `(user_id, kind, source_id)`, expiry filter and hard-delete revocation |
+| `SharePages` | Presentation helpers for the public share pages: localized place labels, localized collection labels/descriptions, fixed locale-independent URLs/coordinate formatting, collection day grouping/local-time formatting (saved local time preferred, UTC timestamp fallback), live collection stats (days, stops, straight-line haversine distance sum with app-formatting, distinct cities/countries, highest elevation) and stop view assembly with photo URLs; no persistence |
 
 ## Boundary Components
 
@@ -286,6 +309,9 @@ net.gauntlet.locate.me
 | `AuthResource` | REST `/auth`: register, login, legacy claim, migration-status; password-reset endpoints are 501 placeholders; rate limiting via `AuthRateLimits` |
 | `UsersResource` | REST `/users`: self-service `/me` (profile, password, recovery email) requires a token; `/users[/{userId}]` CRUD requires ADMIN |
 | `GameScoresResource` | REST `/games/{game}/highscore`: public GET (personal + community view), POST records the caller's best via `CurrentUser` (token, demo or unmigrated legacy id) and returns the refreshed views; nickname resolved through `UserAccounts.displayName` with `anonymous` fallback; `pwa-standard` / `pwa-critical` buckets |
+| `CollectionsResource` | REST `/collections`: list summaries, create, detail (full positions ordered by timestamp), rename, delete (positions survive), bulk add `{positionIds}` (`{added}`) and remove membership; 404 for all endpoints while `collections.enabled=false`; identity via `CurrentUser`, owner-scoped `404` for foreign/unknown collections, `400` for invalid bodies/names/foreign positions; reads `pwa-standard`, writes/deletes `pwa-critical` |
+| `SharesResource` | REST `/shares`: create/reuse a place or collection link (place payload validated client snapshot; collection requires an owned non-empty collection and stores only a live reference, ignoring client payload; collection shares answer 404 while `collections.enabled=false`), list active links, revoke by token; identity via `CurrentUser`, `pwa-standard` / `pwa-critical` buckets |
+| `SharePagesResource` | REST `/s`: public kind-dispatched HTML pages `GET /s/{token}` (frozen place template or live collection template loaded through `Collections.findWithPositions`), token-scoped photos `GET /s/{token}/photo` (place only) and `GET /s/{token}/photo/{positionId}` (live `Collections.containsPosition` membership + owner position), 404 for unknown/expired/revoked/wrong-kind/deleted-collection/corrupt-place tokens and for collection pages/photos while `collections.enabled=false`, `noindex`; 60 s cache for places, `no-store` for live collection page/photos; link previews use the thumbnail variant as `og:image`/`twitter:image` with `og:image:type=image/jpeg` and real `og:image:width/height` read via `Photos.dimensions` (brand fallback uses 1200×630 PNG metadata); `share-page`/`share-photo` IP buckets; never logs the token |
 
 ### Rules
 
@@ -321,7 +347,7 @@ Common errors: 400 invalid/missing `userId` or body; 401 unknown user, migrated 
 
 ## SystemBoundary (`/system`)
 
-| GET | `/api/system/info` | 200 `{artifactId, version, startupTime, features:{worldMap}}` — deliberately **not** rate-limited so the frontend health/status probe never trips a 429; `features.worldMap` mirrors `world.map.enabled` and drives the World nav-entry visibility |
+| GET | `/api/system/info` | 200 `{artifactId, version, startupTime, features:{worldMap, collections}}` — deliberately **not** rate-limited so the frontend health/status probe never trips a 429; `features.worldMap` mirrors `world.map.enabled` (Settings World-entry visibility) and `features.collections` mirrors `collections.enabled` (Collections bottom-nav entry visibility) |
 
 ## PlacesResource (`/places`)
 
@@ -333,17 +359,18 @@ Common errors: 400 invalid/missing `userId` or body; 401 unknown user, migrated 
 
 Common errors: 400 invalid/missing `userId` or `lat`/`lon`; 401 unknown user or migrated account without a token (or invalid/missing `adminKey` on `/stats`), and on `/cities` any request without a valid login token (the demo user and unmigrated legacy ids included); 404 on `/cities` while `world.map.enabled=false`; 429 per-user rate limit exceeded (`pwa-standard`: reads) — `Retry-After` header + JSON body `{"error":"TOO_MANY_REQUESTS","status":429}`; 503 Geoapify unavailable (all category-group requests failed).
 
-## SharesResource (`/shares`) and the public share page (`/s`)
+## SharesResource (`/shares`) and the public share pages (`/s`)
 
 | Method | Endpoint | Notes |
 |----------|----------|----------|
-| POST | `/api/shares?userId=` | 201 (200 when the source already has a link) `{"token", "kind", "sourceId"?, "url", "createdAt", "expiresAt"?}`; body `{"kind":"place","sourceId":<positionId>?,"payload":{"title","subtitle","lat","lon"}}`; validates kind (`place` only, `trip` reserved), title 1–200, subtitle ≤200, coordinates in range, payload ≤64 KB; a non-null `sourceId` must exist and belong to the caller (400 otherwise); `pwa-critical` |
-| GET | `/api/shares?userId=` | 200 array of the same shape for the caller's active (non-expired) links, newest first; `pwa-standard` |
-| DELETE | `/api/shares/{token}?userId=` | 204 and the token stops rendering; 404 for an unknown token or one owned by another account; `pwa-critical` |
-| GET | `/s/{token}` | **Public HTML** (no auth; served as `/api/s/{token}` and exposed as `/s/{token}` by the proxy): server-rendered Qute page with per-place `og:*`/`twitter:*`, the brand card or the position's photo, an OSM embed and localized labels (`Accept-Language`, EN/DE/ES/FR); 404 for unknown **and** expired tokens; `noindex` + `X-Robots-Tag`, `Cache-Control: public, max-age=60`; rate-limited by client address (`share-page`, 60/min) |
-| GET | `/s/{token}/photo?thumb=` | **Public** `image/jpeg` of the shared position's current photo (full or thumbnail); resolved via the share's `sourceId` → position → `photoKey`, `404` when there is no source/photo; `Cache-Control: public, max-age=60`; `share-page` bucket. The share page uses it as hero image and as `og:image`; without a photo it falls back to the brand card |
+| POST | `/api/shares?userId=` | 201 (200 when the source already has a link) `{"token", "kind", "sourceId"?, "url", "createdAt", "expiresAt"?}`. Place body `{"kind":"place","sourceId":<positionId>?,"payload":{"title","subtitle","lat","lon"}}`: validates kind `place`, title 1–200, subtitle ≤200, coordinates in range, payload ≤64 KB; optional `sourceId` must exist and belong to the caller (400 otherwise). Collection body `{"kind":"collection","sourceId":<collectionId>}`: `sourceId` mandatory, owned and non-empty at creation time; stores only a live reference (`{"live":true}` marker payload), client `payload` ignored. Any other kind is rejected; `pwa-critical` |
+| GET | `/api/shares?userId=` | 200 array of the same shape for the caller's active (non-expired) place and collection links, newest first; `pwa-standard` |
+| DELETE | `/api/shares/{token}?userId=` | 204 and the token stops rendering immediately (hard delete, source can be shared again with a new token); 404 for an unknown token or one owned by another account; `pwa-critical` |
+| GET | `/s/{token}` | **Public HTML** (no auth; served as `/api/s/{token}` and exposed as `/s/{token}` by the proxy): kind-dispatched server-rendered Qute page. Place: per-place `og:*`/`twitter:*`, brand card or current position photo hero, OSM embed, localized labels, Google Maps/locate.me buttons; `Cache-Control: public, max-age=60`. Collection: live owner collection (`Collections.findWithPositions`) — current name + localized place-count description, stats grid (days, stops, straight-line distance sum, cities, countries, highest elevation), `og:*`/`twitter:*` with first current stop photo or brand card, Leaflet numbered markers + straight timestamp-order polyline from escaped DOM data attributes, day sections (saved local date, UTC fallback), stop address/time/coordinates/tag/comment/photo thumbnails, locate.me button; empty collection shows its empty state; deleted collection/unknown token 404; `Cache-Control: no-store`. Both: `Accept-Language` EN/DE/ES/FR, 404 for unknown **and** expired tokens, `noindex` + `X-Robots-Tag`; `share-page` bucket (60/min per client address) |
+| GET | `/s/{token}/photo?thumb=` | **Public** `image/jpeg` of a **place** share's current position photo (full or thumbnail); `kind=place` required (a collection token answers 404 even if a position has the same id as the collection); resolved via `sourceId` → owner position → `photoKey`, `404` when there is no source/photo; `Cache-Control: public, max-age=60`; `share-photo` bucket (120/min per client address). Place page uses the full copy as hero and the thumbnail (`?thumb=true`) as `og:image`/`twitter:image` (type jpeg + real width/height), falling back to brand card (1200×630 PNG metadata) |
+| GET | `/s/{token}/photo/{positionId}?thumb=` | **Public** `image/jpeg` of a stop photo in a **collection** share: `kind=collection` required, `positionId` must be a current member of the live collection (`Collections.containsPosition`) and belong to the share owner with a current `photoKey`; removed stop / removed photo / deleted collection 404; full or thumbnail; `Cache-Control: no-store`; `share-photo` bucket. Live collection page uses `?thumb=true` for lazily loaded stop thumbnails and links to the full image; `og:image`/`twitter:image` is the first current stop's thumbnail with type jpeg + real width/height |
 
-The payload is a frozen snapshot: the page never reads the source row, so a link keeps rendering after the position is deleted. `share.public-base-url` is what the API returns as `url` and what the page uses for `og:url` (PROD `https://www.locate-me.net`).
+A place share's payload is a frozen snapshot: the page never reads the source row, so a link keeps rendering after the position is deleted. A collection share's payload is only a live marker: the page reads the owner's current collection each time, so edits appear immediately and deleting the collection makes the link 404. `share.public-base-url` is what the API returns as `url` and what the page uses for `og:url` (PROD `https://www.locate-me.net`).
 
 ## AuthResource (`/auth`, public)
 
@@ -392,6 +419,23 @@ Common errors: 400 invalid game key, missing identity (`userId` absent and no
 token), invalid/missing score or over-long city; 401 a migrated account without a
 token; 409 a concurrent insert lost the `(user_id, game)` unique constraint (the
 next read shows the winner); 429 rate limit exceeded.
+
+## CollectionsResource (`/collections`)
+
+| Method | Endpoint | Notes |
+|----------|----------|----------|
+| GET | `/api/collections?userId=` | 200 `[{id, name, createdAt, stopCount, startedAt?, endedAt?, positionIds, photoPositionIds}]`, newest first; members ordered by `timestamp` asc / id tie-break; up to three photo-bearing member ids; empty collections omit `startedAt`/`endedAt`; `pwa-standard` |
+| POST | `/api/collections?userId=` | 201 + `Location`, body `{name}` (trimmed, 1–100 chars), returns the summary; 400 invalid body/name; `pwa-critical` |
+| GET | `/api/collections/{id}?userId=` | 200 `{id, name, createdAt, positions:[full position JSON ordered by timestamp asc, id asc]}`; 404 foreign/unknown; `pwa-standard` |
+| PUT | `/api/collections/{id}?userId=` | 200 updated summary; body `{name}`; 400 invalid name; 404 foreign/unknown; `pwa-critical` |
+| DELETE | `/api/collections/{id}?userId=` | 204 deletes the collection and its memberships (DB cascade); underlying positions are untouched; 404 foreign/unknown; `pwa-critical` |
+| POST | `/api/collections/{id}/positions?userId=` | 200 `{added}`; body `{positionIds:[...]}` (1–500 unique positive ids); existing memberships are skipped (idempotent); any foreign/unknown position id rejects the whole call with 400; 404 foreign/unknown collection; `pwa-critical` |
+| DELETE | `/api/collections/{id}/positions/{positionId}?userId=` | 204 removes the membership (idempotent; position stays); 404 foreign/unknown collection; `pwa-critical` |
+
+Deleting a position drops its memberships through the `ON DELETE CASCADE` FK on
+`collection_positions.position_id`; deleting a collection cascades on
+`collection_positions.collection_id`. A foreign collection or position is never
+distinguished from an unknown one where ownership applies.
 
 ## Health & Tooling
 
@@ -519,6 +563,30 @@ Constraints: unique `(user_id, game)` and index `idx_game_highscores_game_score
 (game, score)` for the community query. `GameHighscore.toJSON` projects the row;
 `nickname` is added by the boundary from the account, not persisted.
 
+## Entity: `Collection` (table `collections`) and `CollectionEntry` (table `collection_positions`)
+
+A collection is a named, owner-only group of saved positions; membership is a
+join table so a position can belong to any number of collections and keeps its
+tag.
+
+| Attribute (Java) | DB Column | DB Type | Notes |
+|-------------|-------------|-------------|-------------|
+| `Collection.id` Long | `id` | BIGINT identity | surrogate PK |
+| `Collection.userId` String | `user_id` | VARCHAR(32) | not null; plain text, no FK to `users` (demo/legacy collections are possible) |
+| `Collection.name` String | `name` | VARCHAR(100) | not null; validated trimmed 1–100 |
+| `Collection.createdAt` Instant | `created_at` | TIMESTAMP(6) WITH TIME ZONE | not null; server timestamp |
+| `CollectionEntry.id` Long | `id` | BIGINT identity | surrogate PK |
+| `CollectionEntry.collectionId` Long | `collection_id` | BIGINT | not null; FK → `collections(id)` `ON DELETE CASCADE` |
+| `CollectionEntry.positionId` Long | `position_id` | BIGINT | not null; FK → `positions(id)` `ON DELETE CASCADE` |
+| `CollectionEntry.addedAt` Instant | `added_at` | TIMESTAMP(6) WITH TIME ZONE | not null; server timestamp |
+
+Constraints: unique `(collection_id, position_id)`, index
+`collections_user_created (user_id, created_at)` for the list query and
+`collection_positions_position (position_id)` for the position-side cascade.
+Timeline stats are not stored: they are derived from the joined member positions
+on read (in the control/boundary), and the membership rows are deleted by the
+database cascades on either side.
+
 ---
 
 # Persistence
@@ -537,7 +605,9 @@ DEV/tests: in-memory (`jdbc:h2:mem:locator_dev`, `jdbc:h2:mem:locator_test`). Cr
 | `users` | Normal user accounts and their authentication state |
 | `user_roles` | Roles per account (element collection; cascades on user deletion) |
 | `game_highscores` | Personal best per `(user_id, game)`; the community best is derived from these rows |
-| `share_links` | One row per share link: opaque token (PK), owner, `kind` (`place`, later `trip`), the frozen render payload (CLOB JSON), the optional `source_id` (unique per owner+kind for idempotent re-sharing; NULL for an unsaved place), `created_at` and an optional `expires_at` |
+| `share_links` | One row per share link: opaque token (PK), owner, `kind` (`place` or `collection`), the frozen render payload (CLOB JSON: place snapshot or `{"live":true}` marker for collection links; legacy collection snapshot rows still render live), the optional `source_id` (position id for places, mandatory collection id for collections; unique per owner+kind for idempotent re-sharing; NULL for an unsaved place), `created_at` and an optional `expires_at` |
+| `collections` | Owner-scoped named collections: `id` identity, `user_id`, `name` (VARCHAR 100), `created_at`; index `collections_user_created` |
+| `collection_positions` | Join table of collection memberships: `id` identity, `collection_id` and `position_id` FKs with `ON DELETE CASCADE`, `added_at`, unique `(collection_id, position_id)`, index on `position_id` |
 | `flyway_schema_history` | Flyway bookkeeping (applied migration versions/checksums) |
 
 ## Schema Management
@@ -583,17 +653,25 @@ Since 0.4.0 the schema is managed by **Flyway** (`quarkus-flyway`); Hibernate ru
     skips anything that is not exactly two ASCII letters. Rows without a match keep
     the country-name fallback.
   - `V10__create_share_links.sql` — `share_links` for the public share pages: opaque
-    `token` PK, owner, `kind` (plain text, `place` today, `trip` later), the frozen
-    render payload as `CLOB`, an optional `source_id` with `UNIQUE (user_id, kind,
-    source_id)` (re-sharing a saved position is idempotent; NULL rows are distinct,
-    so unsaved places can share freely), `created_at` and an optional `expires_at`,
-    plus `idx_share_links_user_created`.
+    `token` PK, owner, `kind` (plain text: `place` or `collection`, no migration
+    needed for the collection kind), the `CLOB` payload (place snapshot; live marker
+    for collections), an optional `source_id` with `UNIQUE (user_id, kind,
+    source_id)` (re-sharing a saved position or collection is idempotent; NULL rows
+    are distinct, so unsaved places can share freely), `created_at` and an optional
+    `expires_at`, plus `idx_share_links_user_created`.
   - `V11__add_saved_local_time.sql` — nullable `positions.saved_local_time TIMESTAMP(6)`,
     the wall-clock time at the place when the position was saved (client-supplied);
     rows saved before it keep rendering in the viewer's timezone.
   - `V12__add_photo_to_positions.sql` — nullable `positions.photo_key VARCHAR(36)`,
     the key of the optional compressed photo pair; no data migration (existing rows
     have no photo).
+  - `V13__create_collections.sql` — `collections` (`id` identity, `user_id`, `name`
+    VARCHAR(100), `created_at`) and `collection_positions` (`id` identity,
+    `collection_id`/`position_id` FKs `ON DELETE CASCADE`, `added_at`, unique
+    `(collection_id, position_id)`) plus `collections_user_created` and
+    `collection_positions_position`; a position can belong to several collections,
+    deleting a collection unlinks (never deletes) its positions, deleting a position
+    drops its memberships.
 - **Existing databases** (DEV/PROD, already populated): on the first 0.4.0 start Flyway
   baselines them at version 1 (`quarkus.flyway.baseline-on-migrate=true`,
   `quarkus.flyway.baseline-version=1`). `V1__baseline.sql` is skipped and existing data is
@@ -638,6 +716,13 @@ The game scores are looked up per `(game, LOWER(user_id))` for the personal view
 and, for the community view, with a single `ORDER BY score DESC, achieved_at ASC,
 user_id ASC LIMIT 1` query (served by `idx_game_highscores_game_score` for the
 ordering prefix).
+
+Collections are queried owner-scoped: the list loads the owner's rows ordered by
+`created_at DESC, id DESC` and one join query over `collection_positions` +
+`positions` builds the summaries; the detail joins the same way ordered by
+`p.timestamp ASC, p.id ASC`. Bulk add validates caller ownership of every
+requested `position_ids` before inserting missing membership rows; deleting a
+position or a collection relies on the database `ON DELETE CASCADE` FKs.
 
 ---
 
@@ -867,8 +952,11 @@ config namespace `quarkus.rate-limiter.*`) throttles requests **per user** to pr
 the backend from request flooding (e.g. a misbehaving client or a scripted attack).
 
 - **Buckets** — `pwa-standard` (reads: `GET /positions`, `GET /positions/current`,
-  `GET /places`, `GET /places/cities`, `GET /games/{game}/highscore`) and `pwa-critical` (writes/deletes:
-  `POST /positions`, `DELETE /positions/{id}`, `POST /games/{game}/highscore`). Both
+  `GET /places`, `GET /places/cities`, `GET /games/{game}/highscore`,
+  `GET /collections` and `GET /collections/{id}`) and `pwa-critical` (writes/deletes:
+  `POST /positions`, `DELETE /positions/{id}`, `POST /games/{game}/highscore`,
+  `POST /collections`, `PUT /collections/{id}`, `DELETE /collections/{id}`,
+  `POST /collections/{id}/positions`, `DELETE /collections/{id}/positions/{positionId}`). Both
   are `shared=true` pools keyed by
   `UserIdIdentityResolver`: the verified token subject when authenticated, otherwise
   the `userId` query parameter; the demo user is keyed by client address, and
@@ -880,16 +968,20 @@ the backend from request flooding (e.g. a misbehaving client or a scripted attac
   userId: login 5/min, registration 3/h, claim 5/h, migration-status 10/min, demo
   requests 20/min (`auth.rate-limit.*`). Exhaustion returns the same 429 response.
   The registry is bounded; buckets are in memory and reset on restart.
-- **Public share page** — `share-page` (60/min) is keyed by client address via
-  `security.ClientAddressIdentityResolver`, because the page has no user identity;
-  the proxy forwards the real visitor address. `POST`/`DELETE /shares` use the
-  `pwa-*` buckets like every other write.
+- **Public share page** — `share-page` (60/min, HTML pages) and `share-photo`
+  (120/min, share photos; a separate pool so a collection with many lazy-loaded
+  thumbnails does not exhaust the page budget) are keyed by client address via
+  `security.ClientAddressIdentityResolver`, because the public routes have no user
+  identity; the proxy forwards the real visitor address. `POST`/`DELETE /shares` use
+  the `pwa-*` buckets like every other write.
 - **Enforcement** — the interceptor consumes a token before the endpoint method runs;
   on exhaustion a `RateLimitException` is thrown and mapped by `TooManyRequestsMapper`
   (a `@Provider` registered at `@Priority(Priorities.USER - 1)` so it wins over the
   extension's default mapper) to HTTP 429 with a `Retry-After` header, the JSON body
   `{"error":"TOO_MANY_REQUESTS","status":429}`, and an INFO log line
-  (`Rate limit exceeded for user <id>: <METHOD> <path> – retry after <n>s`).
+  (`Rate limit exceeded for user <id>: <METHOD> <path> – retry after <n>s`). The
+  logged path is passed through `LogValues.redactSharePath`, so a share token in
+  `/api/s/<token>…` or `/s/<token>…` is replaced with `{token}`.
 - **State** — in-memory token buckets per identity (single backend instance; reset on
   restart; bounded by `quarkus.rate-limiter.max-size`, default 1000).
 - **External API protection** — a second, independent layer protects outgoing calls
@@ -953,8 +1045,11 @@ The notification dispatcher logs one INFO line per delivered Gotify message and 
 WARN with the status or exception (never the token) when delivery fails; a
 registration, claim or admin change never fails because Gotify is unavailable.
 
-Never logged: passwords, password hashes, reset tokens, JWTs, recovery email
-addresses, `admin.key`, the Gotify token or signing keys. Request-supplied identifiers pass through
+Never logged by application code: passwords, password hashes, reset tokens, JWTs,
+recovery email addresses, `admin.key`, the Gotify token, signing keys or public share
+tokens (the public routes themselves do not log the token, and `TooManyRequestsMapper`
+redacts it from rate-limit paths via `LogValues.redactSharePath`; the token still
+appears in proxy access logs by path design). Request-supplied identifiers pass through
 `security.LogValues.safe` (CR/LF/TAB replaced, capped at 64 characters), so a crafted
 userId cannot forge log lines or flood the log. Failed logins are rate-limited, which
 also bounds their log volume.
@@ -1091,6 +1186,7 @@ is rotated.
 | `aroundme.max-places` | Maximum number of places returned per category group (default 20); total response cap = value × number of groups. `geoapify.limit` still controls the Geoapify fetch / cache size per group |
 | `aroundme.read-from-cache` | `false` (default) — every request fetches fresh from Geoapify, the H2 cache is still written but never read; `true` restores the cache-first geoboxing lookup (`Places.findNear`) |
 | `world.map.enabled` (`${WORLD_MAP_ENABLED:true}`) | Gates the anonymous World map: hides the World nav entry (`/system/info` → `features.worldMap`) **and** makes `GET /api/places/cities` answer 404, so the aggregate is unreadable while the feature is off |
+| `collections.enabled` (`${COLLECTIONS_ENABLED:true}`) | Gates collections and their public links: hides the Collections bottom-nav entry/page and clears its badge (`/system/info` → `features.collections`), makes `/api/collections*`, collection share creation, and public collection pages/photos answer 404; place shares stay available |
 | `world.map.min-places` | Minimum number of cached places a city needs to appear on the world map (default 1); higher values suppress one-off drive-by entries (`HAVING COUNT(p) >= n`) |
 | `world.map.coordinate-decimals` | Decimals the world-map pin coordinates are rounded to (default 2 ≈ 1 km); the mean fetch origin is rounded in Java with `BigDecimal.HALF_UP` |
 | `quarkus.rate-limiter.buckets.pwa-standard.*` | Read bucket: `limits[0].permitted-uses=10`, `limits[0].period=30s`, `identity-resolver` (`security.UserIdIdentityResolver`), `shared=true` |
@@ -1100,9 +1196,10 @@ is rotated.
 | `external-api.weather.requests`, `external-api.weather.period-seconds` | Global Open-Meteo bucket (default 5 calls/s) |
 | `external-api.max-wait-seconds` | Maximum blocking wait for a global external-API token (default 5 s); when exhausted the request returns 429 |
 | `quarkus.rate-limiter.buckets.share-page.*` | Public share page bucket: `limits[0].permitted-uses=60`, `limits[0].period=1m`, `identity-resolver` (`security.ClientAddressIdentityResolver`, keyed by client address), `shared=true` |
+| `quarkus.rate-limiter.buckets.share-photo.*` | Public share photo bucket (place hero + collection stop photos): `limits[0].permitted-uses=120`, `limits[0].period=1m`, `identity-resolver` (`security.ClientAddressIdentityResolver`), `shared=true` |
 | `share.public-base-url` | Absolute base the API returns as the share URL and the page uses for `og:url`; PROD `https://www.locate-me.net`, `%dev` `http://localhost:8090/api`, `%test` `http://localhost:8081/api`; overridable via `SHARE_PUBLIC_BASE_URL` |
 | `share.og-image-url` | Absolute URL of the 1200×630 brand card used as `og:image`/`twitter:image` (overridable via `SHARE_OG_IMAGE_URL`) |
-| `share.app-url` | Install/app target linked from the public share page (overridable via `SHARE_APP_URL`) |
+| `share.app-url` | Install/app target linked from the public share pages (overridable via `SHARE_APP_URL`) |
 | `quarkus.rate-limiter.buckets.photo.*` | Photo read bucket: `limits[0].permitted-uses=60`, `limits[0].period=30s`, `identity-resolver` (`security.UserIdIdentityResolver`), `shared=true`; keeps thumbnails off the 10-reading `pwa-standard` budget |
 | `photo.directory` | Directory for the stored photo pairs (`<key>.jpg` + `<key>_thumb.jpg`), default `./data/photos`; `%test` `target/test-photos`; overridable via `PHOTO_DIRECTORY`. Must be included in the backups |
 | `photo.max-upload-bytes` | Upload cap in bytes (default 2 MB, `%test` 200000); larger bodies answer 413; overridable via `PHOTO_MAX_UPLOAD_BYTES` |
@@ -1122,8 +1219,8 @@ is rotated.
 | Test Type | Scope |
 |------------|------------|
 | Architecture (ArchUnit) | `BceArchitectureTest` — enforces the BCE rules during unit tests (Surefire): component/layer package structure, boundary/control/entity membership, dependency direction (no control→boundary, no entity→boundary/control), `EntityManager` only in controls, `@Transactional` only in boundary, JAX-RS boundary methods return `Response`, no constructor injection, REST clients end with `Client`, no prohibited class suffixes. Documented exceptions: `DatabaseHealthCheck` (health check in boundary), `SystemInfo` (`@ApplicationScoped` control), `security` infra package, static-util/REST-client interfaces in control |
-| Integration tests (IT) | REST + persistence + enrichment on in-memory H2 (`PositionsResourceIT`, incl. `createWithTagAndComment` and `createWithInvalidTag`; `PlacesResourceIT` — cache hit/miss, distance sorting, dedup, unnamed-place filtering, language). Authentication (`AuthRegistrationIT`, `AuthLoginIT`, `AuthClaimIT`, `JwtAuthorizationIT`, `UsersMeIT`, `UsersAdminIT`, `DemoUserIT`, `AuthRateLimitIT`, `PositionsJwtIT`) covers registration/duplicates, the generic 401 + cooldown, legacy claim and its effect on the old query-parameter path, token validation/disabled accounts, self-service fields/password/recovery email, admin CRUD + last-admin guard, the demo policy, the auth buckets and token-vs-query identity resolution; the pre-existing positions/places suites double as the regression proof that the legacy fallback still works. Sharing: `SharesResourceIT` covers create/reuse, the rendered public page incl. the preview tags, revocation, owner-only revoke and payload validation. Photos: `PositionPhotosResourceIT` covers upload + authorisation, full/thumbnail serving, replace, 413/400, foreign access and file cleanup on delete; `SharesResourceIT` also proves the shared page shows the photo and falls back after removal |
-| Unit tests | `DistanceCalculatorTest`, `GeoboxingTest`, `ClientLanguageTest`, `UserIdsTest`, `EmailsTest`, `PasswordsTest`, `LegacyUsersTest`, `UserTest`, `LogValuesTest`, `ShareLinksTest` (token format/uniqueness, payload round-trip, validation, expiry), `SharePagesTest` (labels, locale-independent URLs), `PhotosTest` (JPEG re-encode and scaling, thumbnail, non-image/size/dimension rejection, file delete) |
+| Integration tests (IT) | REST + persistence + enrichment on in-memory H2 (`PositionsResourceIT`, incl. `createWithTagAndComment` and `createWithInvalidTag`; `PlacesResourceIT` — cache hit/miss, distance sorting, dedup, unnamed-place filtering, language). Authentication (`AuthRegistrationIT`, `AuthLoginIT`, `AuthClaimIT`, `JwtAuthorizationIT`, `UsersMeIT`, `UsersAdminIT`, `DemoUserIT`, `AuthRateLimitIT`, `PositionsJwtIT`) covers registration/duplicates, the generic 401 + cooldown, legacy claim and its effect on the old query-parameter path, token validation/disabled accounts, self-service fields/password/recovery email, admin CRUD + last-admin guard, the demo policy, the auth buckets and token-vs-query identity resolution; the pre-existing positions/places suites double as the regression proof that the legacy fallback still works. Sharing: `SharesResourceIT` covers create/reuse, the rendered public page incl. the preview tags, revocation, owner-only revoke and payload validation. Photos: `PositionPhotosResourceIT` covers upload + authorisation, full/thumbnail serving, replace, 413/400, foreign access and file cleanup on delete; `SharesResourceIT` also proves the shared page shows the photo and falls back after removal. Collections: `CollectionsResourceIT` covers CRUD/summary stats, timestamp ordering, owner isolation (404/400), invalid names/bodies, idempotent bulk add/remove and the cascades (deleting a position drops only its memberships; deleting a collection keeps positions and other memberships). Public collection shares: `ShareCollectionsIT` covers server-backed live references (client payload ignored), HTML rendering/localization/preview tags, stats header values, live updates (add/remove stop, rename, delete collection → 404, empty state), `no-store` cache headers, XSS escaping, foreign/unknown/empty sources, token-scoped photo live membership/removal fallback, place/collection token kind isolation and revoke/new-token regeneration. Feature gate: `CollectionsDisabledIT` (`collections.enabled=false` profile) proves `/system/info` reports `features.collections=false`, collection API/share creation and existing public collection pages/photos answer 404, while place shares still work |
+| Unit tests | `DistanceCalculatorTest`, `GeoboxingTest`, `ClientLanguageTest`, `UserIdsTest`, `EmailsTest`, `PasswordsTest`, `LegacyUsersTest`, `UserTest`, `LogValuesTest` (incl. share-token path redaction), `ShareLinksTest` (token format/uniqueness, place payload round-trip/validation, expiry), `SharePagesTest` (place/collection labels, descriptions, stats header values/distance/elevation formatting, locale-independent URLs, collection day grouping/local time/UTC fallback/photo URLs), `PhotosTest` (JPEG re-encode and scaling, thumbnail, non-image/size/dimension rejection, header dimensions, file delete), `CollectionsTest` (name normalization, summary ordering/date range/cover photos, bulk id validation), `PositionsAddressTest` (incl. `shortAddress`) |
 | System tests (`backend-st`) | Run against a live backend on 8090 (`PositionsSystemIT` + `PositionsResourceClient`) |
 | Manual E2E | Real devices/browsers against DEV (Android Chrome/Brave, iOS Safari) |
 

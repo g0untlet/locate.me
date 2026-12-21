@@ -1,4 +1,6 @@
 import { t, getLanguage, setLanguage } from '../i18n.js';
+import { readSession } from '../auth.js';
+import { getProfileName } from '../profile.js';
 
 /* ==========================================================================
    Page: Settings
@@ -16,17 +18,55 @@ const STATUS_VISIBLE_MS = 2000;
 export function initSettingsPage({ onSave, getActiveUserId, onOpenAccount }) {
 
     const accountButton = document.getElementById('settings-account-btn');
+    const accountStatus = document.getElementById('settings-account-status');
+    const accountStatusTitle = document.getElementById('settings-account-status-title');
+    const accountStatusDetail = document.getElementById('settings-account-status-detail');
+    const accountHelp = document.getElementById('settings-account-help');
+
     if (accountButton && onOpenAccount) {
         accountButton.addEventListener('click', onOpenAccount);
     }
 
+    // Reflect the local bearer session in the Account section so a signed-in
+    // user can see at a glance that they are logged in (and which account).
+    function renderAccountStatus() {
+        if (!accountStatus || !accountStatusTitle || !accountStatusDetail) return;
+        const session = readSession();
+        const signedIn = session !== null;
+        accountStatus.classList.toggle('account-status--signed-in', signedIn);
+        accountStatus.classList.toggle('account-status--signed-out', !signedIn);
+        if (signedIn) {
+            const label = getProfileName() || session.userId || getActiveUserId();
+            accountStatusTitle.textContent = t('settings.accountStatusSignedInAs', { name: label });
+            accountStatusDetail.textContent = t('settings.accountStatusSignedInHelp');
+            if (accountHelp) accountHelp.classList.add('hidden');
+            if (accountButton) accountButton.textContent = t('settings.accountSwitch');
+        } else {
+            const userId = getActiveUserId();
+            accountStatusTitle.textContent = t('settings.accountStatusSignedOut');
+            accountStatusDetail.textContent = userId === 'user123'
+                ? t('settings.accountStatusDemo')
+                : t('settings.accountStatusLegacy');
+            if (accountHelp) accountHelp.classList.remove('hidden');
+            if (accountButton) accountButton.textContent = t('settings.accountAction');
+        }
+    }
+    renderAccountStatus();
+
     // Login, claim, registration and the demo path change the active id from
-    // the auth panel; keep the field in sync.
+    // the auth panel; keep the field and account status in sync.
     window.addEventListener('locateme:identity-changed', (event) => {
         const input = document.getElementById('username-input');
         if (input) {
             input.value = (event.detail && event.detail.userId) || '';
         }
+        renderAccountStatus();
+    });
+    window.addEventListener('locateme:session-expired', renderAccountStatus);
+    window.addEventListener('locateme:profile-changed', renderAccountStatus);
+    window.addEventListener('i18n:languagechanged', renderAccountStatus);
+    document.addEventListener('visibilitychange', () => {
+        if (document.visibilityState === 'visible') renderAccountStatus();
     });
 
     // --- Dark-Mode-Toggle --- 
@@ -82,6 +122,7 @@ export function initSettingsPage({ onSave, getActiveUserId, onOpenAccount }) {
         if (value === (localStorage.getItem('userId') || '').trim()) return;
         localStorage.setItem('userId', value);
         if (onSave) onSave(getActiveUserId());
+        renderAccountStatus();
         showStatus('settings.saved', false);
     }
 

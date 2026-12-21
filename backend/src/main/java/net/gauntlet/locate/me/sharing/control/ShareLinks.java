@@ -19,14 +19,19 @@ import net.gauntlet.locate.me.sharing.entity.ShareLink;
 /**
  * Creates, resolves and revokes share links.
  *
- * <p>A share stores a rendered snapshot instead of a reference: the link must
- * keep working after the position is deleted (it was sent as a snapshot), and a
- * place can be shared from the Locate view before it is saved at all.
- * {@code sourceId} is optional and only makes a re-share of a saved position
- * idempotent, so a second tap does not mint a second token.
+ * <p>A place share stores a rendered snapshot instead of a reference: the link
+ * must keep working after the position is deleted (it was sent as a snapshot),
+ * and a place can be shared from the Locate view before it is saved at all.
+ * {@code sourceId} is optional for places and only makes a re-share of a saved
+ * position idempotent, so a second tap does not mint a second token.
  *
- * <p>{@code kind} is a plain string to leave room for trip shares; only
- * {@link #KIND_PLACE} is accepted today and any other value is rejected rather
+ * <p>A collection share is a live reference: {@code sourceId} is the mandatory
+ * collection id and the public page renders the owner's current collection
+ * (places, name, stats and photos) on every request. The payload column holds
+ * only a small marker for that kind.
+ *
+ * <p>{@code kind} is a plain string: {@link #KIND_PLACE} and
+ * {@link #KIND_COLLECTION} are accepted, and any other value is rejected rather
  * than stored, so an unknown kind can never reach the public renderer.
  */
 @Control
@@ -36,13 +41,17 @@ public class ShareLinks {
 
     public static final String KIND_PLACE = "place";
 
+    public static final String KIND_COLLECTION = "collection";
+
     static final int MAX_TITLE_LENGTH = 200;
     static final int MAX_SUBTITLE_LENGTH = 200;
 
     // A place needs a few hundred bytes; the cap only protects the file database
-    // from a client that parks megabytes in a payload. Trip shares stay far below
-    // it as well (a 50-stop trip is roughly 8 KB).
+    // from a client that parks megabytes in a payload. Live collection links
+    // store only a tiny marker instead of the collection content.
     static final int MAX_PAYLOAD_CHARS = 64 * 1024;
+
+    static final String LIVE_COLLECTION_PAYLOAD = "{\"live\":true}";
 
     static final int TOKEN_BYTES = 16;
 
@@ -102,6 +111,36 @@ public class ShareLinks {
         return new Created(link, false);
     }
 
+    /**
+     * Creates (or reuses) a live collection share. The link points at the
+     * collection id and renders the owner's current collection on each public
+     * request, so re-sharing returns the existing link and the token stays
+     * stable until it is explicitly revoked.
+     */
+    public Created createCollection(String userId, Long collectionId) {
+        if (userId == null || userId.isBlank()) {
+            throw new IllegalArgumentException("userId is mandatory");
+        }
+        if (collectionId == null) {
+            throw new IllegalArgumentException("collectionId is mandatory");
+        }
+        Optional<ShareLink> existing = this.findBySource(userId, KIND_COLLECTION, collectionId);
+        if (existing.isPresent()) {
+            return new Created(existing.get(), true);
+        }
+        ShareLink link = new ShareLink()
+                .token(newToken())
+                .userId(userId)
+                .kind(KIND_COLLECTION)
+                .payload(LIVE_COLLECTION_PAYLOAD)
+                .sourceId(collectionId)
+                .createdAt(Instant.now());
+        this.em.persist(link);
+        this.em.flush();
+        LOG.log(System.Logger.Level.DEBUG, "Created {0} share for {1}", KIND_COLLECTION, userId);
+        return new Created(link, false);
+    }
+
     public Optional<ShareLink> findPublic(String token) {
         if (token == null || token.isBlank()) {
             return Optional.empty();
@@ -139,6 +178,18 @@ public class ShareLinks {
         try (var reader = Json.createReader(new StringReader(link.payload()))) {
             return SharePayload.fromJSON(reader.readObject());
         }
+    }
+
+    /**
+     * Returns the caller's active collection link for a collection, if any.
+     * Lets an owner retrieve an existing link for a collection that has been
+     * emptied since sharing, so it can still be revoked from the UI.
+     */
+    public Optional<ShareLink> findCollectionLink(String userId, Long collectionId) {
+        if (collectionId == null) {
+            return Optional.empty();
+        }
+        return this.findBySource(userId, KIND_COLLECTION, collectionId);
     }
 
     Optional<ShareLink> findBySource(String userId, String kind, Long sourceId) {

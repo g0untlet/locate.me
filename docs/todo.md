@@ -6,8 +6,8 @@ Planned work only, grouped by area. When an item is implemented, add its row to
 State: backend 0.5.0 and frontend 0.5.0 are live on PROD since 2026-12-11
 (schema V9, JWT key pair provisioned, 38 legacy accounts imported, claim gate
 enabled, `AUTH_LEGACY_USERID_AUTH=true`, Gotify notifications on, World Map
-disabled). `df22` and `dfoadmin` are claimed; the remaining ACTIVE legacy
-accounts still need to claim, and the second admin is deferred. The 0.5.0
+disabled). `df22` and `dfoadmin` are claimed, and the second admin `dfoadmin1`
+is active; the remaining ACTIVE legacy accounts still need to claim. The 0.5.0
 website release notes are live. Suggested order: migration push/cutover →
 slice 2 → slice 4 → the USP roadmap below; R1 is frontend-only and may ship at
 any time.
@@ -18,34 +18,25 @@ Why: the app currently competes on Google Maps' feature axis (save a place,
 weather, POIs, distance), where it cannot win. These slices move it onto the
 axis Google cannot copy — *your* places, *your* moment, *your* server — and
 each one is independently shippable. R1 (the moment sentence), R2 (local save
-time) and R3 (photo per moment) shipped with 0.6.0; next: **R4**.
+time), R3 (photo per moment), R4a (owner-only collections) and R4b (public
+read-only collection link) shipped with 0.6.0; next: **R4c**.
 
 Guardrail: every Google-parity feature (more weather widgets, more POI filters)
 dilutes the differentiator and re-invites "I can do that with Google Maps too".
 Work in this section takes precedence over widening the checklist.
 
-- [ ] **R4 — trip recap (backend + frontend, M/L; `V14__…`)**: group saved
-  positions into a named trip ("Hawaii"). `trips` (id, user_id, name,
-  created_at, nullable start/end, visibility, nullable share_token) plus
-  `positions.trip_id` (nullable FK, `ON DELETE SET NULL`, indexed) — deleting a
-  trip unlinks its stops, it never deletes them. Minimal CRUD:
-  create/list/rename/delete and assign/unassign a stop (History action tray)
-  with a bulk "assign these N" picker. Timeline page: day sections in local time
-  (R2), each stop with time, address, moment sentence (R1), photo (R3) and
-  note, a stats header (days, stops, distance sum, cities/countries, highest
-  elevation) and a Leaflet polyline through the stops in timestamp order — a
-  trace, not a route (no routing provider).
-  - [ ] **R4a — owner-only timeline (M)**: the slices above; already a distinct
-    product on its own.
-  - [ ] **R4b — public read-only link (S–M)**: unguessable 128-bit token →
-    read-only page, recipients register nothing. It exposes the whole trip
-    (coordinates, addresses, timestamps, comments, photos) — show a "what will
-    be visible" preview, make it revocable (regenerate/clear the token),
-    rate-limit it, and let the photo endpoint accept the share token. The token
-    in the path lands in the proxy access logs; never log it at DEBUG.
-  - [ ] **R4c — community visibility (S)**: `visibility = 'community'` shows
-    the trip to all logged-in users; a per-user ACL is overkill for this trusted
-    small user base.
+- [ ] **R4 — collection recap, follow-up (backend + frontend)**: R4a and R4b
+  shipped with 0.6.0 — **collections** (`V13__create_collections.sql`:
+  `collections` + `collection_positions`, CRUD, bulk add/remove, Collections
+  bottom-nav page with counter, list cards, stats header, day-grouped timeline with local
+  save time, photos/moments and a timestamp-order Leaflet polyline) plus public
+  read-only links (`share_links` `kind = 'collection'` live reference, preview
+  dialog with live-link notice, copy/share/revoke/regenerate UI, public Qute
+  page with live stats header, timeline/Leaflet trace/token-scoped photos and
+  `no-store` caching, `share-photo` bucket). Remaining slice:
+  - [ ] **R4c — community visibility (S)**: `visibility = 'community'` (new
+    column on `collections`) shows the collection to all logged-in users; a
+    per-user ACL is overkill for this trusted small user base.
 
 ## Frontend
 
@@ -68,9 +59,9 @@ Work in this section takes precedence over widening the checklist.
 
 ## Backend
 
-- [ ] **Slice 4 — email-based password reset**: `V13__create_password_reset_tokens`
+- [ ] **Slice 4 — email-based password reset**: `V14__create_password_reset_tokens`
   (`V8` is the places country code, `V9` its backfill, `V10` the share links,
-  `V11` the saved local time, `V12` the photo key),
+  `V11` the saved local time, `V12` the photo key, `V13` the collections),
   hashed single-use tokens with a 30-minute expiry, `quarkus-mailer` SMTP
   delivery, implement `/auth/password-reset/*`, frontend reset page. Until this
   ships, the only recovery is the admin reset, which creates a password the
@@ -83,15 +74,15 @@ Work in this section takes precedence over widening the checklist.
 
 ## Share Links
 
-State (0.6.0): a share row lives **forever** — `expires_at` is never set and there is
-no UI to revoke. `DELETE /api/shares/{token}` exists (owner-only, hard delete) but is
-only reachable via curl. The read path already honours an expiry
-(`ShareLinks.isReadable` → 404 via `findPublic`, hidden in `GET /api/shares`), so
-enforcement is in place; only the lifecycle is missing.
+State (0.6.0): a share row lives **forever** — `expires_at` is never set. Collection
+shares have an in-app preview/copy/revoke/regenerate dialog; place shares still have
+no in-app revoke (just `DELETE /api/shares/{token}` via curl). The read path already
+honours an expiry (`ShareLinks.isReadable` → 404 via `findPublic`, hidden in
+`GET /api/shares`), so enforcement is in place; only the lifecycle is missing.
 
 - [ ] **Default expiry**: `share.expiry-days` (0 = forever) and set `expires_at` on
   create; the public page and the share list already filter on it. Consider per-kind
-  defaults (place long, trip short) and exposing `expiresAt` in the API response so
+  defaults (place long, collection short) and exposing `expiresAt` in the API response so
   the app could show "expires in …".
 - [ ] **Collision-safe create** (must ship *with* expiry): an expired row still holds
   the unique `(user_id, kind, source_id)` key, so re-sharing that position would
@@ -101,9 +92,10 @@ enforcement is in place; only the lifecycle is missing.
   `create()`, no new dependency) or a daily job (`quarkus-scheduler` +
   `QuarkusTransaction.requiringNew()` in a control — `@Transactional` stays
   boundary-only by ArchUnit). Until then, expired rows accumulate unreachable.
-- [ ] **Revoke UI**: no in-app way to take a link back. `GET /api/shares`,
+- [ ] **Revoke UI for place shares / all links**: collection shares can be revoked
+  from their detail dialog, but place shares have no in-app revoke. `GET /api/shares`,
   `DELETE /api/shares/{token}` and `apiDeleteShare()` already exist — a Settings
-  panel listing the caller's links (or a toggle on the History tile) closes the gap.
+  panel listing the caller's links closes the remaining gap.
 - [ ] **Deactivated accounts**: their links keep rendering — the public page never
   looks at the owner's status. Decide whether to 404 shares of a disabled account.
 - [ ] Optional: dedupe **unsaved** shares (each Locate-view share creates a row, no
@@ -120,11 +112,12 @@ enforcement is in place; only the lifecycle is missing.
 
 ## Ops / Cutover
 
-- [ ] **Add the second admin `dfoadmin1`** (deferred, reminder): create it via
-  `POST /api/users` with `roles:["ADMIN"]`, a strong password and a recovery
-  email (no restart), or add it to `ALLOWED_USER_IDS` + `AUTH_ADMIN_USER_IDS`,
-  restart and claim it. `dfoadmin` is the active admin; this is the
-  admin-recovery safety net until slice 4.
+- [ ] **0.6.0 RC5 → PROD checklist**: the release candidate is prepared as frontend
+  `0.6.0_rc5` (backend `0.6.0`). Before PROD: remove `_rc5` from `APP_VERSION`
+  (`0.6.0`), bump `app.js?v=`/`style.css?v=` to `0.6.0_1` (mirror in `sw.js`),
+  set `frontend/js/release-notes.js` version to `0.6.0` (same content/date),
+  update the website `v0.6.0` release-notes cards in EN/DE/ES from the early R1
+  text to the full 0.6.0 notes, and bump the six website footer dates again.
 - [ ] Migration push: the remaining ACTIVE legacy accounts claim through the
   0.5.0 frontend (notes → claim); watch `GET /api/users` until no ACTIVE
   account shows `hasPassword: false` and follow the Gotify claim messages. Then
@@ -161,7 +154,7 @@ enforcement is in place; only the lifecycle is missing.
 - [ ] Consider edge rate limiting (TI-002) at the PROXY64 edge (its built-in visitor
   limits / CDN64) before public auth traffic.
 - [ ] **Verify `X-Forwarded-For` after the edge migration (PROXY64 → origin Caddy →
-  Quarkus)**: the per-IP buckets (`share-page`, login/registration/demo in
+  Quarkus)**: the per-IP buckets (`share-page`/`share-photo`, login/registration/demo in
   `AuthRateLimits`) key on the client address resolved through
   `quarkus.http.proxy.proxy-address-forwarding=true`. Confirm PROXY64 forwards the real
   client address and that different devices do not collapse into one bucket (e.g. hit

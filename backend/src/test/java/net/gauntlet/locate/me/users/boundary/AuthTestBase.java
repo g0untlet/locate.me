@@ -43,6 +43,8 @@ public abstract class AuthTestBase {
     }
 
     void resetInTransaction() {
+        this.em.createQuery("DELETE FROM CollectionEntry").executeUpdate();
+        this.em.createQuery("DELETE FROM Collection").executeUpdate();
         this.em.createQuery("DELETE FROM Position").executeUpdate();
         this.em.createQuery("DELETE FROM ShareLink").executeUpdate();
         this.em.createQuery("DELETE FROM User u WHERE u.userIdLower LIKE :prefix")

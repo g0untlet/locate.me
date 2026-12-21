@@ -20,6 +20,7 @@ const RELEASE_NOTES_URLS = {
 
 const CLOSE_ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" aria-hidden="true"><line x1="6" y1="6" x2="18" y2="18"></line><line x1="18" y1="6" x2="6" y2="18"></line></svg>';
 const CHECK_ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6L9 17l-5-5"></path></svg>';
+const LOCK_ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="11" width="16" height="10" rx="2"></rect><path d="M8 11V7a4 4 0 0 1 8 0v4"></path><circle cx="12" cy="16" r="1.4"></circle><line x1="12" y1="17.4" x2="12" y2="18.5"></line></svg>';
 
 function readStorage(key) {
     try {
@@ -78,10 +79,11 @@ function formatReleaseDate(isoDate) {
 function buildReleaseItem(item) {
     const row = document.createElement('li');
     row.className = 'release-notes-item';
+    if (item.emphasis) row.classList.add('release-notes-item--highlight');
 
     const icon = document.createElement('span');
     icon.className = 'release-notes-item-icon';
-    icon.innerHTML = CHECK_ICON;
+    icon.innerHTML = item.icon === 'lock' ? LOCK_ICON : CHECK_ICON;
 
     const body = document.createElement('div');
     body.className = 'release-notes-item-body';

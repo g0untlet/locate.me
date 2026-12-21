@@ -4,7 +4,7 @@
    ========================================================================== */
 import { initI18n } from './js/i18n.js';
 import { checkBackendStatus } from './js/ui/status.js';
-import { silentBadgeSync } from './js/ui/badge.js';
+import { silentBadgeSync, silentCollectionsBadgeSync } from './js/ui/badge.js';
 import { setHistoryView, initMapListeners } from './js/ui/map.js';
 import { initWorldMap, showWorldMap } from './js/ui/world.js';
 import { initInstallPrompt } from './js/ui/install.js';
@@ -22,6 +22,11 @@ import {
     onHistoryPageShown,
     onHistoryPageHidden
 } from './js/pages/history.js';
+import {
+    initCollectionsPage,
+    showCollectionsPage,
+    onCollectionsPageHidden
+} from './js/pages/collections.js';
 
 /* ==========================================================================
    Global Helper: Aktive User-ID aus LocalStorage lesen
@@ -45,6 +50,56 @@ function updateDemoModeNote() {
 /* ==========================================================================
    SPA Navigation Framework (Tab Controller)
    ========================================================================== */
+function setActiveNavItem(targetPageId) {
+    // The World page is opened from Settings, so the Settings tab stays
+    // highlighted while it is shown.
+    const navTarget = targetPageId === 'page-world' ? 'page-settings' : targetPageId;
+    document.querySelectorAll('.nav-item').forEach(btn => {
+        const active = btn.getAttribute('data-target') === navTarget;
+        btn.classList.toggle('active', active);
+        if (active) btn.setAttribute('aria-current', 'page');
+        else btn.removeAttribute('aria-current');
+    });
+}
+
+function navigateToPage(targetPageId) {
+    const targetPage = document.getElementById(targetPageId);
+    if (!targetPage) return;
+
+    const currentPage = document.querySelector('.app-page:not(.hidden)');
+    const currentPageId = currentPage ? currentPage.id : '';
+
+    if (currentPageId === 'page-history' && targetPageId !== 'page-history') {
+        // Leaving history page: stop live direction tracking and reset to list
+        // view so the next visit starts fresh.
+        onHistoryPageHidden();
+        setHistoryView('list');
+    }
+    if (currentPageId === 'page-collections' && targetPageId !== 'page-collections') {
+        onCollectionsPageHidden();
+    }
+
+    setActiveNavItem(targetPageId);
+    document.querySelectorAll('.app-page').forEach(page => page.classList.add('hidden'));
+    targetPage.classList.remove('hidden');
+
+    if (targetPageId === 'page-history') {
+        // Live direction arrows: subscribe to the heading source and start the
+        // movement-gated GPS watcher for this page only.
+        onHistoryPageShown();
+        showHistorySkeleton();
+        fetchAndRenderHistory({ getActiveUserId, checkBackendStatus });
+    } else if (targetPageId === 'page-collections') {
+        showCollectionsPage();
+    } else if (targetPageId === 'page-world') {
+        // The World page loads its map only when it is actually shown.
+        showWorldMap();
+    } else {
+        // Keep the idle Locate greeting on the current time slot.
+        refreshReadyGreeting();
+    }
+}
+
 function initNavigation() {
     document.querySelectorAll('.nav-item').forEach(button => {
         button.addEventListener('click', () => {
@@ -58,43 +113,39 @@ function initNavigation() {
                 requestHeadingPermission();
             }
 
-            document.querySelectorAll('.nav-item').forEach(btn => {
-                btn.classList.remove('active');
-                btn.removeAttribute('aria-current');
-            });
-            button.classList.add('active');
-            button.setAttribute('aria-current', 'page');
+            // A feature-gated nav entry can be hidden while its page is still
+            // handled by the backend flag; ignore stale programmatic clicks.
+            if (targetPageId === 'page-collections' && button.classList.contains('hidden')) return;
 
-            document.querySelectorAll('.app-page').forEach(page => page.classList.add('hidden'));
-            document.getElementById(targetPageId).classList.remove('hidden');
-
-            if (targetPageId === 'page-history') {
-                // Live direction arrows: subscribe to the heading source and
-                // start the movement-gated GPS watcher for this page only.
-                onHistoryPageShown();
-                showHistorySkeleton();
-                fetchAndRenderHistory({ getActiveUserId, checkBackendStatus });
-            } else {
-                // Leaving history page: reset to list view so next visit starts fresh
-                onHistoryPageHidden();
-                setHistoryView('list');
-                // Keep the idle Locate greeting on the current time slot.
-                refreshReadyGreeting();
-                // The World page loads its map only when it is actually shown.
-                if (targetPageId === 'page-world') {
-                    showWorldMap();
-                }
-            }
+            navigateToPage(targetPageId);
         });
     });
 
-    // The backend flag can turn off at runtime: leave the World page. The nav
-    // entry itself is hidden by world.js; this only handles the navigation.
+    const worldButton = document.getElementById('settings-world-btn');
+    if (worldButton) {
+        worldButton.addEventListener('click', () => navigateToPage('page-world'));
+    }
+
+    const worldBackButton = document.getElementById('btn-world-back');
+    if (worldBackButton) {
+        worldBackButton.addEventListener('click', () => navigateToPage('page-settings'));
+    }
+
+    // The backend flag can turn off at runtime: leave the World page back to
+    // Settings. The Settings entry itself is hidden by world.js; this only
+    // handles the navigation.
     window.addEventListener('locateme:world-disabled', () => {
         const worldPage = document.getElementById('page-world');
         if (!worldPage || worldPage.classList.contains('hidden')) return;
-        const locateButton = document.querySelector('.nav-item[data-target="page-locate"]');
-        if (locateButton) locateButton.click();
+        navigateToPage('page-settings');
+    });
+
+    // Similarly, when Collections is switched off while its page is open, fall
+    // back to History; collections.js hides the nav entry and clears the badge.
+    window.addEventListener('locateme:collections-disabled', () => {
+        const collectionsPage = document.getElementById('page-collections');
+        if (!collectionsPage || collectionsPage.classList.contains('hidden')) return;
+        navigateToPage('page-history');
     });
 }
 
@@ -198,7 +249,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     // path instead of blocking it.
     const authPage = initAuthPage({ getActiveUserId });
 
-    // World map (History > World): the tab follows the backend feature flag
+    // World map (Settings entry): the entry follows the backend feature flag
     // (features.worldMap from /system/info); its login prompt reuses the
     // account panel, so this must run after initAuthPage.
     initWorldMap({ onLogin: () => authPage.open() });
@@ -213,6 +264,7 @@ document.addEventListener('DOMContentLoaded', async () => {
         const userId = event.detail && event.detail.userId ? event.detail.userId : '';
         updateDemoModeNote();
         silentBadgeSync(userId || getActiveUserId(), checkBackendStatus);
+        silentCollectionsBadgeSync(userId || getActiveUserId(), checkBackendStatus);
         resetLocatePage();
         const historyPage = document.getElementById('page-history');
         if (historyPage && !historyPage.classList.contains('hidden')) {
@@ -226,6 +278,7 @@ document.addEventListener('DOMContentLoaded', async () => {
             // A new identity never inherits the previous account's token.
             clearSession();
             silentBadgeSync(userId, checkBackendStatus);
+            silentCollectionsBadgeSync(userId, checkBackendStatus);
             updateDemoModeNote();
             // The cleared session also drops the cached nickname immediately.
             refreshReadyGreeting();
@@ -240,6 +293,8 @@ document.addEventListener('DOMContentLoaded', async () => {
         checkBackendStatus,
         silentBadgeSync
     });
+
+    initCollectionsPage({ getActiveUserId, checkBackendStatus });
 
     updateDemoModeNote();
 
@@ -260,6 +315,7 @@ document.addEventListener('DOMContentLoaded', async () => {
 
     // Trigger 1: Core Startup Sequence
     silentBadgeSync(getActiveUserId(), checkBackendStatus);
+    silentCollectionsBadgeSync(getActiveUserId(), checkBackendStatus);
     checkBackendStatus();
 
     // Show the one-time "What's new" before the auth gate opens, so a user who

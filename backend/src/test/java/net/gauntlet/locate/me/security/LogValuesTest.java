@@ -25,4 +25,17 @@ class LogValuesTest {
     void rendersNullAsLiteral() {
         assertThat(LogValues.safe(null)).isEqualTo("null");
     }
+
+    @Test
+    void redactsShareTokensFromLoggedPaths() {
+        assertThat(LogValues.redactSharePath("/api/s/abc123XYZ_-"))
+                .isEqualTo("/api/s/{token}");
+        assertThat(LogValues.redactSharePath("/api/s/abc123XYZ_-/photo/42"))
+                .isEqualTo("/api/s/{token}/photo/42");
+        assertThat(LogValues.redactSharePath("/s/abc123XYZ_-"))
+                .isEqualTo("/s/{token}");
+        assertThat(LogValues.redactSharePath("/api/positions"))
+                .isEqualTo("/api/positions");
+        assertThat(LogValues.redactSharePath(null)).isEmpty();
+    }
 }
