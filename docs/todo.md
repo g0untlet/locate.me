@@ -6,8 +6,8 @@ Planned work only, grouped by area. When an item is implemented, add its row to
 State: backend 0.5.0 and frontend 0.5.0 are live on PROD since 2026-12-11
 (schema V9, JWT key pair provisioned, 38 legacy accounts imported, claim gate
 enabled, `AUTH_LEGACY_USERID_AUTH=true`, Gotify notifications on, World Map
-disabled). `df22` and `dfoadmin` are claimed; the remaining ACTIVE legacy
-accounts still need to claim, and the second admin is deferred. The 0.5.0
+disabled). `df22` and `dfoadmin` are claimed, and the second admin `dfoadmin1`
+is active; the remaining ACTIVE legacy accounts still need to claim. The 0.5.0
 website release notes are live. Suggested order: migration push/cutover →
 slice 2 → slice 4 → the USP roadmap below; R1 is frontend-only and may ship at
 any time.
@@ -118,11 +118,6 @@ honours an expiry (`ShareLinks.isReadable` → 404 via `findPublic`, hidden in
   set `frontend/js/release-notes.js` version to `0.6.0` (same content/date),
   update the website `v0.6.0` release-notes cards in EN/DE/ES from the early R1
   text to the full 0.6.0 notes, and bump the six website footer dates again.
-- [ ] **Add the second admin `dfoadmin1`** (deferred, reminder): create it via
-  `POST /api/users` with `roles:["ADMIN"]`, a strong password and a recovery
-  email (no restart), or add it to `ALLOWED_USER_IDS` + `AUTH_ADMIN_USER_IDS`,
-  restart and claim it. `dfoadmin` is the active admin; this is the
-  admin-recovery safety net until slice 4.
 - [ ] Migration push: the remaining ACTIVE legacy accounts claim through the
   0.5.0 frontend (notes → claim); watch `GET /api/users` until no ACTIVE
   account shows `hasPassword: false` and follow the Gotify claim messages. Then
