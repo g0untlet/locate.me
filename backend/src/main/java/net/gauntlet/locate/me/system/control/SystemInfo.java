@@ -27,6 +27,9 @@ public class SystemInfo {
     @ConfigProperty(name = "world.map.enabled", defaultValue = "true")
     boolean worldMapEnabled;
 
+    @ConfigProperty(name = "collections.enabled", defaultValue = "true")
+    boolean collectionsEnabled;
+
     void onStart(@Observes StartupEvent ev) {
         this.startupTime = Instant.now();
         LOG.log(System.Logger.Level.INFO, "Application starting at {0}", this.startupTime);
@@ -38,7 +41,8 @@ public class SystemInfo {
                 .add("version", this.version)
                 .add("startupTime", this.startupTime.toString())
                 .add("features", Json.createObjectBuilder()
-                        .add("worldMap", this.worldMapEnabled))
+                        .add("worldMap", this.worldMapEnabled)
+                        .add("collections", this.collectionsEnabled))
                 .build();
     }
 }

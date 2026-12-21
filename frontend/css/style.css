@@ -2240,8 +2240,8 @@ html.i18n-loading .app-container {
     position: absolute;
     top: -4px;
     right: -8px;
-    background-color: #ef4444;
-    color: #ffffff;
+    background-color: var(--primary-dark);
+    color: var(--bg-color);
     font-size: 0.65rem;
     font-weight: 700;
     min-width: 16px;
@@ -4101,6 +4101,7 @@ button.attribution-link.attribution-version:focus-visible {
     width: min(340px, calc(100vw - 32px));
     max-width: none;
     max-height: none;
+    margin: auto;
     color: var(--text-color);
 }
 
@@ -4349,13 +4350,6 @@ button.attribution-link.attribution-version:focus-visible {
     font-size: 0.72rem;
     color: var(--text-muted);
     padding: 2px 2px 0;
-}
-
-.collection-share-warning {
-    margin: 0;
-    font-size: 0.74rem;
-    line-height: 1.45;
-    color: var(--text-muted);
 }
 
 .collection-share-live {

@@ -29,6 +29,7 @@ import jakarta.ws.rs.Produces;
 import jakarta.ws.rs.QueryParam;
 import jakarta.ws.rs.core.MediaType;
 import jakarta.ws.rs.core.Response;
+import org.eclipse.microprofile.config.inject.ConfigProperty;
 import net.gauntlet.locate.me.Boundary;
 import net.gauntlet.locate.me.collections.control.Collections;
 import net.gauntlet.locate.me.collections.entity.Collection;
@@ -57,10 +58,20 @@ public class CollectionsResource {
     @Inject
     CurrentUser currentUser;
 
+    @ConfigProperty(name = "collections.enabled", defaultValue = "true")
+    boolean collectionsEnabled;
+
+    void requireFeatureEnabled() {
+        if (!this.collectionsEnabled) {
+            throw new NotFoundException();
+        }
+    }
+
     @GET
     @PermitAll
     @RateLimited(bucket = "pwa-standard")
     public Response list(@QueryParam("userId") String requestedUserId) {
+        this.requireFeatureEnabled();
         String userId = this.currentUser.resolve(requestedUserId);
         JsonArrayBuilder array = Json.createArrayBuilder();
         this.collections.listForUser(userId).stream()
@@ -74,6 +85,7 @@ public class CollectionsResource {
     @PermitAll
     @RateLimited(bucket = "pwa-critical")
     public Response create(@QueryParam("userId") String requestedUserId, JsonObject json) {
+        this.requireFeatureEnabled();
         String userId = this.currentUser.resolve(requestedUserId);
         String name = nameFrom(json);
         try {
@@ -93,6 +105,7 @@ public class CollectionsResource {
     @PermitAll
     @RateLimited(bucket = "pwa-standard")
     public Response get(@PathParam("id") Long id, @QueryParam("userId") String requestedUserId) {
+        this.requireFeatureEnabled();
         String userId = this.currentUser.resolve(requestedUserId);
         Collections.CollectionDetail detail = this.collections.findWithPositions(id, userId)
                 .orElseThrow(NotFoundException::new);
@@ -107,6 +120,7 @@ public class CollectionsResource {
     public Response rename(@PathParam("id") Long id,
             @QueryParam("userId") String requestedUserId,
             JsonObject json) {
+        this.requireFeatureEnabled();
         String userId = this.currentUser.resolve(requestedUserId);
         String name = nameFrom(json);
         try {
@@ -126,6 +140,7 @@ public class CollectionsResource {
     @PermitAll
     @RateLimited(bucket = "pwa-critical")
     public Response delete(@PathParam("id") Long id, @QueryParam("userId") String requestedUserId) {
+        this.requireFeatureEnabled();
         String userId = this.currentUser.resolve(requestedUserId);
         return this.collections.delete(id, userId)
                 ? Response.noContent().build()
@@ -140,6 +155,7 @@ public class CollectionsResource {
     public Response addPositions(@PathParam("id") Long id,
             @QueryParam("userId") String requestedUserId,
             JsonObject json) {
+        this.requireFeatureEnabled();
         String userId = this.currentUser.resolve(requestedUserId);
         List<Long> positionIds = positionIdsFrom(json);
         try {
@@ -163,6 +179,7 @@ public class CollectionsResource {
     public Response removePosition(@PathParam("id") Long id,
             @PathParam("positionId") Long positionId,
             @QueryParam("userId") String requestedUserId) {
+        this.requireFeatureEnabled();
         String userId = this.currentUser.resolve(requestedUserId);
         return this.collections.removePosition(id, userId, positionId)
                 ? Response.noContent().build()

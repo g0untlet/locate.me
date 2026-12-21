@@ -318,7 +318,6 @@
     "collections.shareTitle": "Compartir colección",
     "collections.sharePreviewTitle": "Qué será visible",
     "collections.shareSummary": "{stops} lugares, {photos} fotos, {comments} comentarios",
-    "collections.shareWarning": "Cualquier persona con el enlace verá los lugares, direcciones, coordenadas, horas, comentarios y fotos. Puedes revocar el enlace en cualquier momento.",
     "collections.moreStops": "+ {count} lugares más",
     "collections.createLink": "Crear enlace",
     "collections.linkTitle": "Enlace para compartir",
@@ -327,5 +326,5 @@
     "collections.confirmRevoke": "¿Revocar este enlace? Quien lo tenga perderá el acceso.",
     "collections.linkRevoked": "Enlace revocado. Ya no funciona.",
     "collections.newLink": "Crear enlace nuevo",
-    "collections.shareLiveNote": "Este enlace muestra siempre la colección actual: los lugares, el nombre y las fotos se actualizan para todas las personas con el enlace. Puedes revocarlo en cualquier momento."
+    "collections.shareLiveNote": "Este enlace está activo: cualquier persona con el enlace ve la colección actual — lugares, direcciones, coordenadas, horas, comentarios y fotos — y los cambios aparecen de inmediato. Puedes revocarlo en cualquier momento."
 }

@@ -318,7 +318,6 @@
     "collections.shareTitle": "Share collection",
     "collections.sharePreviewTitle": "What will be visible",
     "collections.shareSummary": "{stops} places, {photos} photos, {comments} comments",
-    "collections.shareWarning": "Anyone with the link will see the places, addresses, coordinates, timestamps, comments and photos. You can revoke the link at any time.",
     "collections.moreStops": "+ {count} more places",
     "collections.createLink": "Create link",
     "collections.linkTitle": "Share link",
@@ -327,5 +326,5 @@
     "collections.confirmRevoke": "Revoke this link? Anyone who has it will lose access.",
     "collections.linkRevoked": "Link revoked. It no longer works.",
     "collections.newLink": "Create new link",
-    "collections.shareLiveNote": "This link always shows the current collection: places, name and photos update for everyone with the link. You can revoke it at any time."
+    "collections.shareLiveNote": "This link is live: anyone with the link sees the current collection — places, addresses, coordinates, timestamps, comments and photos — and updates appear immediately. You can revoke it at any time."
 }

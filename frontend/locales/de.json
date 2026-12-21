@@ -318,7 +318,6 @@
     "collections.shareTitle": "Sammlung teilen",
     "collections.sharePreviewTitle": "Was sichtbar wird",
     "collections.shareSummary": "{stops} Orte, {photos} Fotos, {comments} Kommentare",
-    "collections.shareWarning": "Jeder mit dem Link sieht die Orte, Adressen, Koordinaten, Zeitpunkte, Kommentare und Fotos. Du kannst den Link jederzeit widerrufen.",
     "collections.moreStops": "+ {count} weitere Orte",
     "collections.createLink": "Link erstellen",
     "collections.linkTitle": "Freigabelink",
@@ -327,5 +326,5 @@
     "collections.confirmRevoke": "Diesen Link widerrufen? Wer ihn hat, verliert den Zugriff.",
     "collections.linkRevoked": "Link widerrufen. Er funktioniert nicht mehr.",
     "collections.newLink": "Neuen Link erstellen",
-    "collections.shareLiveNote": "Dieser Link zeigt immer die aktuelle Sammlung: Orte, Name und Fotos aktualisieren sich für alle mit dem Link. Du kannst ihn jederzeit widerrufen."
+    "collections.shareLiveNote": "Dieser Link ist live: Jeder mit dem Link sieht die aktuelle Sammlung — Orte, Adressen, Koordinaten, Zeitpunkte, Kommentare und Fotos — und Änderungen erscheinen sofort. Du kannst ihn jederzeit widerrufen."
 }

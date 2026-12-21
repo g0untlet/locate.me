@@ -43,6 +43,7 @@ import {
 
 const OSM_TILE_URL = 'https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png';
 const OSM_ATTRIBUTION = '© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors';
+const FEATURE_CACHE_KEY = 'locate-me.collections';
 
 let depsRef = null;
 let loadSeq = 0;
@@ -1174,7 +1175,6 @@ function openCollectionShareDialog(collection, positions, userId) {
                 }))}</p>
                 <ul class="collection-share-stops">${previewStops}${moreStops}</ul>
                 <p class="collection-share-live">${escapeHtml(t('collections.shareLiveNote'))}</p>
-                <p class="collection-share-warning">${escapeHtml(t('collections.shareWarning'))}</p>
                 ${errorMessage ? `<p class="collection-dialog-error" role="alert">${escapeHtml(errorMessage)}</p>` : ''}
             </div>
             <div class="collection-dialog-actions">
@@ -1254,14 +1254,43 @@ function openCollectionShareDialog(collection, positions, userId) {
 }
 
 /* --------------------------------------------------------------------------
-   Page wiring: the Collections toggle button and lifecycle events.
+   Page wiring: the Collections toggle button, feature flag and lifecycle events.
    -------------------------------------------------------------------------- */
+function readCachedCollectionsFlag() {
+    try {
+        return localStorage.getItem(FEATURE_CACHE_KEY) !== '0';
+    } catch (e) {
+        return true;
+    }
+}
+
+function setCollectionsFeatureEnabled(enabled) {
+    try {
+        localStorage.setItem(FEATURE_CACHE_KEY, enabled ? '1' : '0');
+    } catch (e) {
+        /* private mode / quota – the in-memory flag still works */
+    }
+    const toggle = document.getElementById('toggle-collections-btn');
+    if (toggle) toggle.classList.toggle('hidden', !enabled);
+    if (!enabled && isCollectionsActive()) {
+        // The Collections view cannot stay open when the backend turns the
+        // feature off; fall back to the list (its event handler cleans up).
+        setHistoryView('list');
+    }
+}
+
 export function initCollectionsPage(deps) {
     depsRef = deps;
     const toggle = document.getElementById('toggle-collections-btn');
     if (toggle) {
         toggle.addEventListener('click', () => setHistoryView('collections'));
     }
+    setCollectionsFeatureEnabled(readCachedCollectionsFlag());
+    window.addEventListener('locateme:backend-info', (event) => {
+        const features = event.detail && event.detail.features;
+        if (!features || typeof features.collections !== 'boolean') return;
+        setCollectionsFeatureEnabled(features.collections);
+    });
 
     document.addEventListener('locateme:history-view-changed', (event) => {
         const view = event.detail && event.detail.view;

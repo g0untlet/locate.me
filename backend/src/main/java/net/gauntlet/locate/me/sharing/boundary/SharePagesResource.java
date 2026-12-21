@@ -111,6 +111,9 @@ public class SharePagesResource {
     @ConfigProperty(name = "share.app-url")
     String appUrl;
 
+    @ConfigProperty(name = "collections.enabled", defaultValue = "true")
+    boolean collectionsEnabled;
+
     @GET
     @Path("/{token}")
     @PermitAll
@@ -177,7 +180,7 @@ public class SharePagesResource {
     }
 
     Response collectionPage(ShareLink link, String acceptLanguage) {
-        if (link.sourceId() == null) {
+        if (!this.collectionsEnabled || link.sourceId() == null) {
             return notFoundPage();
         }
         Collections.CollectionDetail detail = this.collections.findWithPositions(link.sourceId(), link.userId())
@@ -288,7 +291,8 @@ public class SharePagesResource {
             return Response.status(Response.Status.NOT_FOUND).build();
         }
         ShareLink link = found.get();
-        if (!ShareLinks.KIND_COLLECTION.equals(link.kind())
+        if (!this.collectionsEnabled
+                || !ShareLinks.KIND_COLLECTION.equals(link.kind())
                 || positionId == null || link.sourceId() == null) {
             return Response.status(Response.Status.NOT_FOUND).build();
         }
