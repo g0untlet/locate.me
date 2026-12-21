@@ -112,6 +112,12 @@ honours an expiry (`ShareLinks.isReadable` → 404 via `findPublic`, hidden in
 
 ## Ops / Cutover
 
+- [ ] **0.6.0 RC1 → PROD checklist**: the release candidate is prepared as frontend
+  `0.6.0_rc1` (backend `0.6.0`). Before PROD: remove `_rc1` from `APP_VERSION`
+  (`0.6.0`), bump `app.js?v=`/`style.css?v=` to `0.6.0_1` (mirror in `sw.js`),
+  set `frontend/js/release-notes.js` version to `0.6.0` (same content/date),
+  update the website `v0.6.0` release-notes cards in EN/DE/ES from the early R1
+  text to the full 0.6.0 notes, and bump the six website footer dates again.
 - [ ] **Add the second admin `dfoadmin1`** (deferred, reminder): create it via
   `POST /api/users` with `roles:["ADMIN"]`, a strong password and a recovery
   email (no restart), or add it to `ALLOWED_USER_IDS` + `AUTH_ADMIN_USER_IDS`,
