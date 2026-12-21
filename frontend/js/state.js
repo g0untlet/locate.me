@@ -7,10 +7,10 @@
 // --- History Map State ---
 let _historyMap = null;           // Leaflet map instance (lazy init)
 let _historyMapData = [];         // Last fetched positions, shared with map renderer
-let _currentHistoryView = 'list'; // 'list' | 'map' | 'collections'
+let _currentHistoryView = 'list'; // 'list' | 'map'
 let _historyFilter = { tag: '', text: '' }; // Active history filter { tag, text } (shared List <-> Map)
 
-// --- World Map State (anonymous city pins, History > World) ---
+// --- World Map State (anonymous city pins, opened from Settings) ---
 let _worldMap = null;             // Leaflet map instance (lazy init)
 let _worldMapData = null;         // null = not fetched yet; [] = fetched, no cities
 let _worldFeatureEnabled = false; // Backend feature flag (world.map.enabled)

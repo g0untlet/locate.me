@@ -1,11 +1,12 @@
 /* ==========================================================================
-   locate.me – World page (bottom navigation)
+   locate.me – World page (opened from Settings)
    Anonymous pins of all cities where locate.me has been used, derived from the
    backend places cache. The page is only reachable while the backend feature
-   flag (world.map.enabled -> /system/info features.worldMap) is on, and only
-   shows data to a logged-in account: the demo user and unmigrated legacy ids
-   get a login prompt instead. No personal positions, timestamps or counts are
-   displayed – just "city, country".
+   flag (world.map.enabled -> /system/info features.worldMap) is on and shows
+   its entry in Settings while enabled; it only shows data to a logged-in
+   account: the demo user and unmigrated legacy ids get a login prompt instead.
+   No personal positions, timestamps or counts are displayed – just "city,
+   country".
 
    Country chips below the map let the user drill into one country: they filter
    the pins to that country and fit its bounds. Countries are grouped by the
@@ -33,7 +34,7 @@ const PAGE_ID = 'page-world';
 const MAP_ID = 'world-map';
 const STATE_ID = 'world-state';
 const COUNTRIES_ID = 'world-countries';
-const BUTTON_ID = 'nav-world';
+const SETTINGS_GROUP_ID = 'settings-world-group';
 
 const ALL_COUNTRIES = 'all';
 const UNKNOWN_COUNTRY = 'unknown';
@@ -54,8 +55,8 @@ let regionNamesTag = null;
 export function initWorldMap(dependencies = {}) {
     onLogin = typeof dependencies.onLogin === 'function' ? dependencies.onLogin : null;
 
-    // Apply the last known flag synchronously so the tab does not flicker on a
-    // cold/offline start; the backend response corrects it below.
+    // Apply the last known flag synchronously so the Settings entry does not
+    // flicker on a cold/offline start; the backend response corrects it below.
     setFeatureEnabled(readCachedFeatureFlag());
 
     const stateEl = document.getElementById(STATE_ID);
@@ -121,8 +122,8 @@ export function showWorldMap() {
 }
 
 /* ==========================================================================
-   Feature flag -> state + button visibility (and a fallback when it turns off
-   while the World page is open; app.js owns the navigation).
+   Feature flag -> state + Settings entry visibility (and a fallback when it
+   turns off while the World page is open; app.js owns the navigation).
    ========================================================================== */
 function setFeatureEnabled(enabled) {
     setWorldFeatureEnabled(enabled);
@@ -132,8 +133,8 @@ function setFeatureEnabled(enabled) {
         /* private mode / quota – the in-memory flag still works */
     }
 
-    const button = document.getElementById(BUTTON_ID);
-    if (button) button.classList.toggle('hidden', !enabled);
+    const settingsGroup = document.getElementById(SETTINGS_GROUP_ID);
+    if (settingsGroup) settingsGroup.classList.toggle('hidden', !enabled);
 
     if (!enabled && isViewVisible()) {
         window.dispatchEvent(new Event('locateme:world-disabled'));

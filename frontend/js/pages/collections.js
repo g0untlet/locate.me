@@ -11,9 +11,8 @@ import {
     apiFetchPhoto,
     apiGetPositionsWithMeta
 } from '../api.js';
-import { getCurrentHistoryView } from '../state.js';
 import { t, getLocaleTag } from '../i18n.js';
-import { setHistoryView } from '../ui/map.js';
+import { updateCollectionsBadge, silentCollectionsBadgeSync } from '../ui/badge.js';
 import { showToast } from '../ui/toast.js';
 import { openPhotoViewer } from '../ui/photo.js';
 import {
@@ -34,8 +33,8 @@ import {
    Collections (R4a + R4b): owner-managed named groups of saved positions and
    their public read-only share links.
 
-   Lives as the third segment of the History view toggle. The module owns the
-   list, the detail timeline (day sections, stats, Leaflet trace), the share
+   Lives as its own bottom-navigation page. The module owns the list, the
+   detail timeline (day sections, stats, Leaflet trace), the share
    preview/link/revoke dialog and the "Add to collection" / "Add places"
    dialogs. It fetches everything it needs from /api/collections and
    /api/shares instead of relying on the history list's state.
@@ -241,11 +240,12 @@ function computeStats(positions) {
 }
 
 function getContainer() {
-    return document.getElementById('history-collections');
+    return document.getElementById('collections-page');
 }
 
-function isCollectionsActive() {
-    return getCurrentHistoryView() === 'collections';
+function isCollectionsPageVisible() {
+    const page = document.getElementById('page-collections');
+    return !!page && !page.classList.contains('hidden');
 }
 
 function renderLoading(container, text) {
@@ -413,9 +413,11 @@ function renderList(collections, userId) {
     currentDetail = null;
     const container = getContainer();
     if (!container) return;
+    updateCollectionsBadge(Array.isArray(collections) ? collections.length : 0);
 
     container.innerHTML = `
         <div class="collections-toolbar">
+            <h2 class="collections-page-title">${escapeHtml(t('nav.collections'))}</h2>
             <button type="button" id="collection-new-btn" class="track-btn collection-new-btn">
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                     <line x1="12" y1="5" x2="12" y2="19"></line>
@@ -470,11 +472,11 @@ function loadCollections() {
 
     apiGetCollections(userId)
         .then(collections => {
-            if (seq !== loadSeq || !isCollectionsActive()) return;
+            if (seq !== loadSeq || !isCollectionsPageVisible()) return;
             renderList(collections, userId);
         })
         .catch(err => {
-            if (seq !== loadSeq || !isCollectionsActive()) return;
+            if (seq !== loadSeq || !isCollectionsPageVisible()) return;
             console.warn('Could not load collections:', err);
             if (!container) return;
             const message = err && err.status === 429 ? t('errors.tooManyRequests') : t('collections.loadFailed');
@@ -756,11 +758,11 @@ function loadCollectionDetail(userId, id) {
 
     apiGetCollection(userId, id)
         .then(detail => {
-            if (seq !== loadSeq || !isCollectionsActive()) return;
+            if (seq !== loadSeq || !isCollectionsPageVisible()) return;
             renderDetail(detail, userId);
         })
         .catch(err => {
-            if (seq !== loadSeq || !isCollectionsActive()) return;
+            if (seq !== loadSeq || !isCollectionsPageVisible()) return;
             console.warn('Could not load collection:', err);
             if (!container) return;
             const message = err && err.status === 429 ? t('errors.tooManyRequests') : t('collections.loadFailed');
@@ -1054,6 +1056,7 @@ export function openCollectionDialogFor(pos, userId) {
                     collections.unshift(created);
                     inlineInput.value = '';
                     renderAssignList();
+                    silentCollectionsBadgeSync(userId, depsRef && depsRef.checkBackendStatus);
                 }))
             .catch(err => {
                 console.warn('Could not create collection from history:', err);
@@ -1264,49 +1267,54 @@ function readCachedCollectionsFlag() {
     }
 }
 
+let collectionsFeatureEnabled = true;
+
 function setCollectionsFeatureEnabled(enabled) {
+    const wasEnabled = collectionsFeatureEnabled;
+    collectionsFeatureEnabled = enabled;
     try {
         localStorage.setItem(FEATURE_CACHE_KEY, enabled ? '1' : '0');
     } catch (e) {
         /* private mode / quota – the in-memory flag still works */
     }
-    const toggle = document.getElementById('toggle-collections-btn');
-    if (toggle) toggle.classList.toggle('hidden', !enabled);
-    if (!enabled && isCollectionsActive()) {
-        // The Collections view cannot stay open when the backend turns the
-        // feature off; fall back to the list (its event handler cleans up).
-        setHistoryView('list');
+    const navButton = document.getElementById('nav-collections');
+    if (navButton) navButton.classList.toggle('hidden', !enabled);
+    if (!enabled) {
+        updateCollectionsBadge(0);
+        if (isCollectionsPageVisible()) {
+            // app.js listens and returns to History/cleans the page up.
+            window.dispatchEvent(new Event('locateme:collections-disabled'));
+        }
+    } else if (!wasEnabled && depsRef) {
+        silentCollectionsBadgeSync(depsRef.getActiveUserId(), depsRef.checkBackendStatus);
     }
+}
+
+export function showCollectionsPage() {
+    if (!collectionsFeatureEnabled) return;
+    loadCollections();
+}
+
+export function onCollectionsPageHidden() {
+    loadSeq++;
+    currentView = 'list';
+    currentCollectionId = null;
+    currentDetail = null;
+    cleanupView();
 }
 
 export function initCollectionsPage(deps) {
     depsRef = deps;
-    const toggle = document.getElementById('toggle-collections-btn');
-    if (toggle) {
-        toggle.addEventListener('click', () => setHistoryView('collections'));
-    }
-    setCollectionsFeatureEnabled(readCachedCollectionsFlag());
+    collectionsFeatureEnabled = readCachedCollectionsFlag();
+    setCollectionsFeatureEnabled(collectionsFeatureEnabled);
     window.addEventListener('locateme:backend-info', (event) => {
         const features = event.detail && event.detail.features;
         if (!features || typeof features.collections !== 'boolean') return;
         setCollectionsFeatureEnabled(features.collections);
     });
 
-    document.addEventListener('locateme:history-view-changed', (event) => {
-        const view = event.detail && event.detail.view;
-        if (view === 'collections') {
-            loadCollections();
-        } else {
-            loadSeq++;
-            currentView = 'list';
-            currentCollectionId = null;
-            currentDetail = null;
-            cleanupView();
-        }
-    });
-
     document.addEventListener('i18n:languagechanged', () => {
-        if (!isCollectionsActive()) return;
+        if (!isCollectionsPageVisible()) return;
         if (currentView === 'detail' && currentCollectionId !== null && depsRef) {
             loadCollectionDetail(depsRef.getActiveUserId(), currentCollectionId);
         } else if (depsRef) {
@@ -1315,14 +1323,10 @@ export function initCollectionsPage(deps) {
     });
 
     window.addEventListener('locateme:identity-changed', () => {
-        if (isCollectionsActive()) {
+        if (isCollectionsPageVisible()) {
             loadCollections();
         } else {
-            loadSeq++;
-            currentView = 'list';
-            currentCollectionId = null;
-            currentDetail = null;
-            cleanupView();
+            onCollectionsPageHidden();
         }
     });
 }

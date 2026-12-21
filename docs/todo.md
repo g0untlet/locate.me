@@ -27,8 +27,8 @@ Work in this section takes precedence over widening the checklist.
 
 - [ ] **R4 — collection recap, follow-up (backend + frontend)**: R4a and R4b
   shipped with 0.6.0 — **collections** (`V13__create_collections.sql`:
-  `collections` + `collection_positions`, CRUD, bulk add/remove, History
-  Collections segment, list cards, stats header, day-grouped timeline with local
+  `collections` + `collection_positions`, CRUD, bulk add/remove, Collections
+  bottom-nav page with counter, list cards, stats header, day-grouped timeline with local
   save time, photos/moments and a timestamp-order Leaflet polyline) plus public
   read-only links (`share_links` `kind = 'collection'` live reference, preview
   dialog with live-link notice, copy/share/revoke/regenerate UI, public Qute
@@ -112,8 +112,8 @@ honours an expiry (`ShareLinks.isReadable` → 404 via `findPublic`, hidden in
 
 ## Ops / Cutover
 
-- [ ] **0.6.0 RC1 → PROD checklist**: the release candidate is prepared as frontend
-  `0.6.0_rc1` (backend `0.6.0`). Before PROD: remove `_rc1` from `APP_VERSION`
+- [ ] **0.6.0 RC5 → PROD checklist**: the release candidate is prepared as frontend
+  `0.6.0_rc5` (backend `0.6.0`). Before PROD: remove `_rc5` from `APP_VERSION`
   (`0.6.0`), bump `app.js?v=`/`style.css?v=` to `0.6.0_1` (mirror in `sw.js`),
   set `frontend/js/release-notes.js` version to `0.6.0` (same content/date),
   update the website `v0.6.0` release-notes cards in EN/DE/ES from the early R1

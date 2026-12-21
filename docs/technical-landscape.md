@@ -110,7 +110,7 @@ Browser (PWA) --HTTPS--> PROXY64 edge (node64 module, separate VM; TLS terminati
 
 | Module | Purpose |
 |----------|----------|
-| `app.js` | Entry point: bootstrap, tab navigation, backend status polling, install-prompt init, release-notes init, service worker registration |
+| `app.js` | Entry point: bootstrap, tab navigation (Locate/History/Collections/Settings plus the World page opened from Settings, with feature-flag fallbacks and badge sync), backend status polling, install-prompt init, release-notes init, service worker registration |
 | `sw.js` | Service worker: Workbox Network-First caching (app shell, same-origin JS/CSS) |
 | `js/release-notes.js` | App-local latest-release notes (EN/DE/ES/FR) for the “What's new” dialog |
 | `js/config.js` | API base URL resolution (dev port vs. relative proxy paths) |
@@ -119,9 +119,9 @@ Browser (PWA) --HTTPS--> PROXY64 edge (node64 module, separate VM; TLS terminati
 | `js/api.js` | Fetch wrappers for all REST endpoints; adds the bearer token, keeps `?userId=` as the service-worker cache key and turns a 401 into the session-expired event; the public auth endpoints never send a token; `apiCreateShare`/`apiDeleteShare` drive the share links; `apiUploadPhoto` (raw image body), `apiDeletePhoto` and `apiFetchPhoto` (returns a Blob) drive the position photos; `apiGetCollections`/`apiGetCollection`/`apiCreateCollection`/`apiRenameCollection`/`apiDeleteCollection`/`apiAddCollectionPositions`/`apiRemoveCollectionPosition` drive the collections |
 | `js/state.js` | Central mutable state (maps, cached fix, history data) |
 | `js/utils.js` | Formatting helpers (relative/weekday dates — `formatRelativeDate(timestamp, savedLocalTime)` prefers the save location's wall-clock time and falls back to the timestamp in the viewer's timezone when absent; `localIsoDateTime` builds the client's `savedLocalTime`; address, weather text/icons, UV level, elevation, travel-time formatting + walk/bike/drive icons), `describeMoment` (the deterministic comma-joined "moment" sentence from a position's stored weather code, temperature, UV index and elevation — fragment keys only, no AI and no request), the shared place-detail renderer (`buildPlaceInfoRows` — phone/website/opening hours/wheelchair rows used by the saver card, the places-list accordion and the History card) plus `escapeHtml`, `shareLocation` (native share = localized lead-in — `share.leadIn` for places, optional `share.leadInCollection` for collections — + the short link, because the app's link preview already shows the content; clipboard fallback = `<address> — <moment>` + link), and compass helpers (`bearingDegrees`, `compassPoint`, `directionShort`, `directionName` — client-side port of the backend `Geoboxing`, localizes the 8-point direction; `arrowRotation`/`shortestPathRotation` for heading-relative arrow angles; `distanceMeters` haversine for the live-movement gate) |
-| `js/ui/` | Reusable UI: `status.js`, `badge.js`, `toast.js`, `map.js` (Leaflet wrapper), `world.js` (World page in the bottom navigation: own Leaflet instance, rounded city pins with escaped "City, Country" popups, localized country chips (`Intl.DisplayNames`, code-based grouping with cached-name/Unknown fallbacks), country filter + fit, loading/empty/error/login overlay, feature-flag nav visibility and login handling), `install.js` (PWA install banner / iOS hint), `compass.js` (shared device-heading source: `deviceorientation` + `deviceorientationabsolute` with tilt-compensated `computeYawDeg`, `subscribeHeading`/`getHeading`/`hasHeading`, `requestHeadingPermission` for the iOS motion-sensor gate), `release-notes.js` (once-per-version “What's new” dialog, awaited before the authentication gate; first-launch guard, the install banner no longer suppresses it), `photo.js` (client-side photo compression — canvas downscale + JPEG, EXIF orientation applied and metadata dropped as a side effect, size loop under 2 MB — and the full-screen `<dialog>` photo viewer) |
-| `js/pages/` | Screens: `locate.js`, `history.js`, `settings.js`, `auth.js` (claim/login/register/demo gate; deps injected), `collections.js` (History's third segment: collection list cards with cover thumbnails, rename/delete/name dialogs, detail timeline with stats, Leaflet numbered markers + timestamp-order polyline, day sections, photo thumbnails/viewer, add-places picker, remove stop, the History-tile Add-to-collection dialog with inline create, and the collection Share dialog with what-will-be-visible preview, single combined live/public-visibility notice, copy/native share, revoke and create-new-link regeneration; listens to `locateme:backend-info` to hide the segment when `features.collections` is off and caches the flag in `locate-me.collections`) |
-| `games/` | Hidden Arcade hub (`index.html`, `arcade.css`), linked from Settings → VERSION; cabinet cards for Breakout and Backgammon, theme handoff to the game pages |
+| `js/ui/` | Reusable UI: `status.js`, `badge.js` (History and Collections bottom-nav counters, including startup/identity silent sync), `toast.js`, `map.js` (Leaflet wrapper), `world.js` (World page opened from the Settings entry: own Leaflet instance, rounded city pins with escaped "City, Country" popups, localized country chips (`Intl.DisplayNames`, code-based grouping with cached-name/Unknown fallbacks), country filter + fit, loading/empty/error/login overlay, feature-flag Settings-group visibility and login handling), `install.js` (PWA install banner / iOS hint), `compass.js` (shared device-heading source: `deviceorientation` + `deviceorientationabsolute` with tilt-compensated `computeYawDeg`, `subscribeHeading`/`getHeading`/`hasHeading`, `requestHeadingPermission` for the iOS motion-sensor gate), `release-notes.js` (once-per-version “What's new” dialog, awaited before the authentication gate; first-launch guard, the install banner no longer suppresses it), `photo.js` (client-side photo compression — canvas downscale + JPEG, EXIF orientation applied and metadata dropped as a side effect, size loop under 2 MB — and the full-screen `<dialog>` photo viewer) |
+| `js/pages/` | Screens: `locate.js`, `history.js`, `settings.js` (dark mode, language, user-ID field, account panel opener, and the signed-in/signed-out account status block driven by `readSession()`/`getProfileName()` and refreshed on identity/session/profile/language events), `auth.js` (claim/login/register/demo gate; deps injected), `collections.js` (own bottom-nav Collections page: collection list cards with cover thumbnails, rename/delete/name dialogs, detail timeline with stats, Leaflet numbered markers + timestamp-order polyline, day sections, photo thumbnails/viewer, add-places picker, remove stop, the History-tile Add-to-collection dialog with inline create, and the collection Share dialog with what-will-be-visible preview, single combined live/public-visibility notice, copy/native share, revoke and create-new-link regeneration; `showCollectionsPage`/`onCollectionsPageHidden` lifecycle, listens to `locateme:backend-info` to hide the nav entry and clear the badge when `features.collections` is off, and caches the flag in `locate-me.collections`) |
+| `games/` | Hidden Arcade hub (`index.html`, `arcade.css`), linked from Settings → ARCADE (`#settings-arcade-group` / `#arcade-link`); cabinet cards for Breakout and Backgammon, theme handoff to the game pages |
 | `games/breakout/` | Standalone Breakout easter egg (`index.html`, `breakout.js`, `breakout.css`), linked from the Arcade hub; imports nothing from the app, reads `userId` / `locate-me.auth` directly and calls the game highscore endpoint (GET on start, POST on a new best) best-effort — dashes on failure — while keeping a local fallback high score |
 | `games/backgammon/` | Standalone Backgammon easter egg (`index.html`, `backgammon.js`, `backgammon.css`): CSS/DOM board with a three-tone rail/point palette, complete rules, sequence-based AI, 2-player local mode, Web Audio effects and the combined `winType × 1000 + loserPips` high score under game key `backgammon` (vs-AI human wins only); the header's rotate button switches to a landscape composition (board left, compact status/dice/controls column right) and, because the installed PWA is portrait-locked, rotates the screen into the portrait viewport with a CSS transform instead of changing the device orientation — the state is page-local and never persisted; **Quick** deals a balanced mid-game position by replaying 12–24 random legal turns through the same `getLegalMoves`/`applyMoveToBoard` engine, filtered on bar/off/pip balance, and is always unscored (`state.challenge` suppresses the high score); no app imports, offline-friendly |
 
@@ -150,25 +150,31 @@ when a bearer token is present.
 
 ## Navigation / Routing
 
-- No URL router. Bottom navigation switches pages via `data-target` attributes;
-  active tab state is managed in `app.js`. The entries are Locate, History, World
-  and Settings (World directly right of History). The World entry is rendered only
-  while `features.worldMap` is on; if the flag turns off at runtime, `world.js`
-  hides the entry and `app.js` switches back to Locate. History has three views
-  (list/map/collections); `setHistoryView` toggles all three containers and
-  dispatches `locateme:history-view-changed`, which `collections.js` listens to for
-  loading/cleanup; the Collections toggle/segment follows
-  `features.collections` (hidden when off, view falls back to List). Collection
-  dialogs are centered via `margin: auto` on `.collection-dialog` (overriding the
-  global margin reset, same as the release-notes dialog). The World page owns the
-  anonymous city map, its country chips and the login prompt.
+- No URL router. `app.js` owns `navigateToPage(targetPageId)`: switches the
+  visible `.app-page`, manages the active/`aria-current` bottom-nav item, and
+  runs page lifecycle hooks. Bottom navigation has four entries via `data-target`:
+  Locate, History, Collections and Settings. History has two views (list/map);
+  `setHistoryView` toggles the two containers and History cleanup resets to List.
+  Collections is its own page (`#page-collections` → `#collections-page`) loaded
+  through `showCollectionsPage()` and cleaned by `onCollectionsPageHidden()`; its
+  nav entry and badge follow `features.collections` (hidden/cleared when off; an
+  open page falls back to History via `locateme:collections-disabled`). The World
+  page is not in the bottom nav: Settings contains the `#settings-world-group`
+  (`Open World Map`) entry, shown only while `features.worldMap` is on. Opening
+  it shows `#page-world` with the Settings tab still highlighted; the page's
+  Back button returns to Settings, and if the flag turns off at runtime,
+  `world.js` hides the Settings group and `locateme:world-disabled` sends an open
+  World page back to Settings. Collection dialogs are centered via `margin: auto`
+  on `.collection-dialog` (overriding the global margin reset, same as the
+  release-notes dialog). The World page owns the anonymous city map, its country
+  chips and the login prompt.
 
 ## UI Components
 
 | Component | Purpose |
 |-----------|-----------|
 | `status.js` | Backend reachability dot, inline errors, backend info (settings) |
-| `badge.js` | Position count badge in the bottom navigation |
+| `badge.js` | Position count (History) and collection count (Collections) badges in the bottom navigation; silent startup/identity sync |
 | `toast.js` | Transient status toasts |
 | `map.js` | Shared Leaflet init, markers, popups, map sharing button |
 
@@ -341,7 +347,7 @@ Common errors: 400 invalid/missing `userId` or body; 401 unknown user, migrated 
 
 ## SystemBoundary (`/system`)
 
-| GET | `/api/system/info` | 200 `{artifactId, version, startupTime, features:{worldMap, collections}}` — deliberately **not** rate-limited so the frontend health/status probe never trips a 429; `features.worldMap` mirrors `world.map.enabled` (World nav-entry visibility) and `features.collections` mirrors `collections.enabled` (History Collections segment visibility) |
+| GET | `/api/system/info` | 200 `{artifactId, version, startupTime, features:{worldMap, collections}}` — deliberately **not** rate-limited so the frontend health/status probe never trips a 429; `features.worldMap` mirrors `world.map.enabled` (Settings World-entry visibility) and `features.collections` mirrors `collections.enabled` (Collections bottom-nav entry visibility) |
 
 ## PlacesResource (`/places`)
 
@@ -1180,7 +1186,7 @@ is rotated.
 | `aroundme.max-places` | Maximum number of places returned per category group (default 20); total response cap = value × number of groups. `geoapify.limit` still controls the Geoapify fetch / cache size per group |
 | `aroundme.read-from-cache` | `false` (default) — every request fetches fresh from Geoapify, the H2 cache is still written but never read; `true` restores the cache-first geoboxing lookup (`Places.findNear`) |
 | `world.map.enabled` (`${WORLD_MAP_ENABLED:true}`) | Gates the anonymous World map: hides the World nav entry (`/system/info` → `features.worldMap`) **and** makes `GET /api/places/cities` answer 404, so the aggregate is unreadable while the feature is off |
-| `collections.enabled` (`${COLLECTIONS_ENABLED:true}`) | Gates collections and their public links: hides the History Collections segment (`/system/info` → `features.collections`), makes `/api/collections*`, collection share creation, and public collection pages/photos answer 404; place shares stay available |
+| `collections.enabled` (`${COLLECTIONS_ENABLED:true}`) | Gates collections and their public links: hides the Collections bottom-nav entry/page and clears its badge (`/system/info` → `features.collections`), makes `/api/collections*`, collection share creation, and public collection pages/photos answer 404; place shares stay available |
 | `world.map.min-places` | Minimum number of cached places a city needs to appear on the world map (default 1); higher values suppress one-off drive-by entries (`HAVING COUNT(p) >= n`) |
 | `world.map.coordinate-decimals` | Decimals the world-map pin coordinates are rounded to (default 2 ≈ 1 km); the mean fetch origin is rounded in Java with `BigDecimal.HALF_UP` |
 | `quarkus.rate-limiter.buckets.pwa-standard.*` | Read bucket: `limits[0].permitted-uses=10`, `limits[0].period=30s`, `identity-resolver` (`security.UserIdIdentityResolver`), `shared=true` |

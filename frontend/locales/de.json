@@ -6,7 +6,7 @@
 
     "nav.locate": "Standort",
     "nav.history": "Verlauf",
-    "nav.world": "Welt",
+    "nav.collections": "Sammlungen",
     "nav.settings": "Einstellungen",
 
     "header.applicationOnline": "Anwendung online",
@@ -63,6 +63,8 @@
     "label.userId": "BENUTZER-ID",
     "label.language": "SPRACHE",
     "label.placeDetails": "ORT-DETAILS",
+    "label.worldMap": "WELTKARTE",
+    "label.arcade": "ARCADE",
 
     "saveOptions.tagComment": "Tags & Kommentar",
     "saveOptions.commentPlaceholder": "Kommentar hinzufügen (optional)…",
@@ -171,6 +173,7 @@
     "world.retry": "Erneut versuchen",
     "world.loginRequired": "Melde dich an, um zu sehen, wo locate.me genutzt wurde.",
     "world.loginAction": "Anmelden",
+    "world.back": "Zurück",
 
     "travel.walk": "Gehzeit",
     "travel.bike": "Radfahrzeit",
@@ -280,6 +283,15 @@
     "auth.errorRateLimitedMinutes": "Zu viele Anfragen. Versuche es in {minutes} Min. erneut.",
     "settings.accountAction": "Anmelden oder Konto erstellen",
     "settings.accountHelp": "Der Demo-Modus braucht kein Konto.",
+    "settings.accountStatusSignedInAs": "Angemeldet als {name}",
+    "settings.accountStatusSignedInHelp": "Dein Konto ist auf diesem Gerät aktiv und geschützt.",
+    "settings.accountStatusSignedOut": "Nicht angemeldet",
+    "settings.accountStatusDemo": "Demo-Modus aktiv.",
+    "settings.accountStatusLegacy": "Benutzer-ID ohne Passwort in Verwendung.",
+    "settings.accountSwitch": "Konto wechseln",
+    "settings.openWorld": "Weltkarte öffnen",
+    "settings.openArcade": "Arcade öffnen",
+    "settings.arcadeHelp": "Kleine Spiele für zwischendurch: Breakout und Backgammon.",
     "history.collections": "Sammlungen",
     "collections.new": "Neue Sammlung",
     "collections.loading": "Wird geladen…",

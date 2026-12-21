@@ -6,7 +6,7 @@
 
     "nav.locate": "Locate",
     "nav.history": "History",
-    "nav.world": "World",
+    "nav.collections": "Collections",
     "nav.settings": "Settings",
 
     "header.applicationOnline": "Application Online",
@@ -63,6 +63,8 @@
     "label.userId": "USER ID",
     "label.language": "LANGUAGE",
     "label.placeDetails": "PLACE DETAILS",
+    "label.worldMap": "WORLD MAP",
+    "label.arcade": "ARCADE",
 
     "saveOptions.tagComment": "Tag & Comment",
     "saveOptions.commentPlaceholder": "Add a comment (optional)…",
@@ -171,6 +173,7 @@
     "world.retry": "Retry",
     "world.loginRequired": "Log in to see where locate.me has been used.",
     "world.loginAction": "Log in",
+    "world.back": "Back",
 
     "travel.walk": "walking time",
     "travel.bike": "biking time",
@@ -280,6 +283,15 @@
     "auth.errorRateLimitedMinutes": "Too many requests. Try again in {minutes} min.",
     "settings.accountAction": "Log in or create an account",
     "settings.accountHelp": "Demo mode needs no account.",
+    "settings.accountStatusSignedInAs": "Signed in as {name}",
+    "settings.accountStatusSignedInHelp": "Your account is active and protected on this device.",
+    "settings.accountStatusSignedOut": "Not signed in",
+    "settings.accountStatusDemo": "Using demo mode.",
+    "settings.accountStatusLegacy": "Using your user ID without a password.",
+    "settings.accountSwitch": "Switch account",
+    "settings.openWorld": "Open World Map",
+    "settings.openArcade": "Open Arcade",
+    "settings.arcadeHelp": "Small games for a break: Breakout and Backgammon.",
     "history.collections": "Collections",
     "collections.new": "New collection",
     "collections.loading": "Loading…",

@@ -20,27 +20,22 @@ const OSM_ATTRIBUTION = '© <a href="https://www.openstreetmap.org/copyright">Op
    History View: List <-> Map Toggle
    ========================================================================== */
 export function setHistoryView(view) {
-    if (view !== 'map' && view !== 'collections') view = 'list';
+    if (view !== 'map') view = 'list';
     setCurrentHistoryView(view);
-    const listEl       = document.getElementById('history-list');
-    const mapEl        = document.getElementById('history-map');
-    const collectionsEl = document.getElementById('history-collections');
-    const listBtn      = document.getElementById('toggle-list-btn');
-    const mapBtn       = document.getElementById('toggle-map-btn');
-    const collectionsBtn = document.getElementById('toggle-collections-btn');
+    const listEl  = document.getElementById('history-list');
+    const mapEl   = document.getElementById('history-map');
+    const listBtn = document.getElementById('toggle-list-btn');
+    const mapBtn  = document.getElementById('toggle-map-btn');
     if (!listEl || !mapEl || !listBtn || !mapBtn) return;
 
     listEl.classList.toggle('hidden', view !== 'list');
     mapEl.classList.toggle('hidden', view !== 'map');
-    if (collectionsEl) collectionsEl.classList.toggle('hidden', view !== 'collections');
     listBtn.classList.toggle('view-toggle-btn--active', view === 'list');
     mapBtn.classList.toggle('view-toggle-btn--active', view === 'map');
-    if (collectionsBtn) collectionsBtn.classList.toggle('view-toggle-btn--active', view === 'collections');
 
     if (view === 'map') {
         initOrRefreshMap();
     }
-    document.dispatchEvent(new CustomEvent('locateme:history-view-changed', { detail: { view } }));
 }
 
 /* ==========================================================================
