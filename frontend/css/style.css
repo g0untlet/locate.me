@@ -4011,12 +4011,102 @@ button.attribution-link.attribution-version:focus-visible {
     width: 100%;
 }
 
-.collection-day-title {
-    margin: 0 0 6px;
-    font-size: 0.76rem;
+/* Journey rail: a continuous vertical line with start/end markers and numbered
+   stop nodes; day headers sit on the rail as pill milestones. */
+.collection-timeline {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    width: 100%;
+}
+
+.collection-timeline::before {
+    content: '';
+    position: absolute;
+    left: 12px;
+    top: 13px;
+    bottom: 13px;
+    width: 2px;
+    border-radius: 999px;
+    background: linear-gradient(180deg, var(--primary-color), var(--primary-dark));
+    opacity: 0.45;
+    z-index: 0;
+}
+
+.collection-timeline > * {
+    position: relative;
+    z-index: 1;
+}
+
+.collection-timeline-cap {
+    display: grid;
+    grid-template-columns: 26px minmax(0, 1fr);
+    column-gap: 8px;
+    align-items: center;
+    min-height: 26px;
+}
+
+.collection-timeline-cap-node {
+    justify-self: center;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 26px;
+    height: 26px;
+    border-radius: 50%;
+    background-color: var(--primary-dark);
+    color: var(--bg-color);
+    box-shadow: 0 0 0 3px var(--card-bg);
+}
+
+.collection-timeline-cap-node svg {
+    display: block;
+    width: 14px;
+    height: 14px;
+}
+
+.collection-timeline-cap-label {
+    font-size: 0.66rem;
     font-weight: 700;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
     color: var(--text-muted);
+}
+
+.collection-day-title {
+    display: grid;
+    grid-template-columns: 26px minmax(0, 1fr);
+    column-gap: 8px;
+    align-items: center;
+    margin: 0 0 8px;
+    font-size: 0.72rem;
+    font-weight: 700;
     letter-spacing: 0.2px;
+    color: var(--text-muted);
+}
+
+.collection-day-node {
+    justify-self: center;
+    width: 10px;
+    height: 10px;
+    border-radius: 50%;
+    border: 2px solid var(--primary-color);
+    background-color: var(--card-bg);
+    box-shadow: 0 0 0 3px var(--card-bg);
+}
+
+.collection-day-label {
+    justify-self: start;
+    display: inline-flex;
+    align-items: center;
+    max-width: 100%;
+    padding: 3px 9px;
+    border-radius: 999px;
+    background-color: var(--primary-tint);
+    color: var(--primary-dark);
+    line-height: 1.25;
+    overflow-wrap: anywhere;
 }
 
 .collection-day-stops {
@@ -4025,14 +4115,83 @@ button.attribution-link.attribution-version:focus-visible {
     gap: 8px;
 }
 
+.collection-leg {
+    display: grid;
+    grid-template-columns: 26px minmax(0, 1fr);
+    column-gap: 8px;
+    align-items: center;
+    min-height: 18px;
+}
+
+.collection-leg-pill {
+    position: relative;
+    justify-self: start;
+    display: inline-flex;
+    align-items: center;
+    padding: 2px 8px;
+    border-radius: 999px;
+    border: 1px solid var(--border-color);
+    background-color: var(--card-bg);
+    color: var(--text-muted);
+    font-size: 0.64rem;
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+    line-height: 1.25;
+    white-space: nowrap;
+}
+
+.collection-leg-pill::before {
+    content: '';
+    position: absolute;
+    right: 100%;
+    top: 50%;
+    width: 20px;
+    height: 1px;
+    background-color: var(--border-color);
+    transform: translateY(-50%);
+}
+
 .collection-stop {
+    display: grid;
+    grid-template-columns: 26px minmax(0, 1fr);
+    column-gap: 8px;
+    align-items: flex-start;
+}
+
+.collection-stop-node {
+    justify-self: center;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 26px;
+    height: 26px;
+    border-radius: 50%;
+    border: 2px solid var(--primary-color);
+    background-color: var(--card-bg);
+    color: var(--primary-dark);
+    font-size: 0.7rem;
+    font-weight: 700;
+    line-height: 1;
+    font-variant-numeric: tabular-nums;
+    box-shadow: 0 0 0 3px var(--card-bg);
+}
+
+.collection-stop-card {
     display: flex;
     align-items: flex-start;
     gap: 10px;
+    min-width: 0;
     padding: 10px 12px;
     background-color: var(--card-tile-bg);
     border: 1px solid var(--card-border);
     border-radius: 12px;
+    transition: var(--transition);
+}
+
+@media (hover: hover) {
+    .collection-stop-card:hover {
+        border-color: var(--primary-color);
+    }
 }
 
 .collection-stop-main {
@@ -4046,12 +4205,6 @@ button.attribution-link.attribution-version:focus-visible {
     gap: 6px;
     flex-wrap: wrap;
     margin-bottom: 4px;
-}
-
-.collection-stop-index {
-    font-size: 0.72rem;
-    font-weight: 700;
-    color: var(--primary-dark);
 }
 
 .collection-stop-time {

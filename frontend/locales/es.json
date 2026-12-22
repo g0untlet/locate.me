@@ -317,6 +317,8 @@
     "collections.loadFailed": "No se pudieron cargar las colecciones. Inténtalo de nuevo.",
     "collections.retry": "Reintentar",
     "collections.back": "Volver",
+    "collections.timelineStart": "Inicio",
+    "collections.timelineEnd": "Fin",
     "collections.addPlaces": "Añadir lugares",
     "collections.addSelected": "Añadir seleccionados ({count})",
     "collections.pickPlacesTitle": "Añadir lugares",

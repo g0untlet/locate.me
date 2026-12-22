@@ -25,6 +25,7 @@ import {
     formatDistanceKm,
     formatElevation,
     distanceMeters,
+    APPROX_DISTANCE_KM,
     shareLocation,
     showCopied
 } from '../utils.js';
@@ -201,6 +202,27 @@ function sortedPositions(positions) {
     });
 }
 
+function distanceBetweenPositions(fromPos, toPos) {
+    const values = [fromPos && fromPos.latitude, fromPos && fromPos.longitude,
+        toPos && toPos.latitude, toPos && toPos.longitude]
+        .map(value => (value === null || value === undefined || value === '') ? NaN : Number(value));
+    if (!values.every(Number.isFinite)) return NaN;
+    return distanceMeters(values[0], values[1], values[2], values[3]);
+}
+
+/* Format a single leg's straight-line distance in meters with proper rounding:
+   below 1 km → whole meters (1000 m promotes to 1.0 km), 1–300 km → one
+   decimal (299.96 promotes to ~300 km), from 300 km → rounded with a tilde. */
+function formatLegDistance(meters) {
+    if (!Number.isFinite(meters) || meters < 0) return '';
+    const roundedMeters = Math.round(meters);
+    if (roundedMeters < 1000) return `${roundedMeters} m`;
+    const km = meters / 1000;
+    const oneDecimal = Math.round(km * 10) / 10;
+    if (oneDecimal < APPROX_DISTANCE_KM) return `${oneDecimal.toFixed(1)} km`;
+    return `~${Math.round(km)} km`;
+}
+
 function computeStats(positions) {
     const dayKeys = new Set();
     const cities = new Set();
@@ -221,9 +243,7 @@ function computeStats(positions) {
             maxElevation = maxElevation === null ? elevation : Math.max(maxElevation, elevation);
         }
         if (previous) {
-            const distance = distanceMeters(
-                Number(previous.latitude), Number(previous.longitude),
-                Number(pos.latitude), Number(pos.longitude));
+            const distance = distanceBetweenPositions(previous, pos);
             if (!isNaN(distance)) totalMeters += distance;
         }
         previous = pos;
@@ -576,28 +596,30 @@ function renderStopHtml(pos, index) {
 
     return `
         <article class="collection-stop" data-position-id="${pos.id}">
-            <div class="collection-stop-main">
-                <div class="collection-stop-head">
-                    <span class="collection-stop-index">#${index + 1}</span>
-                    <span class="collection-stop-time">${escapeHtml(stopTimeLabel(pos))}</span>
-                    ${tagHtml}
-                    <button type="button" class="collection-stop-remove btn-remove-stop"
-                            aria-label="${escapeHtml(t('collections.removeStop'))}"
-                            title="${escapeHtml(t('collections.removeStop'))}">
-                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                            <line x1="18" y1="6" x2="6" y2="18"></line>
-                            <line x1="6" y1="6" x2="18" y2="18"></line>
-                        </svg>
-                    </button>
+            <span class="collection-stop-node" aria-hidden="true">${index + 1}</span>
+            <div class="collection-stop-card">
+                <div class="collection-stop-main">
+                    <div class="collection-stop-head">
+                        <span class="collection-stop-time">${escapeHtml(stopTimeLabel(pos))}</span>
+                        ${tagHtml}
+                        <button type="button" class="collection-stop-remove btn-remove-stop"
+                                aria-label="${escapeHtml(t('collections.removeStop'))}"
+                                title="${escapeHtml(t('collections.removeStop'))}">
+                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                <line x1="18" y1="6" x2="6" y2="18"></line>
+                                <line x1="6" y1="6" x2="18" y2="18"></line>
+                            </svg>
+                        </button>
+                    </div>
+                    <div class="collection-stop-address address-container" title="${escapeHtml(fullAddress)}">
+                        ${getLocationIconSvg(pos.osmCategory, pos.osmType)}
+                        <span>${escapeHtml(shortAddress)}</span>
+                    </div>
+                    ${momentHtml}
+                    ${commentHtml}
                 </div>
-                <div class="collection-stop-address address-container" title="${escapeHtml(fullAddress)}">
-                    ${getLocationIconSvg(pos.osmCategory, pos.osmType)}
-                    <span>${escapeHtml(shortAddress)}</span>
-                </div>
-                ${momentHtml}
-                ${commentHtml}
+                ${photoHtml}
             </div>
-            ${photoHtml}
         </article>`;
 }
 
@@ -635,13 +657,45 @@ function renderDetail(detail, userId) {
 
     const daysHtml = positions.length === 0
         ? `<div class="collection-empty collection-empty--detail">${escapeHtml(t('collections.emptyDetail'))}</div>`
-        : [...dayGroups.entries()].map(([dayKey, entries]) => `
-            <section class="collection-day">
-                <h3 class="collection-day-title">${escapeHtml(formatDayLabel(dayKey))}</h3>
-                <div class="collection-day-stops">
-                    ${entries.map(({ pos, index }) => renderStopHtml(pos, index)).join('')}
-                </div>
-            </section>`).join('');
+        : `<div class="collection-timeline">
+            <div class="collection-timeline-cap collection-timeline-cap--start">
+                <span class="collection-timeline-cap-node" aria-hidden="true">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                        <path d="M5 21V4"></path>
+                        <path d="M5 4h11l-2 4 2 4H5"></path>
+                    </svg>
+                </span>
+                <span class="collection-timeline-cap-label">${escapeHtml(t('collections.timelineStart'))}</span>
+            </div>
+            ${[...dayGroups.entries()].map(([dayKey, entries]) => `
+                <section class="collection-day">
+                    <h3 class="collection-day-title">
+                        <span class="collection-day-node" aria-hidden="true"></span>
+                        <span class="collection-day-label">${escapeHtml(formatDayLabel(dayKey))}</span>
+                    </h3>
+                    <div class="collection-day-stops">
+                        ${entries.map(({ pos, index }) => {
+                            const nextPos = positions[index + 1];
+                            const legLabel = nextPos
+                                ? formatLegDistance(distanceBetweenPositions(pos, nextPos))
+                                : '';
+                            return `${renderStopHtml(pos, index)}${legLabel ? `
+                                <div class="collection-leg">
+                                    <span class="collection-leg-pill" title="${escapeHtml(t('collections.distance'))}: ${escapeHtml(legLabel)}">${escapeHtml(legLabel)}</span>
+                                </div>` : ''}`;
+                        }).join('')}
+                    </div>
+                </section>`).join('')}
+            <div class="collection-timeline-cap collection-timeline-cap--end">
+                <span class="collection-timeline-cap-node" aria-hidden="true">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                        <path d="M20 10c0 5-8 11-8 11S4 15 4 10a8 8 0 1 1 16 0z"></path>
+                        <path d="M9 10l2 2 4-4"></path>
+                    </svg>
+                </span>
+                <span class="collection-timeline-cap-label">${escapeHtml(t('collections.timelineEnd'))}</span>
+            </div>
+        </div>`;
 
     container.innerHTML = `
         <div class="collection-detail">
