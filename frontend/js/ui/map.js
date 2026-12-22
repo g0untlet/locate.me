@@ -1,6 +1,7 @@
 import {
     getHistoryMap, setHistoryMap,
     getHistoryMapData,
+    getHistoryOrigin,
     getHistoryFilter,
     setCurrentHistoryView,
     getLocateMap, setLocateMap,
@@ -72,6 +73,48 @@ function initOrRefreshMap() {
    nicht passende Pins aus; die Nummer entspricht weiterhin der Position im
    vollen Array (+1) und damit der Nummerierung in der List-View.
    ========================================================================== */
+let currentLocationMarker = null;
+
+function currentLocationIcon() {
+    return L.divIcon({
+        className: 'history-current-pin-wrapper',
+        html: '<div class="history-current-pin" aria-hidden="true"></div>',
+        iconSize: [24, 24],
+        iconAnchor: [12, 12]
+    });
+}
+
+function addCurrentLocationMarker(map) {
+    const origin = getHistoryOrigin();
+    if (!origin) return null;
+    const lat = Number(origin.latitude);
+    const lon = Number(origin.longitude);
+    if (!Number.isFinite(lat) || !Number.isFinite(lon)) return null;
+    const marker = L.marker([lat, lon], {
+        icon: currentLocationIcon(),
+        zIndexOffset: 500,
+        keyboard: true
+    }).addTo(map);
+    marker.bindPopup(
+        `<div class="map-popup"><span class="map-popup-address">${escapeHtml(t('history.currentLocation'))}</span></div>`,
+        { maxWidth: 200, closeButton: false }
+    );
+    return marker;
+}
+
+/* Update only the current-location dot during live GPS movement without
+   rebuilding the numbered saved pins. */
+export function refreshHistoryCurrentLocation() {
+    const map = getHistoryMap();
+    if (!map) return;
+    if (typeof L === 'undefined') return;
+    if (currentLocationMarker) {
+        map.removeLayer(currentLocationMarker);
+        currentLocationMarker = null;
+    }
+    currentLocationMarker = addCurrentLocationMarker(map);
+}
+
 export function renderMapMarkers() {
     const map = getHistoryMap();
     if (!map) return;
@@ -81,14 +124,13 @@ export function renderMapMarkers() {
     map.eachLayer(layer => {
         if (layer instanceof L.Marker) map.removeLayer(layer);
     });
+    currentLocationMarker = null;
 
     const data = getHistoryMapData();
-    if (!data || data.length === 0) return;
-
     const filter = getHistoryFilter();
     const bounds = [];
 
-    data.forEach((pos, index) => {
+    (data || []).forEach((pos, index) => {
         if (!posMatchesFilter(pos, filter)) return;
         if (!pos.latitude || !pos.longitude) return;
 
@@ -129,10 +171,28 @@ export function renderMapMarkers() {
         bounds.push([lat, lon]);
     });
 
-    if (bounds.length === 1) {
-        map.setView(bounds[0], 15);
-    } else if (bounds.length > 1) {
-        map.fitBounds(bounds, { padding: [24, 24] });
+    const origin = getHistoryOrigin();
+    if (origin) {
+        const originLat = Number(origin.latitude);
+        const originLon = Number(origin.longitude);
+        if (Number.isFinite(originLat) && Number.isFinite(originLon)) {
+            currentLocationMarker = addCurrentLocationMarker(map);
+        }
+    }
+
+    const allBounds = [...bounds];
+    if (origin) {
+        const originLat = Number(origin.latitude);
+        const originLon = Number(origin.longitude);
+        if (Number.isFinite(originLat) && Number.isFinite(originLon)) {
+            allBounds.push([originLat, originLon]);
+        }
+    }
+
+    if (allBounds.length === 1) {
+        map.setView(allBounds[0], 15);
+    } else if (allBounds.length > 1) {
+        map.fitBounds(allBounds, { padding: [24, 24] });
     }
 }
 

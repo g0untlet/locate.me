@@ -37,7 +37,8 @@ public class SharePages {
 
     public record CollectionLabels(String eyebrow, String openApp, String foot,
             String privacy, String mapTitle, String empty,
-            String days, String stops, String distance, String cities, String countries, String highest) {
+            String days, String stops, String distance, String cities, String countries, String highest,
+            String timelineStart, String timelineEnd) {
     }
 
     /** Neutral input for one live stop on the public collection page. */
@@ -54,7 +55,7 @@ public class SharePages {
     /** One stop rendered on the public collection page. */
     public record StopView(int index, String address, String time, String coordinates,
             String latitude, String longitude, String comment, String tag,
-            boolean hasPhoto, String photoUrl) {
+            boolean hasPhoto, String photoUrl, String legDistance) {
     }
 
     public record DayView(String label, List<StopView> stops) {
@@ -73,7 +74,8 @@ public class SharePages {
             "Anyone with this link can see the current places, photos and comments in this collection. The owner can update it at any time.",
             "Map",
             "No places in this collection.",
-            "Days", "Stops", "Distance", "Cities", "Countries", "Highest");
+            "Days", "Stops", "Distance", "Cities", "Countries", "Highest",
+            "Start", "Finish");
 
     static final CollectionLabels COLLECTION_DE = new CollectionLabels(
             "Eine Sammlung, geteilt über locate.me",
@@ -82,7 +84,8 @@ public class SharePages {
             "Jeder mit diesem Link kann die aktuellen Orte, Fotos und Kommentare dieser Sammlung sehen. Der Besitzer kann sie jederzeit ändern.",
             "Karte",
             "Keine Orte in dieser Sammlung.",
-            "Tage", "Stopps", "Distanz", "Städte", "Länder", "Höchster Punkt");
+            "Tage", "Stopps", "Distanz", "Städte", "Länder", "Höchster Punkt",
+            "Start", "Ziel");
 
     static final CollectionLabels COLLECTION_ES = new CollectionLabels(
             "Una colección compartida con locate.me",
@@ -91,7 +94,8 @@ public class SharePages {
             "Cualquier persona con este enlace puede ver los lugares, las fotos y los comentarios actuales de esta colección. El propietario puede cambiarla en cualquier momento.",
             "Mapa",
             "No hay lugares en esta colección.",
-            "Días", "Paradas", "Distancia", "Ciudades", "Países", "Punto más alto");
+            "Días", "Paradas", "Distancia", "Ciudades", "Países", "Punto más alto",
+            "Inicio", "Fin");
 
     static final CollectionLabels COLLECTION_FR = new CollectionLabels(
             "Une collection partagée via locate.me",
@@ -100,7 +104,8 @@ public class SharePages {
             "Toute personne disposant de ce lien peut voir les lieux, les photos et les commentaires actuels de cette collection. Le propriétaire peut la modifier à tout moment.",
             "Carte",
             "Aucun lieu dans cette collection.",
-            "Jours", "Étapes", "Distance", "Villes", "Pays", "Point culminant");
+            "Jours", "Étapes", "Distance", "Villes", "Pays", "Point culminant",
+            "Départ", "Arrivée");
 
     // The two action labels are brand names and stay untranslated: they must sit
     // side by side on a 320 px phone, and the long "Open in Google Maps" forms
@@ -184,12 +189,23 @@ public class SharePages {
             Map<Long, String> photoUrls, String language) {
         Map<String, List<StopView>> byDay = new LinkedHashMap<>();
         int stopIndex = 0;
-        for (CollectionStop stop : stops) {
+        for (int i = 0; i < stops.size(); i++) {
+            CollectionStop stop = stops.get(i);
             stopIndex++;
             String[] dayAndTime = dayAndTime(stop);
             String dayKey = dayAndTime[0];
             String time = dayAndTime[1];
             String photoUrl = stop.positionId() == null ? null : photoUrls.get(stop.positionId());
+            String legDistance = null;
+            if (i + 1 < stops.size()) {
+                CollectionStop next = stops.get(i + 1);
+                double km = DistanceCalculator.haversine(
+                        stop.latitude(), stop.longitude(),
+                        next.latitude(), next.longitude());
+                if (!Double.isNaN(km)) {
+                    legDistance = formatLegDistance(km);
+                }
+            }
             StopView view = new StopView(
                     stopIndex,
                     stop.address(),
@@ -200,7 +216,8 @@ public class SharePages {
                     stop.comment(),
                     stop.tag(),
                     photoUrl != null,
-                    photoUrl);
+                    photoUrl,
+                    legDistance);
             byDay.computeIfAbsent(dayKey, key -> new ArrayList<>()).add(view);
         }
         DateTimeFormatter formatter = dayFormatter(language);
@@ -297,6 +314,27 @@ public class SharePages {
         }
         if (km < APPROX_DISTANCE_KM) {
             return String.format(Locale.ROOT, "%.1f km", km);
+        }
+        return "~" + Math.round(km) + " km";
+    }
+
+    /**
+     * Boundary-safe formatting for a single timeline leg (mirrors the app):
+     * below 1 km whole meters, promoting a rounded 1000 m to 1.0 km; 1–300 km
+     * one decimal, promoting a rounded 300.0 km to ~300 km; from 300 km the
+     * rounded tilde style.
+     */
+    static String formatLegDistance(double km) {
+        if (Double.isNaN(km) || km < 0) {
+            return null;
+        }
+        long roundedMeters = Math.round(km * 1000);
+        if (roundedMeters < 1000) {
+            return roundedMeters + " m";
+        }
+        double oneDecimal = Math.round(km * 10.0) / 10.0;
+        if (oneDecimal < APPROX_DISTANCE_KM) {
+            return String.format(Locale.ROOT, "%.1f km", oneDecimal);
         }
         return "~" + Math.round(km) + " km";
     }

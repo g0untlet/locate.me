@@ -21,7 +21,7 @@ export const RELEASE_NOTES = {
             },
             {
                 title: 'Collections with a timeline',
-                text: 'Group places into named collections like a trip or your favourite photo spots — each with a day-by-day timeline, stats, a map trace and photos.'
+                text: 'Group places into named collections like a trip or your favourite photo spots — each with a day-by-day timeline, stats, a map with every stop and photos.'
             },
             {
                 title: 'Share by link',
@@ -44,7 +44,7 @@ export const RELEASE_NOTES = {
             },
             {
                 title: 'Sammlungen mit Timeline',
-                text: 'Fasse Orte zu benannten Sammlungen zusammen — etwa für eine Reise oder deine Lieblings-Fotospots: mit Tagesabschnitten, Statistiken, Kartenverlauf und Fotos.'
+                text: 'Fasse Orte zu benannten Sammlungen zusammen — etwa für eine Reise oder deine Lieblings-Fotospots: mit Tagesabschnitten, Statistiken, einer Karte mit allen Stopps und Fotos.'
             },
             {
                 title: 'Per Link teilen',
@@ -67,7 +67,7 @@ export const RELEASE_NOTES = {
             },
             {
                 title: 'Colecciones con cronología',
-                text: 'Agrupa lugares en colecciones con nombre, como un viaje o tus rincones favoritos para fotos: con secciones por día, estadísticas, recorrido en el mapa y fotos.'
+                text: 'Agrupa lugares en colecciones con nombre, como un viaje o tus rincones favoritos para fotos: con secciones por día, estadísticas, un mapa con todas las paradas y fotos.'
             },
             {
                 title: 'Compartir por enlace',
@@ -90,7 +90,7 @@ export const RELEASE_NOTES = {
             },
             {
                 title: 'Collections avec chronologie',
-                text: 'Regroupez vos lieux dans des collections nommées, comme un voyage ou vos spots photo préférés : avec sections par jour, statistiques, tracé sur la carte et photos.'
+                text: 'Regroupez vos lieux dans des collections nommées, comme un voyage ou vos spots photo préférés : avec sections par jour, statistiques, une carte avec tous les arrêts et photos.'
             },
             {
                 title: 'Partager par lien',

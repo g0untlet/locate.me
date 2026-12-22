@@ -537,8 +537,8 @@ html.i18n-loading .app-container {
     align-items: center;
     padding: 3px 10px;
     border-radius: 999px;
-    background-color: var(--primary-tint);
-    color: var(--primary-dark);
+    background-color: var(--primary-dark);
+    color: var(--primary-tint);
     font-size: 0.72rem;
     font-weight: 700;
     letter-spacing: 0.2px;
@@ -2852,6 +2852,25 @@ html.i18n-loading .app-container {
     box-shadow: 0 1px 4px rgba(0, 0, 0, 0.25);
 }
 
+/* Current location dot on the History map: visually distinct from the
+   numbered saved pins (blue core, card ring and tinted halo). */
+.history-current-pin-wrapper {
+    background: transparent;
+    border: none;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+
+.history-current-pin {
+    width: 14px;
+    height: 14px;
+    border-radius: 50%;
+    background-color: var(--primary-dark);
+    border: 2px solid var(--card-bg);
+    box-shadow: 0 0 0 2px var(--card-bg), 0 0 0 5px var(--primary-tint);
+}
+
 [data-theme="dark"] .leaflet-popup-close-button:hover {
     color: var(--text-color);
 }
@@ -4141,8 +4160,8 @@ button.attribution-link.attribution-version:focus-visible {
     max-width: 100%;
     padding: 3px 9px;
     border-radius: 999px;
-    background-color: var(--primary-tint);
-    color: var(--primary-dark);
+    background-color: var(--primary-dark);
+    color: var(--primary-tint);
     line-height: 1.25;
     overflow-wrap: anywhere;
 }

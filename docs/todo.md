@@ -29,14 +29,27 @@ Work in this section takes precedence over widening the checklist.
   shipped with 0.6.0 — **collections** (`V13__create_collections.sql`:
   `collections` + `collection_positions`, CRUD, bulk add/remove, Collections
   bottom-nav page with counter, list cards, stats header, day-grouped timeline with local
-  save time, photos/moments and a timestamp-order Leaflet polyline) plus public
+  save time, photos/moments and numbered Leaflet markers) plus public
   read-only links (`share_links` `kind = 'collection'` live reference, preview
   dialog with live-link notice, copy/share/revoke/regenerate UI, public Qute
-  page with live stats header, timeline/Leaflet trace/token-scoped photos and
-  `no-store` caching, `share-photo` bucket). Remaining slice:
+  page with live stats header, journey timeline/Leaflet markers/token-scoped
+  photos and `no-store` caching, `share-photo` bucket). Remaining slice:
   - [ ] **R4c — community visibility (S)**: `visibility = 'community'` (new
     column on `collections`) shows the collection to all logged-in users; a
     per-user ACL is overkill for this trusted small user base.
+
+- [ ] **R5 — Collection Story Card (frontend-only, S–M)**: turn a collection
+  into a shareable keepsake image generated entirely on the device (Canvas, no
+  backend/schema change, no server upload). Entry from the collection Share
+  dialog ("Create story card") → preview modal with **Save image** and native
+  file share (`navigator.share`, download fallback). One polished 9:16 story
+  card to start: collection name/date range, key stats, minimal route outline
+  drawn from the coordinates (no map tiles), up to 3–4 photos, one or two
+  data-driven details (highest point, longest leg, a comment), and a subtle
+  locate.me footer (optional tiny short-link/QR bridge to the live collection).
+  Localized EN/DE/ES/FR, light/dark themes, DPR export. This is the emotional
+  payoff/USP: a deliberate static keepsake next to the live, revocable share
+  link — private by default, no social feed and no live tracking.
 
 ## Frontend
 

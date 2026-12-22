@@ -44,11 +44,13 @@ class CollectionsTest {
         Instant third = Instant.parse("2026-12-03T08:15:00Z");
 
         Collections.CollectionSummary summary = Collections.summarize(collection, List.of(
-                new Collections.Member(30L, third, true),
-                new Collections.Member(10L, first, false),
-                new Collections.Member(20L, second, true)));
+                new Collections.Member(30L, third, true, "Salzburg"),
+                new Collections.Member(10L, first, false, "München"),
+                new Collections.Member(20L, second, true, " münchen ")));
 
         assertThat(summary.stopCount()).isEqualTo(3);
+        assertThat(summary.cityCount()).isEqualTo(2);
+        assertThat(summary.toJSON().getJsonNumber("cityCount").intValue()).isEqualTo(2);
         assertThat(summary.positionIds()).containsExactly(10L, 20L, 30L);
         assertThat(summary.photoPositionIds()).containsExactly(20L, 30L);
         assertThat(summary.startedAt()).isEqualTo(first);
@@ -71,11 +73,31 @@ class CollectionsTest {
         Collections.CollectionSummary summary = Collections.summarize(collection, List.of());
 
         assertThat(summary.stopCount()).isZero();
+        assertThat(summary.cityCount()).isZero();
+        assertThat(summary.toJSON().getJsonNumber("cityCount").intValue()).isZero();
         assertThat(summary.positionIds()).isEmpty();
         assertThat(summary.photoPositionIds()).isEmpty();
         assertThat(summary.startedAt()).isNull();
         assertThat(summary.endedAt()).isNull();
         assertThat(summary.toJSON().containsKey("startedAt")).isFalse();
+    }
+
+
+    @Test
+    void summaryIgnoresBlankCities() {
+        Collection collection = new Collection()
+                .id(8L)
+                .userId("tusrcoll")
+                .name("Blank cities")
+                .createdAt(Instant.parse("2026-12-01T10:00:00Z"));
+        Instant first = Instant.parse("2026-12-01T10:00:00Z");
+        Instant second = Instant.parse("2026-12-02T11:30:00Z");
+
+        Collections.CollectionSummary summary = Collections.summarize(collection, List.of(
+                new Collections.Member(11L, first, false, null),
+                new Collections.Member(12L, second, false, "   ")));
+
+        assertThat(summary.cityCount()).isZero();
     }
 
     @Test

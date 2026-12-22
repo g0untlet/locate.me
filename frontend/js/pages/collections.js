@@ -406,9 +406,10 @@ function renderCollectionCard(summary, userId) {
                 </svg>
             </span>`;
     const stops = summary.stopCount || 0;
+    const cities = summary.cityCount || 0;
     const range = stops > 0 ? formatDateRange(summary.startedAt, summary.endedAt) : '';
     const stopsLine = stops > 0
-        ? t('collections.stops', { count: stops })
+        ? `${t('collections.stops', { count: stops })}, ${t('collections.citiesCount', { count: cities })}`
         : t('collections.emptyCollection');
     const rangeHtml = range
         ? `<span class="collection-card-meta collection-card-meta--date">${escapeHtml(range)}</span>`
@@ -531,9 +532,6 @@ function initCollectionMap(positions, container) {
     L.tileLayer(OSM_TILE_URL, { attribution: OSM_ATTRIBUTION, maxZoom: 19 }).addTo(map);
     collectionMap = map;
 
-    const lineColor = getComputedStyle(document.documentElement)
-        .getPropertyValue('--primary-dark').trim() || '#1a5f8c';
-
     positions.forEach((pos, index) => {
         const lat = Number(pos.latitude);
         const lon = Number(pos.longitude);
@@ -558,7 +556,6 @@ function initCollectionMap(positions, container) {
     });
 
     if (points.length > 1) {
-        L.polyline(points, { color: lineColor, weight: 3, opacity: 0.85 }).addTo(map);
         map.fitBounds(points, { padding: [24, 24] });
     } else {
         map.setView(points[0], 14);

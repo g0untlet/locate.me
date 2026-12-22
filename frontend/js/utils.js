@@ -388,7 +388,7 @@ export function getUvLevel(value) {
    Built only from data the position already stores (weather code, temperature,
    UV index, elevation) — no backend call, no AI. Fragments are comma-joined
    WITHOUT a sentence template or any verb, so the four languages cannot break
-   on grammar ("Klarer Himmel, 21 °C, UV hoch, 521 m über dem Meer").
+   on grammar ("Klarer Himmel, 21 °C, UV hoch, 521 m ü. NN").
    Missing fields are skipped instead of printed as null/"Unknown": legacy rows
    often carry a temperature but no UV index or elevation.
    ========================================================================== */

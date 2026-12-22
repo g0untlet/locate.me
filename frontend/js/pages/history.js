@@ -1,7 +1,7 @@
 import { apiGetPositionsWithMeta, apiDeletePosition, apiCreateShare, apiUploadPhoto, apiDeletePhoto, apiFetchPhoto } from '../api.js';
-import { setHistoryMapData, getCurrentHistoryView, getHistoryFilter, setHistoryFilter } from '../state.js';
+import { setHistoryMapData, setHistoryOrigin, getCurrentHistoryView, getHistoryFilter, setHistoryFilter } from '../state.js';
 import { t, getLocaleTag } from '../i18n.js';
-import { renderMapMarkers } from '../ui/map.js';
+import { renderMapMarkers, refreshHistoryCurrentLocation } from '../ui/map.js';
 import { updateHistoryBadge } from '../ui/badge.js';
 import { showToast } from '../ui/toast.js';
 import { compressPhoto, openPhotoViewer } from '../ui/photo.js';
@@ -319,6 +319,8 @@ function clearDirectionArrows() {
    the user walks away, all from the same local fix (no backend request). */
 function applyOrigin(latitude, longitude) {
     liveOrigin = { latitude, longitude };
+    setHistoryOrigin(liveOrigin);
+    refreshHistoryCurrentLocation();
 
     for (const record of directionArrows) {
         const bearing = bearingDegrees(latitude, longitude, record.latitude, record.longitude);
@@ -1297,6 +1299,7 @@ export function fetchAndRenderHistory(deps) {
         // The fix doubles as the reference point for the direction badge, so it
         // is kept alongside the request (null when the fetch runs without one).
         const origin = lat !== null && lon !== null ? { latitude: lat, longitude: lon } : null;
+        setHistoryOrigin(origin);
         apiGetPositionsWithMeta(activeUserId, lat, lon)
             .then(({ data, fromCache }) => {
                 setOfflineBanner(fromCache);

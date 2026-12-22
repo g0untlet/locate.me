@@ -1,4 +1,4 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 460 780" role="img" aria-label="locate.me collection — a named collection with stats, a map trace, day sections and photo thumbnails">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 460 780" role="img" aria-label="locate.me collection — a named collection with stats, a map with stops, day sections and photo thumbnails">
   <defs>
     <clipPath id="screen-clip">
       <rect x="80" y="40" width="300" height="700" rx="28"/>
@@ -35,7 +35,6 @@
     <path d="M96 270 L364 254" stroke="#ffffff" stroke-width="7"/>
     <path d="M140 170 V300" stroke="#ffffff" stroke-width="6"/>
     <path d="M280 170 V300" stroke="#ffffff" stroke-width="6"/>
-    <polyline points="132,262 196,230 246,248 318,206" fill="none" stroke="#1a5f8c" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
     <circle cx="132" cy="262" r="9" fill="#1a5f8c"/>
     <text x="132" y="265.5" font-size="9" font-weight="700" fill="#ffffff" text-anchor="middle" font-family="system-ui, sans-serif">1</text>
     <circle cx="196" cy="230" r="9" fill="#1a5f8c"/>
