@@ -516,6 +516,44 @@ html.i18n-loading .app-container {
 .history-list::-webkit-scrollbar { width: 4px; }
 .history-list::-webkit-scrollbar-thumb { background-color: var(--border-color); border-radius: 4px; }
 
+.history-month-group {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    width: 100%;
+    flex-shrink: 0;
+}
+
+.history-month-separator {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    width: 100%;
+    padding: 2px 2px 0;
+}
+
+.history-month-pill {
+    display: inline-flex;
+    align-items: center;
+    padding: 3px 10px;
+    border-radius: 999px;
+    background-color: var(--primary-tint);
+    color: var(--primary-dark);
+    font-size: 0.72rem;
+    font-weight: 700;
+    letter-spacing: 0.2px;
+    line-height: 1.25;
+    white-space: nowrap;
+}
+
+.history-month-separator::after {
+    content: '';
+    flex: 1;
+    height: 1px;
+    border-radius: 999px;
+    background-color: var(--border-color);
+}
+
 .log-card {
     background-color: var(--card-tile-bg);
     border: 1px solid var(--card-border);
