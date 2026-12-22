@@ -112,19 +112,13 @@ honours an expiry (`ShareLinks.isReadable` → 404 via `findPublic`, hidden in
 
 ## Ops / Cutover
 
-- [ ] **0.6.0 RC6 → PROD checklist**: the release candidate is prepared as frontend
-  `0.6.0_rc6` (backend `0.6.0`). Before PROD: remove `_rc6` from `APP_VERSION`
-  (`0.6.0`), bump `app.js?v=`/`style.css?v=` to `0.6.0_1` (mirror in `sw.js`),
-  set `frontend/js/release-notes.js` version to `0.6.0` (same content/date),
-  update the website `v0.6.0` release-notes cards in EN/DE/ES from the early R1
-  text to the full 0.6.0 notes, and bump the six website footer dates again.
 - [ ] Migration push: the remaining ACTIVE legacy accounts claim through the
-  0.5.0 frontend (notes → claim); watch `GET /api/users` until no ACTIVE
+  0.6.0 frontend (notes → claim); watch `GET /api/users` until no ACTIVE
   account shows `hasPassword: false` and follow the Gotify claim messages. Then
   set `AUTH_LEGACY_USERID_AUTH=false`; afterwards `AUTH_CLAIM_ENABLED=false`
   again (nothing is left to claim).
 - [ ] Enable the World Map on PROD when ready: `WORLD_MAP_ENABLED=true` and
-  restart; the 0.5.0 frontend then shows the World page. Decide at that point
+  restart; the 0.6.0 frontend then shows the World map in Settings. Decide at that point
   whether to announce it in the app/website release notes (currently
   deliberately omitted).
 - [ ] Decide Swagger UI exposure in PROD
