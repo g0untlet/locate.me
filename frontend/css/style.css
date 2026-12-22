@@ -329,7 +329,8 @@ html.i18n-loading .app-container {
     background-color: var(--card-bg);
 }
 
-#language-select {
+#language-select,
+#theme-select {
     appearance: none;
     -webkit-appearance: none;
     padding-right: 36px;
@@ -1061,56 +1062,6 @@ html.i18n-loading .app-container {
 .settings-status { font-size: 0.85rem; text-align: center; font-weight: 500; min-height: 18px; }
 .settings-status--ok { color: var(--success-color); }
 .settings-status--error { color: var(--demo-color); }
-
-/* ==========================================================================
-   Dark Mode Toggle Switch (Settings Page)
-   ========================================================================== */
-.toggle-row {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    padding: 4px 0;
-}
-
-.toggle-label {
-    font-size: 0.95rem;
-    color: var(--text-color);
-    font-weight: 500;
-}
-
-.toggle-switch {
-    position: relative;
-    width: 44px;
-    height: 26px;
-    background-color: var(--border-color);
-    border: none;
-    border-radius: 13px;
-    cursor: pointer;
-    transition: background-color 0.2s ease;
-    padding: 0;
-    flex-shrink: 0;
-}
-
-.toggle-switch[aria-checked="true"] {
-    background-color: var(--primary-color);
-}
-
-.toggle-knob {
-    position: absolute;
-    top: 3px;
-    left: 3px;
-    width: 20px;
-    height: 20px;
-    background-color: #ffffff;
-    border-radius: 50%;
-    transition: transform 0.2s ease;
-    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.2);
-    pointer-events: none;
-}
-
-.toggle-switch[aria-checked="true"] .toggle-knob {
-    transform: translateX(18px);
-}
 
 /* ==========================================================================
    Bottom Navigation Bar – a floating, rounded dock with a content-hugging
@@ -3688,6 +3639,7 @@ button.attribution-link.attribution-version:focus-visible {
     background: transparent;
     max-width: 100vw;
     max-height: 100vh;
+    margin: auto;
     overflow: hidden;
 }
 
@@ -3856,7 +3808,7 @@ button.attribution-link.attribution-version:focus-visible {
     display: flex;
     align-items: center;
     gap: 12px;
-    padding: 12px 6px 12px 14px;
+    padding: 12px 14px;
     background: none;
     border: none;
     color: inherit;
@@ -3926,14 +3878,6 @@ button.attribution-link.attribution-version:focus-visible {
     color: var(--text-muted);
     line-height: 1.35;
     word-break: break-word;
-}
-
-.collection-card-actions {
-    display: flex;
-    align-items: center;
-    gap: 2px;
-    padding-right: 8px;
-    flex-shrink: 0;
 }
 
 .collection-icon-btn,
@@ -4249,6 +4193,13 @@ button.attribution-link.attribution-version:focus-visible {
     white-space: nowrap;
 }
 
+.collection-dialog-message {
+    margin: 0;
+    font-size: 0.82rem;
+    line-height: 1.45;
+    color: var(--text-color);
+}
+
 .collection-name-input { width: 100%; }
 
 .collection-dialog-error {
@@ -4288,6 +4239,16 @@ button.attribution-link.attribution-version:focus-visible {
 }
 
 .collection-dialog-submit:hover { background-color: var(--primary-hover); }
+
+.collection-dialog-submit--danger {
+    background-color: var(--danger-color);
+    color: var(--bg-color);
+}
+
+.collection-dialog-submit--danger:hover {
+    background-color: var(--danger-color);
+    opacity: 0.9;
+}
 
 .collection-dialog-submit:disabled {
     background-color: var(--border-color);

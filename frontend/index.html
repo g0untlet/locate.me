@@ -10,10 +10,15 @@
     <meta name="apple-mobile-web-app-title" content="locate.me">
     <title>locate.me</title>
     <script>
-        const APP_VERSION = '0.6.0_rc5';
-        const APP_BUILD   = '20261221_8';
+        const APP_VERSION = '0.6.0_rc6';
+        const APP_BUILD   = '20261222_2';
         document.documentElement.dataset.appVersion = APP_VERSION;
-        document.documentElement.dataset.theme = localStorage.getItem('theme') || 'light';
+        const storedTheme = localStorage.getItem('theme');
+        const systemDark = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
+        document.documentElement.dataset.theme =
+            storedTheme === 'light' || storedTheme === 'dark'
+                ? storedTheme
+                : (systemDark ? 'dark' : 'light');
         document.documentElement.lang = localStorage.getItem('lang') || 'en';
         document.documentElement.classList.add('i18n-loading');
         setTimeout(() => document.documentElement.classList.remove('i18n-loading'), 4000);
@@ -33,7 +38,7 @@
             window.dispatchEvent(new Event('locateme:installed'));
         });
     </script>
-    <link rel="stylesheet" href="css/style.css?v=0.6.0_rc5_2">
+    <link rel="stylesheet" href="css/style.css?v=0.6.0_rc6_2">
 
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css" integrity="sha512-h9FcoyWjHcOcmEVkxOfTLnmZFWIH0iZhZT1H2TbOq55xssQGEJHEaIm+PgoUaZbRvQTNTluNOEfb1ZRy6D3BOw==" crossorigin="anonymous" referrerpolicy="no-referrer">
     <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js" integrity="sha512-puJW3E/qXDqYp9IfhAI54BJEaWIfloJ7JWs7OeD5i6ruC9JZL1gERT1wjtwXFlh7CjE7ZJ+/vcRZRkIYIb6p4g==" crossorigin="anonymous" referrerpolicy="no-referrer"></script>
@@ -43,7 +48,7 @@
     <link rel="apple-touch-icon" href="icons/icon_192.png">
 </head>
 <body>
-    <script type="module" src="app.js?v=0.6.0_rc5_1"></script>
+    <script type="module" src="app.js?v=0.6.0_rc6_1"></script>
 
     <div class="app-container">
         <header class="app-header">
@@ -472,13 +477,12 @@
             <div class="settings-card">
                 <h2 class="settings-title" data-i18n="settings.title">Application Settings</h2>
                 <div class="form-group">
-                    <label class="label" data-i18n="label.appearance">APPEARANCE</label>
-                    <div class="toggle-row">
-                        <span class="toggle-label" data-i18n="settings.darkMode">Dark Mode</span>
-                        <button id="dark-mode-toggle" class="toggle-switch" role="switch" aria-checked="false" aria-label="Toggle dark mode" data-i18n-aria-label="settings.toggleDarkMode">
-                            <span class="toggle-knob"></span>
-                        </button>
-                    </div>
+                    <label for="theme-select" class="label" data-i18n="label.appearance">APPEARANCE</label>
+                    <select id="theme-select" class="settings-input">
+                        <option value="system" data-i18n="settings.themeSystem">Device default</option>
+                        <option value="light" data-i18n="settings.themeLight">Light</option>
+                        <option value="dark" data-i18n="settings.themeDark">Dark</option>
+                    </select>
                 </div>
 
                 <div class="form-group">
@@ -513,8 +517,11 @@
                 <div class="form-group">
                     <label class="label" data-i18n="label.account">ACCOUNT</label>
                     <div id="settings-account-status" class="account-status account-status--signed-out" role="status" aria-live="polite">
-                        <svg class="account-status-icon account-status-icon--in" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                            <polyline points="20 6 9 17 4 12"></polyline>
+                        <svg class="account-status-icon account-status-icon--in" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                            <rect x="4" y="11" width="16" height="10" rx="2"></rect>
+                            <path d="M8 11V7a4 4 0 0 1 8 0v4"></path>
+                            <circle cx="12" cy="16" r="1.4"></circle>
+                            <line x1="12" y1="17.4" x2="12" y2="18.5"></line>
                         </svg>
                         <svg class="account-status-icon account-status-icon--out" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                             <circle cx="12" cy="12" r="10"></circle>
@@ -543,7 +550,7 @@
                        title="Open Arcade"
                        data-i18n-title="settings.openArcade"
                        data-i18n="settings.openArcade">Open Arcade</a>
-                    <small class="help-text" data-i18n="settings.arcadeHelp">Small games for a break: Breakout and Backgammon.</small>
+                    <small class="help-text" data-i18n="settings.arcadeHelp">Small games for a break.</small>
                 </div>
 
                 <div id="settings-status" class="settings-status" aria-live="polite"></div>

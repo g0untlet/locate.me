@@ -112,8 +112,8 @@ honours an expiry (`ShareLinks.isReadable` → 404 via `findPublic`, hidden in
 
 ## Ops / Cutover
 
-- [ ] **0.6.0 RC5 → PROD checklist**: the release candidate is prepared as frontend
-  `0.6.0_rc5` (backend `0.6.0`). Before PROD: remove `_rc5` from `APP_VERSION`
+- [ ] **0.6.0 RC6 → PROD checklist**: the release candidate is prepared as frontend
+  `0.6.0_rc6` (backend `0.6.0`). Before PROD: remove `_rc6` from `APP_VERSION`
   (`0.6.0`), bump `app.js?v=`/`style.css?v=` to `0.6.0_1` (mirror in `sw.js`),
   set `frontend/js/release-notes.js` version to `0.6.0` (same content/date),
   update the website `v0.6.0` release-notes cards in EN/DE/ES from the early R1

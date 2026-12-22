@@ -10,8 +10,8 @@
    ========================================================================== */
 
 export const RELEASE_NOTES = {
-    version: '0.6.0_rc5',
-    date: '2026-12-21',
+    version: '0.6.0_rc6',
+    date: '2026-12-22',
     en: {
         tagline: 'Your places, now in collections — ready to share.',
         items: [
