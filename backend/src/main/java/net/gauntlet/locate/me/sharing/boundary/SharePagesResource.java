@@ -44,9 +44,9 @@ import net.gauntlet.locate.me.sharing.entity.ShareLink;
  * crawlable by link-preview fetchers, which ignore robots rules.
  *
  * <p>Place shares render the frozen place snapshot; collection shares render the
- * owner's live collection (name, stats, stops and photos) with day sections,
- * token-scoped photos and a Leaflet trace from DOM data attributes (never from
- * user data injected into script). Collection pages/photos answer
+ * owner's live collection (name, stats, stops and photos) with a journey
+ * timeline, day sections, token-scoped photos and Leaflet markers from DOM data
+ * attributes (never from user data injected into script). Collection pages/photos answer
  * {@code Cache-Control: no-store} so edits and revocation are reflected
  * immediately. Neither route logs the token.
  */
@@ -297,6 +297,8 @@ public class SharePagesResource {
                 .data("labelCities", labels.cities())
                 .data("labelCountries", labels.countries())
                 .data("labelHighest", labels.highest())
+                .data("labelStart", labels.timelineStart())
+                .data("labelEnd", labels.timelineEnd())
                 .render();
 
         return pageResponse(html, language, "no-store");

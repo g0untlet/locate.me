@@ -1,7 +1,7 @@
 import { apiGetPositionsWithMeta, apiDeletePosition, apiCreateShare, apiUploadPhoto, apiDeletePhoto, apiFetchPhoto } from '../api.js';
-import { setHistoryMapData, getCurrentHistoryView, getHistoryFilter, setHistoryFilter } from '../state.js';
-import { t } from '../i18n.js';
-import { renderMapMarkers } from '../ui/map.js';
+import { setHistoryMapData, setHistoryOrigin, getCurrentHistoryView, getHistoryFilter, setHistoryFilter } from '../state.js';
+import { t, getLocaleTag } from '../i18n.js';
+import { renderMapMarkers, refreshHistoryCurrentLocation } from '../ui/map.js';
 import { updateHistoryBadge } from '../ui/badge.js';
 import { showToast } from '../ui/toast.js';
 import { compressPhoto, openPhotoViewer } from '../ui/photo.js';
@@ -319,6 +319,8 @@ function clearDirectionArrows() {
    the user walks away, all from the same local fix (no backend request). */
 function applyOrigin(latitude, longitude) {
     liveOrigin = { latitude, longitude };
+    setHistoryOrigin(liveOrigin);
+    refreshHistoryCurrentLocation();
 
     for (const record of directionArrows) {
         const bearing = bearingDegrees(latitude, longitude, record.latitude, record.longitude);
@@ -781,7 +783,11 @@ function buildHistoryCard(pos, index, activeUserId, listContainer, deps) {
             .then(() => {
                 card.classList.add('card-leave-animate');
                 card.addEventListener('animationend', () => {
+                    const monthGroup = card.closest('.history-month-group');
                     card.remove();
+                    if (monthGroup && !monthGroup.querySelector('.log-card')) {
+                        monthGroup.remove();
+                    }
                     const remainingCards = listContainer.querySelectorAll('.log-card');
                     remainingCards.forEach((remainingCard, i) => {
                         const idSpan = remainingCard.querySelector('.log-card-id');
@@ -796,16 +802,16 @@ function buildHistoryCard(pos, index, activeUserId, listContainer, deps) {
                         [...remainingCards].map(remainingCard => remainingCard._pos));
                     renderHistoryTagChips(remainingTags);
 
-                    const activeTag = getHistoryFilter().tag;
-                    if (activeTag && !remainingTags.some(tag => tag.toLowerCase() === activeTag.toLowerCase())) {
-                        resetSearchBar();
-                        if (remainingCards.length > 0) {
-                            applyFilter({ tag: '', text: '' });
-                        }
-                    }
-
                     if (remainingCards.length === 0) {
                         listContainer.innerHTML = `<div style="text-align:center; width:100%; color:var(--text-muted); font-size:0.9rem; padding:20px 0;">${t('history.noLocations', { userId: activeUserId })}</div>`;
+                    } else {
+                        const activeTag = getHistoryFilter().tag;
+                        if (activeTag && !remainingTags.some(tag => tag.toLowerCase() === activeTag.toLowerCase())) {
+                            resetSearchBar();
+                            applyFilter({ tag: '', text: '' });
+                        } else {
+                            applyFilter(getHistoryFilter());
+                        }
                     }
                 });
                 checkBackendStatus();
@@ -945,6 +951,53 @@ export function showHistorySkeleton() {
 }
 
 /* ==========================================================================
+   Month grouping for the History list
+   Uses the same local save date as the card header (savedLocalTime first,
+   timestamp fallback for legacy rows) so a card always lands in the month it
+   visibly belongs to. Labels use Intl in the active app language.
+   ========================================================================== */
+function historyMonthInfo(pos) {
+    if (pos && typeof pos.savedLocalTime === 'string') {
+        const match = pos.savedLocalTime.match(/^(\d{4})-(\d{2})-(\d{2})/);
+        if (match) {
+            const localDate = new Date(Number(match[1]), Number(match[2]) - 1, Number(match[3]));
+            if (!isNaN(localDate.getTime())) {
+                return { key: `${match[1]}-${match[2]}`, date: localDate };
+            }
+        }
+    }
+    const date = pos && pos.timestamp ? new Date(pos.timestamp) : null;
+    if (!date || isNaN(date.getTime())) return { key: 'unknown', date: null };
+    const year = date.getFullYear();
+    const month = String(date.getMonth() + 1).padStart(2, '0');
+    return { key: `${year}-${month}`, date };
+}
+
+function historyMonthLabel(monthInfo) {
+    if (!monthInfo || !monthInfo.date) return t('date.unknown');
+    const locale = getLocaleTag();
+    const label = monthInfo.date.toLocaleDateString(locale, { month: 'long', year: 'numeric' });
+    return label.charAt(0).toLocaleUpperCase(locale) + label.slice(1);
+}
+
+function createHistoryMonthGroup(monthInfo) {
+    const group = document.createElement('section');
+    group.className = 'history-month-group';
+    group.dataset.monthKey = monthInfo.key;
+
+    const separator = document.createElement('div');
+    separator.className = 'history-month-separator';
+
+    const pill = document.createElement('span');
+    pill.className = 'history-month-pill';
+    pill.textContent = historyMonthLabel(monthInfo);
+
+    separator.appendChild(pill);
+    group.appendChild(separator);
+    return group;
+}
+
+/* ==========================================================================
    Search / Filter
    Kombiniert einen Tag (exakte Single-Select-Chips wie im Locate-Save-Screen)
    mit einem Textterm über Adresse/Kommentar:
@@ -960,6 +1013,12 @@ function applyFilter(filter) {
         const matches = posMatchesFilter(card._pos, filter);
         card.classList.toggle('hidden', !matches);
         if (matches) visibleCount++;
+    });
+
+    document.querySelectorAll('#history-list .history-month-group').forEach(group => {
+        const hasVisible = [...group.querySelectorAll('.log-card')]
+            .some(card => !card.classList.contains('hidden'));
+        group.classList.toggle('hidden', !hasVisible);
     });
 
     const noResult = document.getElementById('history-no-results');
@@ -1240,6 +1299,7 @@ export function fetchAndRenderHistory(deps) {
         // The fix doubles as the reference point for the direction badge, so it
         // is kept alongside the request (null when the fetch runs without one).
         const origin = lat !== null && lon !== null ? { latitude: lat, longitude: lon } : null;
+        setHistoryOrigin(origin);
         apiGetPositionsWithMeta(activeUserId, lat, lon)
             .then(({ data, fromCache }) => {
                 setOfflineBanner(fromCache);
@@ -1268,11 +1328,19 @@ export function fetchAndRenderHistory(deps) {
                     renderMapMarkers();
                 }
 
+                let currentMonthGroup = null;
+                let currentMonthKey = null;
                 data.forEach((pos, index) => {
                     try {
                         if (!pos || pos.id === undefined) return;
                         const card = buildHistoryCard(pos, index, activeUserId, listContainer, { checkBackendStatus, origin });
-                        listContainer.appendChild(card);
+                        const monthInfo = historyMonthInfo(pos);
+                        if (!currentMonthGroup || monthInfo.key !== currentMonthKey) {
+                            currentMonthGroup = createHistoryMonthGroup(monthInfo);
+                            currentMonthKey = monthInfo.key;
+                            listContainer.appendChild(currentMonthGroup);
+                        }
+                        currentMonthGroup.appendChild(card);
                     } catch (itemError) {
                         console.error("Skipped rendering corrupted log item:", pos, itemError);
                     }

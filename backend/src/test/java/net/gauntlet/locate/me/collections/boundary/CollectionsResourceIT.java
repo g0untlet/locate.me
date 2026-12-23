@@ -57,6 +57,7 @@ class CollectionsResourceIT extends AuthTestBase {
                 .then().statusCode(201)
                 .body("name", is("Hawaii"))
                 .body("stopCount", is(0))
+                .body("cityCount", is(0))
                 .body("positionIds", empty())
                 .body("photoPositionIds", empty())
                 .body("startedAt", nullValue())
@@ -74,6 +75,7 @@ class CollectionsResourceIT extends AuthTestBase {
                 .body("[0].id", is((int) id))
                 .body("[0].name", is("Hawaii"))
                 .body("[0].stopCount", is(2))
+                .body("[0].cityCount", is(1))
                 .body("[0].positionIds", contains((int) first, (int) second))
                 .body("[0].startedAt", is("2026-12-10T09:00:00Z"))
                 .body("[0].endedAt", is("2026-12-11T18:30:00Z"));

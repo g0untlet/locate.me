@@ -36,7 +36,9 @@ export function initSettingsPage({ onSave, getActiveUserId, onOpenAccount }) {
         accountStatus.classList.toggle('account-status--signed-in', signedIn);
         accountStatus.classList.toggle('account-status--signed-out', !signedIn);
         if (signedIn) {
-            const label = getProfileName() || session.userId || getActiveUserId();
+            const userId = session.userId || getActiveUserId();
+            const nickname = getProfileName();
+            const label = nickname ? `${userId} (${nickname})` : userId;
             accountStatusTitle.textContent = t('settings.accountStatusSignedInAs', { name: label });
             accountStatusDetail.textContent = t('settings.accountStatusSignedInHelp');
             if (accountHelp) accountHelp.classList.add('hidden');
@@ -69,16 +71,55 @@ export function initSettingsPage({ onSave, getActiveUserId, onOpenAccount }) {
         if (document.visibilityState === 'visible') renderAccountStatus();
     });
 
-    // --- Dark-Mode-Toggle --- 
-    const darkToggle = document.getElementById('dark-mode-toggle'); 
-    darkToggle.setAttribute('aria-checked', document.documentElement.dataset.theme === 'dark');
+    // --- Appearance: device default, light or dark override ---
+    const THEME_MEDIA_QUERY = '(prefers-color-scheme: dark)';
+    const themeSelect = document.getElementById('theme-select');
 
-    darkToggle.addEventListener('click', () => {
-        const next = document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark';
-        document.documentElement.dataset.theme = next;
-        localStorage.setItem('theme', next);
-        darkToggle.setAttribute('aria-checked', next === 'dark');
-    });
+    function readThemePreference() {
+        try {
+            const stored = localStorage.getItem('theme');
+            return stored === 'light' || stored === 'dark' ? stored : 'system';
+        } catch (e) {
+            return 'system';
+        }
+    }
+
+    function applyThemePreference(preference) {
+        const prefersDark = typeof window.matchMedia === 'function'
+            && window.matchMedia(THEME_MEDIA_QUERY).matches;
+        document.documentElement.dataset.theme = preference === 'system'
+            ? (prefersDark ? 'dark' : 'light')
+            : preference;
+    }
+
+    if (themeSelect) {
+        themeSelect.value = readThemePreference();
+        themeSelect.addEventListener('change', () => {
+            const value = themeSelect.value === 'light' || themeSelect.value === 'dark'
+                ? themeSelect.value
+                : 'system';
+            try {
+                if (value === 'system') localStorage.removeItem('theme');
+                else localStorage.setItem('theme', value);
+            } catch (e) {
+                /* storage unavailable – the appearance still applies for this session */
+            }
+            applyThemePreference(value);
+        });
+    }
+
+    if (typeof window.matchMedia === 'function') {
+        const themeMedia = window.matchMedia(THEME_MEDIA_QUERY);
+        const onSystemThemeChange = () => {
+            if (readThemePreference() !== 'system') return;
+            applyThemePreference('system');
+        };
+        if (typeof themeMedia.addEventListener === 'function') {
+            themeMedia.addEventListener('change', onSystemThemeChange);
+        } else if (typeof themeMedia.addListener === 'function') {
+            themeMedia.addListener(onSystemThemeChange);
+        }
+    }
 
     // --- Language selector: aktuelle Sprache setzen, Wechsel persistiert + reload ---
     const languageSelect = document.getElementById('language-select');

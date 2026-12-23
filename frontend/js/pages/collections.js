@@ -25,6 +25,7 @@ import {
     formatDistanceKm,
     formatElevation,
     distanceMeters,
+    APPROX_DISTANCE_KM,
     shareLocation,
     showCopied
 } from '../utils.js';
@@ -201,6 +202,27 @@ function sortedPositions(positions) {
     });
 }
 
+function distanceBetweenPositions(fromPos, toPos) {
+    const values = [fromPos && fromPos.latitude, fromPos && fromPos.longitude,
+        toPos && toPos.latitude, toPos && toPos.longitude]
+        .map(value => (value === null || value === undefined || value === '') ? NaN : Number(value));
+    if (!values.every(Number.isFinite)) return NaN;
+    return distanceMeters(values[0], values[1], values[2], values[3]);
+}
+
+/* Format a single leg's straight-line distance in meters with proper rounding:
+   below 1 km → whole meters (1000 m promotes to 1.0 km), 1–300 km → one
+   decimal (299.96 promotes to ~300 km), from 300 km → rounded with a tilde. */
+function formatLegDistance(meters) {
+    if (!Number.isFinite(meters) || meters < 0) return '';
+    const roundedMeters = Math.round(meters);
+    if (roundedMeters < 1000) return `${roundedMeters} m`;
+    const km = meters / 1000;
+    const oneDecimal = Math.round(km * 10) / 10;
+    if (oneDecimal < APPROX_DISTANCE_KM) return `${oneDecimal.toFixed(1)} km`;
+    return `~${Math.round(km)} km`;
+}
+
 function computeStats(positions) {
     const dayKeys = new Set();
     const cities = new Set();
@@ -221,9 +243,7 @@ function computeStats(positions) {
             maxElevation = maxElevation === null ? elevation : Math.max(maxElevation, elevation);
         }
         if (previous) {
-            const distance = distanceMeters(
-                Number(previous.latitude), Number(previous.longitude),
-                Number(pos.latitude), Number(pos.longitude));
+            const distance = distanceBetweenPositions(previous, pos);
             if (!isNaN(distance)) totalMeters += distance;
         }
         previous = pos;
@@ -320,6 +340,56 @@ function openNameDialog({ title, initialValue = '', submitLabel }) {
 }
 
 /* --------------------------------------------------------------------------
+   Simple confirmation dialog (native <dialog>, resolves true on confirm).
+   Replaces window.confirm for destructive collection actions so the prompt
+   matches the rest of the app.
+   -------------------------------------------------------------------------- */
+function openConfirmDialog({ title, message, confirmLabel }) {
+    return new Promise(resolve => {
+        const dialog = document.createElement('dialog');
+        dialog.className = 'collection-dialog collection-confirm-dialog';
+        dialog.innerHTML = `
+            <div class="collection-dialog-card">
+                <h2 class="collection-dialog-title">${escapeHtml(title)}</h2>
+                <p class="collection-dialog-message">${escapeHtml(message)}</p>
+                <div class="collection-dialog-actions">
+                    <button type="button" class="collection-dialog-cancel">${escapeHtml(t('collections.cancel'))}</button>
+                    <button type="button" class="collection-dialog-submit collection-dialog-submit--danger">${escapeHtml(confirmLabel)}</button>
+                </div>
+            </div>`;
+
+        let settled = false;
+        const finish = (value) => {
+            if (settled) return;
+            settled = true;
+            resolve(value);
+            dialog.close();
+        };
+
+        dialog.querySelector('.collection-dialog-cancel').addEventListener('click', () => finish(false));
+        dialog.querySelector('.collection-dialog-submit--danger').addEventListener('click', () => finish(true));
+        dialog.addEventListener('click', (e) => {
+            if (e.target === dialog) finish(false);
+        });
+        dialog.addEventListener('cancel', (e) => {
+            e.preventDefault();
+            finish(false);
+        });
+        dialog.addEventListener('close', () => {
+            if (!settled) {
+                settled = true;
+                resolve(false);
+            }
+            dialog.remove();
+        });
+        document.body.appendChild(dialog);
+        if (typeof dialog.showModal === 'function') dialog.showModal();
+        else dialog.setAttribute('open', '');
+        dialog.querySelector('.collection-dialog-cancel').focus();
+    });
+}
+
+/* --------------------------------------------------------------------------
    List view
    -------------------------------------------------------------------------- */
 function renderCollectionCard(summary, userId) {
@@ -336,14 +406,14 @@ function renderCollectionCard(summary, userId) {
                 </svg>
             </span>`;
     const stops = summary.stopCount || 0;
-    const metaParts = [];
-    if (stops > 0) {
-        metaParts.push(t('collections.stops', { count: stops }));
-        const range = formatDateRange(summary.startedAt, summary.endedAt);
-        if (range) metaParts.push(range);
-    } else {
-        metaParts.push(t('collections.emptyCollection'));
-    }
+    const cities = summary.cityCount || 0;
+    const range = stops > 0 ? formatDateRange(summary.startedAt, summary.endedAt) : '';
+    const stopsLine = stops > 0
+        ? `${t('collections.stops', { count: stops })}, ${t('collections.citiesCount', { count: cities })}`
+        : t('collections.emptyCollection');
+    const rangeHtml = range
+        ? `<span class="collection-card-meta collection-card-meta--date">${escapeHtml(range)}</span>`
+        : '';
 
     const card = document.createElement('article');
     card.className = 'collection-card';
@@ -353,54 +423,13 @@ function renderCollectionCard(summary, userId) {
             ${coverHtml}
             <span class="collection-card-info">
                 <span class="collection-card-name">${escapeHtml(summary.name)}</span>
-                <span class="collection-card-meta">${escapeHtml(metaParts.join(' · '))}</span>
+                <span class="collection-card-meta">${escapeHtml(stopsLine)}</span>
+                ${rangeHtml}
             </span>
-        </button>
-        <div class="collection-card-actions">
-            <button type="button" class="collection-icon-btn btn-rename-collection"
-                    aria-label="${escapeHtml(t('collections.rename'))}" title="${escapeHtml(t('collections.rename'))}">
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                    <path d="M12 20h9"></path>
-                    <path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4z"></path>
-                </svg>
-            </button>
-            <button type="button" class="collection-icon-btn collection-icon-btn--danger btn-delete-collection"
-                    aria-label="${escapeHtml(t('collections.delete'))}" title="${escapeHtml(t('collections.delete'))}">
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                    <polyline points="3 6 5 6 21 6"></polyline>
-                    <path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path>
-                </svg>
-            </button>
-        </div>`;
+        </button>`;
 
     card.querySelector('.collection-card-open').addEventListener('click', () => {
         loadCollectionDetail(userId, summary.id);
-    });
-    card.querySelector('.btn-rename-collection').addEventListener('click', (e) => {
-        e.stopPropagation();
-        openNameDialog({
-            title: t('collections.dialogTitleRename'),
-            initialValue: summary.name,
-            submitLabel: t('collections.rename')
-        }).then(name => {
-            if (!name) return;
-            apiRenameCollection(userId, summary.id, name)
-                .then(() => loadCollections())
-                .catch(err => {
-                    console.warn('Could not rename collection:', err);
-                    showToast(t('collections.actionFailed'), 'offline');
-                });
-        });
-    });
-    card.querySelector('.btn-delete-collection').addEventListener('click', (e) => {
-        e.stopPropagation();
-        if (!window.confirm(t('collections.confirmDelete', { name: summary.name }))) return;
-        apiDeleteCollection(userId, summary.id)
-            .then(() => loadCollections())
-            .catch(err => {
-                console.warn('Could not delete collection:', err);
-                showToast(t('collections.actionFailed'), 'offline');
-            });
     });
 
     return card;
@@ -503,9 +532,6 @@ function initCollectionMap(positions, container) {
     L.tileLayer(OSM_TILE_URL, { attribution: OSM_ATTRIBUTION, maxZoom: 19 }).addTo(map);
     collectionMap = map;
 
-    const lineColor = getComputedStyle(document.documentElement)
-        .getPropertyValue('--primary-dark').trim() || '#1a5f8c';
-
     positions.forEach((pos, index) => {
         const lat = Number(pos.latitude);
         const lon = Number(pos.longitude);
@@ -530,7 +556,6 @@ function initCollectionMap(positions, container) {
     });
 
     if (points.length > 1) {
-        L.polyline(points, { color: lineColor, weight: 3, opacity: 0.85 }).addTo(map);
         map.fitBounds(points, { padding: [24, 24] });
     } else {
         map.setView(points[0], 14);
@@ -568,28 +593,30 @@ function renderStopHtml(pos, index) {
 
     return `
         <article class="collection-stop" data-position-id="${pos.id}">
-            <div class="collection-stop-main">
-                <div class="collection-stop-head">
-                    <span class="collection-stop-index">#${index + 1}</span>
-                    <span class="collection-stop-time">${escapeHtml(stopTimeLabel(pos))}</span>
-                    ${tagHtml}
-                    <button type="button" class="collection-stop-remove btn-remove-stop"
-                            aria-label="${escapeHtml(t('collections.removeStop'))}"
-                            title="${escapeHtml(t('collections.removeStop'))}">
-                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                            <line x1="18" y1="6" x2="6" y2="18"></line>
-                            <line x1="6" y1="6" x2="18" y2="18"></line>
-                        </svg>
-                    </button>
+            <span class="collection-stop-node" aria-hidden="true">${index + 1}</span>
+            <div class="collection-stop-card">
+                <div class="collection-stop-main">
+                    <div class="collection-stop-head">
+                        <span class="collection-stop-time">${escapeHtml(stopTimeLabel(pos))}</span>
+                        ${tagHtml}
+                        <button type="button" class="collection-stop-remove btn-remove-stop"
+                                aria-label="${escapeHtml(t('collections.removeStop'))}"
+                                title="${escapeHtml(t('collections.removeStop'))}">
+                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                <line x1="18" y1="6" x2="6" y2="18"></line>
+                                <line x1="6" y1="6" x2="18" y2="18"></line>
+                            </svg>
+                        </button>
+                    </div>
+                    <div class="collection-stop-address address-container" title="${escapeHtml(fullAddress)}">
+                        ${getLocationIconSvg(pos.osmCategory, pos.osmType)}
+                        <span>${escapeHtml(shortAddress)}</span>
+                    </div>
+                    ${momentHtml}
+                    ${commentHtml}
                 </div>
-                <div class="collection-stop-address address-container" title="${escapeHtml(fullAddress)}">
-                    ${getLocationIconSvg(pos.osmCategory, pos.osmType)}
-                    <span>${escapeHtml(shortAddress)}</span>
-                </div>
-                ${momentHtml}
-                ${commentHtml}
+                ${photoHtml}
             </div>
-            ${photoHtml}
         </article>`;
 }
 
@@ -627,13 +654,45 @@ function renderDetail(detail, userId) {
 
     const daysHtml = positions.length === 0
         ? `<div class="collection-empty collection-empty--detail">${escapeHtml(t('collections.emptyDetail'))}</div>`
-        : [...dayGroups.entries()].map(([dayKey, entries]) => `
-            <section class="collection-day">
-                <h3 class="collection-day-title">${escapeHtml(formatDayLabel(dayKey))}</h3>
-                <div class="collection-day-stops">
-                    ${entries.map(({ pos, index }) => renderStopHtml(pos, index)).join('')}
-                </div>
-            </section>`).join('');
+        : `<div class="collection-timeline">
+            <div class="collection-timeline-cap collection-timeline-cap--start">
+                <span class="collection-timeline-cap-node" aria-hidden="true">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                        <path d="M5 21V4"></path>
+                        <path d="M5 4h11l-2 4 2 4H5"></path>
+                    </svg>
+                </span>
+                <span class="collection-timeline-cap-label">${escapeHtml(t('collections.timelineStart'))}</span>
+            </div>
+            ${[...dayGroups.entries()].map(([dayKey, entries]) => `
+                <section class="collection-day">
+                    <h3 class="collection-day-title">
+                        <span class="collection-day-node" aria-hidden="true"></span>
+                        <span class="collection-day-label">${escapeHtml(formatDayLabel(dayKey))}</span>
+                    </h3>
+                    <div class="collection-day-stops">
+                        ${entries.map(({ pos, index }) => {
+                            const nextPos = positions[index + 1];
+                            const legLabel = nextPos
+                                ? formatLegDistance(distanceBetweenPositions(pos, nextPos))
+                                : '';
+                            return `${renderStopHtml(pos, index)}${legLabel ? `
+                                <div class="collection-leg">
+                                    <span class="collection-leg-pill" title="${escapeHtml(t('collections.distance'))}: ${escapeHtml(legLabel)}">${escapeHtml(legLabel)}</span>
+                                </div>` : ''}`;
+                        }).join('')}
+                    </div>
+                </section>`).join('')}
+            <div class="collection-timeline-cap collection-timeline-cap--end">
+                <span class="collection-timeline-cap-node" aria-hidden="true">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                        <path d="M20 10c0 5-8 11-8 11S4 15 4 10a8 8 0 1 1 16 0z"></path>
+                        <path d="M9 10l2 2 4-4"></path>
+                    </svg>
+                </span>
+                <span class="collection-timeline-cap-label">${escapeHtml(t('collections.timelineEnd'))}</span>
+            </div>
+        </div>`;
 
     container.innerHTML = `
         <div class="collection-detail">
@@ -707,13 +766,19 @@ function renderDetail(detail, userId) {
         });
     });
     container.querySelector('.btn-detail-delete').addEventListener('click', () => {
-        if (!window.confirm(t('collections.confirmDelete', { name: detail.name }))) return;
-        apiDeleteCollection(userId, detail.id)
-            .then(() => loadCollections())
-            .catch(err => {
-                console.warn('Could not delete collection:', err);
-                showToast(t('collections.actionFailed'), 'offline');
-            });
+        openConfirmDialog({
+            title: t('collections.dialogTitleDelete'),
+            message: t('collections.confirmDelete', { name: detail.name }),
+            confirmLabel: t('collections.delete')
+        }).then(confirmed => {
+            if (!confirmed) return;
+            apiDeleteCollection(userId, detail.id)
+                .then(() => loadCollections())
+                .catch(err => {
+                    console.warn('Could not delete collection:', err);
+                    showToast(t('collections.actionFailed'), 'offline');
+                });
+        });
     });
     container.querySelector('.btn-add-places').addEventListener('click', () => {
         openAddPlacesDialog(detail, positions, userId);
@@ -1233,19 +1298,26 @@ function openCollectionShareDialog(collection, positions, userId) {
             });
         });
         revokeBtn.addEventListener('click', () => {
-            if (!share || !window.confirm(t('collections.confirmRevoke'))) return;
-            revokeBtn.disabled = true;
-            const token = share.token;
-            apiDeleteShare(userId, token)
-                .then(() => {
-                    share = null;
-                    renderRevoked();
-                })
-                .catch(err => {
-                    console.warn('Could not revoke collection share link:', err);
-                    revokeBtn.disabled = false;
-                    showToast(t('collections.actionFailed'), 'offline');
-                });
+            if (!share) return;
+            openConfirmDialog({
+                title: t('collections.revokeLink'),
+                message: t('collections.confirmRevoke'),
+                confirmLabel: t('collections.revokeLink')
+            }).then(confirmed => {
+                if (!confirmed || !share) return;
+                revokeBtn.disabled = true;
+                const token = share.token;
+                apiDeleteShare(userId, token)
+                    .then(() => {
+                        share = null;
+                        renderRevoked();
+                    })
+                    .catch(err => {
+                        console.warn('Could not revoke collection share link:', err);
+                        revokeBtn.disabled = false;
+                        showToast(t('collections.actionFailed'), 'offline');
+                    });
+            });
         });
         card.querySelector('.btn-share-done').addEventListener('click', closeDialog);
     };

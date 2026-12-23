@@ -9,6 +9,7 @@ import java.util.Comparator;
 import java.util.HashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
 import jakarta.inject.Inject;
@@ -46,7 +47,7 @@ public class Collections {
     EntityManager em;
 
     /** Raw member data used to derive a summary without loading full positions. */
-    public record Member(Long positionId, Instant timestamp, boolean hasPhoto) {
+    public record Member(Long positionId, Instant timestamp, boolean hasPhoto, String city) {
     }
 
     public record CollectionSummary(
@@ -54,6 +55,7 @@ public class Collections {
             String name,
             Instant createdAt,
             long stopCount,
+            int cityCount,
             Instant startedAt,
             Instant endedAt,
             List<Long> positionIds,
@@ -69,6 +71,7 @@ public class Collections {
                     .add("name", this.name)
                     .add("createdAt", this.createdAt.toString())
                     .add("stopCount", this.stopCount)
+                    .add("cityCount", this.cityCount)
                     .add("positionIds", positions)
                     .add("photoPositionIds", photoPositions);
             if (this.startedAt != null) {
@@ -122,7 +125,8 @@ public class Collections {
             Long collectionId = (Long) row[0];
             Position position = (Position) row[1];
             byCollection.computeIfAbsent(collectionId, key -> new ArrayList<>())
-                    .add(new Member(position.id(), position.timestamp(), position.photoKey() != null));
+                    .add(new Member(position.id(), position.timestamp(), position.photoKey() != null,
+                            position.city()));
         }
         return owned.stream()
                 .map(collection -> summarize(collection,
@@ -144,7 +148,8 @@ public class Collections {
                 .setParameter("userId", userId)
                 .getResultList();
         List<Member> members = positions.stream()
-                .map(position -> new Member(position.id(), position.timestamp(), position.photoKey() != null))
+                .map(position -> new Member(position.id(), position.timestamp(), position.photoKey() != null,
+                        position.city()))
                 .toList();
         return Optional.of(summarize(collection, members));
     }
@@ -302,6 +307,12 @@ public class Collections {
                 .map(Member::positionId)
                 .limit(MAX_COVER_THUMBS)
                 .toList();
+        int cityCount = (int) ordered.stream()
+                .map(Member::city)
+                .filter(city -> city != null && !city.isBlank())
+                .map(city -> city.strip().toLowerCase(Locale.ROOT))
+                .distinct()
+                .count();
         Instant startedAt = ordered.isEmpty() ? null : ordered.getFirst().timestamp();
         Instant endedAt = ordered.isEmpty() ? null : ordered.getLast().timestamp();
         return new CollectionSummary(
@@ -309,6 +320,7 @@ public class Collections {
                 collection.name(),
                 collection.createdAt(),
                 ordered.size(),
+                cityCount,
                 startedAt,
                 endedAt,
                 positionIds,

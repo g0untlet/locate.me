@@ -7,6 +7,7 @@
 // --- History Map State ---
 let _historyMap = null;           // Leaflet map instance (lazy init)
 let _historyMapData = [];         // Last fetched positions, shared with map renderer
+let _historyOrigin = null;        // Current GPS fix used for distances, arrows and map dot
 let _currentHistoryView = 'list'; // 'list' | 'map'
 let _historyFilter = { tag: '', text: '' }; // Active history filter { tag, text } (shared List <-> Map)
 
@@ -28,6 +29,9 @@ export function setHistoryMap(val)       { _historyMap = val; }
 
 export function getHistoryMapData()      { return _historyMapData; }
 export function setHistoryMapData(val)   { _historyMapData = val; }
+
+export function getHistoryOrigin()        { return _historyOrigin; }
+export function setHistoryOrigin(val)    { _historyOrigin = val; }
 
 export function getCurrentHistoryView()      { return _currentHistoryView; }
 export function setCurrentHistoryView(val)   { _currentHistoryView = val; }

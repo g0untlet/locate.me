@@ -185,6 +185,15 @@ class ShareCollectionsIT extends AuthTestBase {
                 .contains("<span class=\"stat-label\">Highest</span>")
                 .contains(">900.5 m<")
                 .contains(">2</span>")
+                .contains("class=\"timeline\"")
+                .contains("timeline-cap--start")
+                .contains("timeline-cap--end")
+                .contains(">Start<")
+                .contains(">Finish<")
+                .contains("class=\"stop-node\"")
+                .contains("class=\"leg-pill\"")
+                .doesNotContain("L.polyline")
+                .doesNotContain("class=\"stop-index\"")
                 .doesNotContain("tusrcolsh1");
         // The first stop is ordered before the second in the rendered HTML.
         assertThat(html.indexOf("Viktualienmarkt 2, München"))
@@ -200,7 +209,9 @@ class ShareCollectionsIT extends AuthTestBase {
                 .contains(">Distanz<")
                 .contains(">Städte<")
                 .contains(">Länder<")
-                .contains(">Höchster Punkt<");
+                .contains(">Höchster Punkt<")
+                .contains(">Start<")
+                .contains(">Ziel<");
 
         // Live updates: adding a third stop appears on the same token, renames
         // change the title, and removing a stop removes it from the page.

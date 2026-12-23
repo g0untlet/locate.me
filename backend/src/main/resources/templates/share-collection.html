@@ -80,22 +80,76 @@
             background: #1a5f8c; color: #ffffff; font-size: 0.72rem; font-weight: 700;
             box-shadow: 0 2px 6px rgba(15, 23, 42, 0.28);
         }
-        .day { margin-bottom: 22px; }
-        .day:last-child { margin-bottom: 0; }
-        .day-title {
-            font-size: 0.78rem; font-weight: 700; letter-spacing: 0.3px;
-            color: #64748b; margin: 0 0 8px; text-transform: uppercase;
+        .timeline {
+            position: relative; display: flex; flex-direction: column; gap: 12px;
+            width: 100%; margin-bottom: 22px;
         }
-        .day-stops { display: flex; flex-direction: column; gap: 10px; }
+        .timeline::before {
+            content: ''; position: absolute; left: 12px; top: 13px; bottom: 13px;
+            width: 2px; border-radius: 999px;
+            background: linear-gradient(180deg, #72b2dc, #1a5f8c);
+            opacity: 0.45; z-index: 0;
+        }
+        .timeline > * { position: relative; z-index: 1; }
+        .timeline-cap {
+            display: grid; grid-template-columns: 26px minmax(0, 1fr); column-gap: 8px;
+            align-items: center; min-height: 26px;
+        }
+        .timeline-cap-node {
+            justify-self: center; display: inline-flex; align-items: center; justify-content: center;
+            width: 26px; height: 26px; border-radius: 50%;
+            background: #1a5f8c; color: #f8fafc; box-shadow: 0 0 0 3px #ffffff;
+        }
+        .timeline-cap-node svg { display: block; width: 14px; height: 14px; }
+        .timeline-cap-label {
+            font-size: 0.66rem; font-weight: 700; letter-spacing: 0.1em;
+            text-transform: uppercase; color: #64748b;
+        }
+        .day { margin: 0; }
+        .day-title {
+            display: grid; grid-template-columns: 26px minmax(0, 1fr); column-gap: 8px;
+            align-items: center; margin: 0 0 8px;
+            font-size: 0.72rem; font-weight: 700; letter-spacing: 0.2px; color: #64748b;
+        }
+        .day-node {
+            justify-self: center; width: 10px; height: 10px; border-radius: 50%;
+            border: 2px solid #72b2dc; background: #ffffff; box-shadow: 0 0 0 3px #ffffff;
+        }
+        .day-label {
+            justify-self: start; display: inline-flex; align-items: center; max-width: 100%;
+            padding: 3px 9px; border-radius: 999px;
+            background: #1a5f8c; color: #e0f2fe; line-height: 1.25; overflow-wrap: anywhere;
+        }
+        .day-stops { display: flex; flex-direction: column; gap: 8px; }
         .stop {
-            display: flex; align-items: flex-start; gap: 12px;
+            display: grid; grid-template-columns: 26px minmax(0, 1fr); column-gap: 8px;
+            align-items: flex-start;
+        }
+        .stop-node {
+            justify-self: center; display: inline-flex; align-items: center; justify-content: center;
+            width: 26px; height: 26px; border-radius: 50%;
+            border: 2px solid #72b2dc; background: #ffffff; color: #1a5f8c;
+            font-size: 0.7rem; font-weight: 700; line-height: 1;
+            font-variant-numeric: tabular-nums; box-shadow: 0 0 0 3px #ffffff;
+        }
+        .stop-card {
+            display: flex; align-items: flex-start; gap: 12px; min-width: 0;
             padding: 12px; border: 1px solid #e2e8f0; border-radius: 14px;
             background: #f8fafc;
         }
-        .stop-index {
-            flex-shrink: 0; width: 24px; height: 24px; border-radius: 50%;
-            display: flex; align-items: center; justify-content: center;
-            background: #1a5f8c; color: #ffffff; font-size: 0.7rem; font-weight: 700;
+        .leg {
+            display: grid; grid-template-columns: 26px minmax(0, 1fr); column-gap: 8px;
+            align-items: center; min-height: 18px;
+        }
+        .leg-pill {
+            position: relative; justify-self: start; display: inline-flex; align-items: center;
+            padding: 2px 8px; border-radius: 999px; border: 1px solid #e2e8f0;
+            background: #ffffff; color: #64748b; font-size: 0.64rem; font-weight: 600;
+            font-variant-numeric: tabular-nums; line-height: 1.25; white-space: nowrap;
+        }
+        .leg-pill::before {
+            content: ''; position: absolute; right: 100%; top: 50%; width: 20px; height: 1px;
+            background: #e2e8f0; transform: translateY(-50%);
         }
         .stop-main { flex: 1; min-width: 0; }
         .stop-head { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-bottom: 3px; }
@@ -133,7 +187,15 @@
             .description, .eyebrow, .day-title, .foot, .privacy, .brand, .stop-coords, .empty { color: #94a3b8; }
             .brand .accent { color: #72b2dc; }
             .map { border-color: #334155; background: #0f172a; }
-            .stop { background: #0f172a; border-color: #334155; }
+            .timeline::before { background: linear-gradient(180deg, #72b2dc, #7ec8e3); }
+            .timeline-cap-node { background: #7ec8e3; color: #1e293b; box-shadow: 0 0 0 3px #1e293b; }
+            .timeline-cap-label { color: #94a3b8; }
+            .day-node { border-color: #72b2dc; background: #1e293b; box-shadow: 0 0 0 3px #1e293b; }
+            .day-label { background: #7ec8e3; color: #1e3a4f; }
+            .stop-node { border-color: #72b2dc; background: #1e293b; color: #7ec8e3; box-shadow: 0 0 0 3px #1e293b; }
+            .stop-card { background: #0f172a; border-color: #334155; }
+            .leg-pill { background: #1e293b; border-color: #334155; color: #94a3b8; }
+            .leg-pill::before { background: #334155; }
             .stat { background: #0f172a; border-color: #334155; }
             .stat-value { color: #f8fafc; }
             .stat-label { color: #94a3b8; }
@@ -193,36 +255,66 @@
             {/if}
 
             {#if hasStops}
-            {#for day in days}
-            <section class="day">
-                <h2 class="day-title">{day.label}</h2>
-                <div class="day-stops">
-                    {#for stop in day.stops}
-                    <article class="stop" data-lat="{stop.latitude}" data-lon="{stop.longitude}">
-                        <span class="stop-index" aria-hidden="true">{stop.index}</span>
-                        <div class="stop-main">
-                            <div class="stop-head">
-                                <span class="stop-time">{stop.time}</span>
-                                {#if stop.tag}
-                                <span class="tag">{stop.tag}</span>
+            <div class="timeline">
+                <div class="timeline-cap timeline-cap--start">
+                    <span class="timeline-cap-node" aria-hidden="true">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                            <path d="M5 21V4"></path>
+                            <path d="M5 4h11l-2 4 2 4H5"></path>
+                        </svg>
+                    </span>
+                    <span class="timeline-cap-label">{labelStart}</span>
+                </div>
+                {#for day in days}
+                <section class="day">
+                    <h2 class="day-title">
+                        <span class="day-node" aria-hidden="true"></span>
+                        <span class="day-label">{day.label}</span>
+                    </h2>
+                    <div class="day-stops">
+                        {#for stop in day.stops}
+                        <article class="stop" data-lat="{stop.latitude}" data-lon="{stop.longitude}">
+                            <span class="stop-node" aria-hidden="true">{stop.index}</span>
+                            <div class="stop-card">
+                                <div class="stop-main">
+                                    <div class="stop-head">
+                                        <span class="stop-time">{stop.time}</span>
+                                        {#if stop.tag}
+                                        <span class="tag">{stop.tag}</span>
+                                        {/if}
+                                    </div>
+                                    <p class="stop-address">{stop.address}</p>
+                                    <p class="stop-coords">{stop.coordinates}</p>
+                                    {#if stop.comment}
+                                    <p class="stop-comment">{stop.comment}</p>
+                                    {/if}
+                                </div>
+                                {#if stop.hasPhoto}
+                                <a class="stop-photo" href="{stop.photoUrl}" target="_blank" rel="noopener noreferrer">
+                                    <img src="{stop.photoUrl}?thumb=true" alt="{stop.address}" loading="lazy">
+                                </a>
                                 {/if}
                             </div>
-                            <p class="stop-address">{stop.address}</p>
-                            <p class="stop-coords">{stop.coordinates}</p>
-                            {#if stop.comment}
-                            <p class="stop-comment">{stop.comment}</p>
-                            {/if}
+                        </article>
+                        {#if stop.legDistance}
+                        <div class="leg">
+                            <span class="leg-pill">{stop.legDistance}</span>
                         </div>
-                        {#if stop.hasPhoto}
-                        <a class="stop-photo" href="{stop.photoUrl}" target="_blank" rel="noopener noreferrer">
-                            <img src="{stop.photoUrl}?thumb=true" alt="{stop.address}" loading="lazy">
-                        </a>
                         {/if}
-                    </article>
-                    {/for}
+                        {/for}
+                    </div>
+                </section>
+                {/for}
+                <div class="timeline-cap timeline-cap--end">
+                    <span class="timeline-cap-node" aria-hidden="true">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                            <path d="M20 10c0 5-8 11-8 11S4 15 4 10a8 8 0 1 1 16 0z"></path>
+                            <path d="M9 10l2 2 4-4"></path>
+                        </svg>
+                    </span>
+                    <span class="timeline-cap-label">{labelEnd}</span>
                 </div>
-            </section>
-            {/for}
+            </div>
             {#else}
             <p class="empty">{labelEmpty}</p>
             {/if}
@@ -264,7 +356,6 @@
                 L.marker([lat, lon], { icon: icon }).addTo(map);
             });
             if (points.length > 1) {
-                L.polyline(points, { color: '#1a5f8c', weight: 3, opacity: 0.85 }).addTo(map);
                 map.fitBounds(points, { padding: [24, 24] });
             } else if (points.length === 1) {
                 map.setView(points[0], 14);

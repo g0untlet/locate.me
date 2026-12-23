@@ -60,6 +60,11 @@ class SharePagesTest {
         assertThat(this.sharePages.collectionLabels("de").days()).isEqualTo("Tage");
         assertThat(this.sharePages.collectionLabels("es").highest()).isEqualTo("Punto más alto");
         assertThat(this.sharePages.collectionLabels("fr").distance()).isEqualTo("Distance");
+        assertThat(this.sharePages.collectionLabels("en").timelineStart()).isEqualTo("Start");
+        assertThat(this.sharePages.collectionLabels("en").timelineEnd()).isEqualTo("Finish");
+        assertThat(this.sharePages.collectionLabels("de").timelineEnd()).isEqualTo("Ziel");
+        assertThat(this.sharePages.collectionLabels("es").timelineStart()).isEqualTo("Inicio");
+        assertThat(this.sharePages.collectionLabels("fr").timelineEnd()).isEqualTo("Arrivée");
         assertThat(this.sharePages.collectionDescription("en", 1))
                 .isEqualTo("1 place shared via locate.me");
         assertThat(this.sharePages.collectionDescription("en", 3))
@@ -105,11 +110,15 @@ class SharePagesTest {
         assertThat(first.tag()).isEqualTo("LEISURE");
         assertThat(first.hasPhoto()).isTrue();
         assertThat(first.photoUrl()).isEqualTo("https://www.locate-me.net/s/token/photo/1");
+        assertThat(first.legDistance()).endsWith(" m");
         assertThat(days.get(0).stops().get(1).hasPhoto()).isFalse();
+        assertThat(days.get(0).stops().get(1).legDistance()).isNotNull();
         assertThat(days.get(1).stops().get(0).time()).isEqualTo("08:05");
+        assertThat(days.get(1).stops().get(0).legDistance()).isNotNull();
         assertThat(days.get(2).stops().get(0).index()).isEqualTo(4);
         assertThat(days.get(2).stops().get(0).time()).isEqualTo("23:59");
         assertThat(days.get(2).stops().get(0).hasPhoto()).isFalse();
+        assertThat(days.get(2).stops().get(0).legDistance()).isNull();
 
         List<SharePages.DayView> german = this.sharePages.collectionDays(stops, Map.of(), "de");
         assertThat(german.getFirst().label()).isEqualTo("Montag, 14 Dezember 2026");
@@ -145,5 +154,12 @@ class SharePagesTest {
         assertThat(SharePages.formatDistanceKm(1.24)).isEqualTo("1.2 km");
         assertThat(SharePages.formatDistanceKm(450)).isEqualTo("~450 km");
         assertThat(SharePages.formatElevation(-12.0)).isEqualTo("-12 m");
+        assertThat(SharePages.formatLegDistance(0.150)).isEqualTo("150 m");
+        assertThat(SharePages.formatLegDistance(0.9996)).isEqualTo("1.0 km");
+        assertThat(SharePages.formatLegDistance(1.24)).isEqualTo("1.2 km");
+        assertThat(SharePages.formatLegDistance(299.96)).isEqualTo("~300 km");
+        assertThat(SharePages.formatLegDistance(437)).isEqualTo("~437 km");
+        assertThat(SharePages.formatLegDistance(-1)).isNull();
+        assertThat(SharePages.formatLegDistance(Double.NaN)).isNull();
     }
 }

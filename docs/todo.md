@@ -29,14 +29,27 @@ Work in this section takes precedence over widening the checklist.
   shipped with 0.6.0 — **collections** (`V13__create_collections.sql`:
   `collections` + `collection_positions`, CRUD, bulk add/remove, Collections
   bottom-nav page with counter, list cards, stats header, day-grouped timeline with local
-  save time, photos/moments and a timestamp-order Leaflet polyline) plus public
+  save time, photos/moments and numbered Leaflet markers) plus public
   read-only links (`share_links` `kind = 'collection'` live reference, preview
   dialog with live-link notice, copy/share/revoke/regenerate UI, public Qute
-  page with live stats header, timeline/Leaflet trace/token-scoped photos and
-  `no-store` caching, `share-photo` bucket). Remaining slice:
+  page with live stats header, journey timeline/Leaflet markers/token-scoped
+  photos and `no-store` caching, `share-photo` bucket). Remaining slice:
   - [ ] **R4c — community visibility (S)**: `visibility = 'community'` (new
     column on `collections`) shows the collection to all logged-in users; a
     per-user ACL is overkill for this trusted small user base.
+
+- [ ] **R5 — Collection Story Card (frontend-only, S–M)**: turn a collection
+  into a shareable keepsake image generated entirely on the device (Canvas, no
+  backend/schema change, no server upload). Entry from the collection Share
+  dialog ("Create story card") → preview modal with **Save image** and native
+  file share (`navigator.share`, download fallback). One polished 9:16 story
+  card to start: collection name/date range, key stats, minimal route outline
+  drawn from the coordinates (no map tiles), up to 3–4 photos, one or two
+  data-driven details (highest point, longest leg, a comment), and a subtle
+  locate.me footer (optional tiny short-link/QR bridge to the live collection).
+  Localized EN/DE/ES/FR, light/dark themes, DPR export. This is the emotional
+  payoff/USP: a deliberate static keepsake next to the live, revocable share
+  link — private by default, no social feed and no live tracking.
 
 ## Frontend
 
@@ -112,19 +125,13 @@ honours an expiry (`ShareLinks.isReadable` → 404 via `findPublic`, hidden in
 
 ## Ops / Cutover
 
-- [ ] **0.6.0 RC5 → PROD checklist**: the release candidate is prepared as frontend
-  `0.6.0_rc5` (backend `0.6.0`). Before PROD: remove `_rc5` from `APP_VERSION`
-  (`0.6.0`), bump `app.js?v=`/`style.css?v=` to `0.6.0_1` (mirror in `sw.js`),
-  set `frontend/js/release-notes.js` version to `0.6.0` (same content/date),
-  update the website `v0.6.0` release-notes cards in EN/DE/ES from the early R1
-  text to the full 0.6.0 notes, and bump the six website footer dates again.
 - [ ] Migration push: the remaining ACTIVE legacy accounts claim through the
-  0.5.0 frontend (notes → claim); watch `GET /api/users` until no ACTIVE
+  0.6.0 frontend (notes → claim); watch `GET /api/users` until no ACTIVE
   account shows `hasPassword: false` and follow the Gotify claim messages. Then
   set `AUTH_LEGACY_USERID_AUTH=false`; afterwards `AUTH_CLAIM_ENABLED=false`
   again (nothing is left to claim).
 - [ ] Enable the World Map on PROD when ready: `WORLD_MAP_ENABLED=true` and
-  restart; the 0.5.0 frontend then shows the World page. Decide at that point
+  restart; the 0.6.0 frontend then shows the World map in Settings. Decide at that point
   whether to announce it in the app/website release notes (currently
   deliberately omitted).
 - [ ] Decide Swagger UI exposure in PROD
