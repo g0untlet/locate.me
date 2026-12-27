@@ -5,8 +5,9 @@
    endpoint and never uploaded). The card uses a restrained editorial layout:
    title/date, photo collage with stop-number badges, OpenStreetMap tile map
    with numbered stops and dotted order arcs, stats, highlights and location-
-   bound Field Notes / Weather Moments — localized in EN/DE/ES/FR with light
-   and dark palettes.
+   bound Field Notes / Weather Moments (up to 8, dense layout for 5+) plus
+   "+N more" photo/stop indicators — localized in EN/DE/ES/FR with light and
+   dark palettes.
    ========================================================================== */
 import { t } from '../i18n.js';
 import { apiFetchPhoto } from '../api.js';
@@ -54,6 +55,7 @@ const PALETTES = {
 };
 
 const MAP_HEIGHT = 460;
+const MAP_HEIGHT_DENSE = 320;
 const MAP_TOP_PAD = 82;
 const MAP_BOTTOM_PAD = 84;
 const MAP_SIDE_PAD = 76;
@@ -237,22 +239,46 @@ function drawCoverImage(ctx, photo, x, y, width, height, radius, palette) {
         palette,
         { shadow: true, ringWidth: 3 }
     );
+
+    if (photo.moreCount > 0) {
+        const label = t('collections.storyCardMorePhotos', { count: photo.moreCount });
+        ctx.save();
+        ctx.font = font(600, Math.max(14, Math.min(18, Math.round(Math.min(width, height) * 0.042))));
+        const textWidth = ctx.measureText(label).width;
+        const pillHeight = Math.max(28, Math.min(34, Math.round(height * 0.085)));
+        const pillWidth = textWidth + 24;
+        const pillX = x + width - inset - pillWidth;
+        const pillY = y + height - inset - pillHeight;
+        ctx.shadowColor = 'rgba(0, 0, 0, 0.32)';
+        ctx.shadowBlur = 9;
+        ctx.shadowOffsetY = 2;
+        roundRectPath(ctx, pillX, pillY, pillWidth, pillHeight, pillHeight / 2);
+        ctx.fillStyle = 'rgba(15, 23, 42, 0.82)';
+        ctx.fill();
+        ctx.restore();
+        ctx.font = font(600, Math.max(14, Math.min(18, Math.round(Math.min(width, height) * 0.042))));
+        ctx.fillStyle = '#f8fafc';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(label, pillX + pillWidth / 2, pillY + pillHeight / 2 + 1);
+    }
     ctx.textAlign = 'left';
     ctx.textBaseline = 'alphabetic';
 }
 
-function drawPhotoGrid(ctx, images, x, y, width, height, palette) {
+function drawPhotoGrid(ctx, images, x, y, width, height, palette, moreCount = 0) {
     const gap = 12;
     const radius = 26;
     const count = images.length;
+    const withMore = (photo, extra) => (extra > 0 ? { ...photo, moreCount: extra } : photo);
     if (count === 1) {
-        drawCoverImage(ctx, images[0], x, y, width, height, radius, palette);
+        drawCoverImage(ctx, withMore(images[0], moreCount), x, y, width, height, radius, palette);
         return;
     }
     if (count === 2) {
         const cellWidth = (width - gap) / 2;
         drawCoverImage(ctx, images[0], x, y, cellWidth, height, radius, palette);
-        drawCoverImage(ctx, images[1], x + cellWidth + gap, y, cellWidth, height, radius, palette);
+        drawCoverImage(ctx, withMore(images[1], moreCount), x + cellWidth + gap, y, cellWidth, height, radius, palette);
         return;
     }
     if (count === 3) {
@@ -261,7 +287,7 @@ function drawPhotoGrid(ctx, images, x, y, width, height, palette) {
         const rightHeight = (height - gap) / 2;
         drawCoverImage(ctx, images[0], x, y, leftWidth, height, radius, palette);
         drawCoverImage(ctx, images[1], x + leftWidth + gap, y, rightWidth, rightHeight, radius, palette);
-        drawCoverImage(ctx, images[2], x + leftWidth + gap, y + rightHeight + gap, rightWidth, rightHeight, radius, palette);
+        drawCoverImage(ctx, withMore(images[2], moreCount), x + leftWidth + gap, y + rightHeight + gap, rightWidth, rightHeight, radius, palette);
         return;
     }
     const cellWidth = (width - gap) / 2;
@@ -269,7 +295,7 @@ function drawPhotoGrid(ctx, images, x, y, width, height, palette) {
     drawCoverImage(ctx, images[0], x, y, cellWidth, cellHeight, radius, palette);
     drawCoverImage(ctx, images[1], x + cellWidth + gap, y, cellWidth, cellHeight, radius, palette);
     drawCoverImage(ctx, images[2], x, y + cellHeight + gap, cellWidth, cellHeight, radius, palette);
-    drawCoverImage(ctx, images[3], x + cellWidth + gap, y + cellHeight + gap, cellWidth, cellHeight, radius, palette);
+    drawCoverImage(ctx, withMore(images[3], moreCount), x + cellWidth + gap, y + cellHeight + gap, cellWidth, cellHeight, radius, palette);
 }
 
 function clampLatitude(lat) {
@@ -528,7 +554,7 @@ function drawStopMap(ctx, mapView, tiles, x, y, width, height, palette) {
     ctx.textBaseline = 'alphabetic';
 }
 
-function drawStats(ctx, stats, x, y, width, palette) {
+function drawStats(ctx, stats, x, y, width, palette, height = 104) {
     const items = [
         [t('collections.days'), String(stats.days ?? 0)],
         [t('collections.stopsLabel'), String(stats.stops ?? 0)],
@@ -536,7 +562,10 @@ function drawStats(ctx, stats, x, y, width, palette) {
         [t('collections.cities'), String(stats.cities ?? 0)],
         [t('collections.countries'), String(stats.countries ?? 0)]
     ];
-    const height = 104;
+    const compact = height < 100;
+    const labelY = compact ? 28 : 34;
+    const valueY = compact ? 68 : 80;
+    const dividerPad = compact ? 16 : 24;
     ctx.strokeStyle = palette.panelBorder;
     ctx.lineWidth = 2;
     ctx.beginPath();
@@ -553,31 +582,31 @@ function drawStats(ctx, stats, x, y, width, palette) {
             ctx.strokeStyle = palette.panelBorder;
             ctx.lineWidth = 1.5;
             ctx.beginPath();
-            ctx.moveTo(x + colWidth * index, y + 24);
-            ctx.lineTo(x + colWidth * index, y + height - 24);
+            ctx.moveTo(x + colWidth * index, y + dividerPad);
+            ctx.lineTo(x + colWidth * index, y + height - dividerPad);
             ctx.stroke();
         }
         ctx.textAlign = 'center';
         ctx.textBaseline = 'alphabetic';
         ctx.font = font(600, 17);
         ctx.fillStyle = palette.muted;
-        ctx.fillText(String(label).toLocaleUpperCase(), cx, y + 34);
-        let valueSize = 34;
+        ctx.fillText(String(label).toLocaleUpperCase(), cx, y + labelY);
+        let valueSize = compact ? 30 : 34;
         ctx.font = font(700, valueSize);
         while (valueSize > 22 && ctx.measureText(value).width > colWidth - 18) {
             valueSize -= 2;
             ctx.font = font(700, valueSize);
         }
         ctx.fillStyle = palette.strong;
-        ctx.fillText(value, cx, y + 80);
+        ctx.fillText(value, cx, y + valueY);
     });
     ctx.textAlign = 'left';
 }
 
-function drawHighlights(ctx, highlights, x, y, width, palette) {
+function drawHighlights(ctx, highlights, x, y, width, palette, height = 78) {
     if (!highlights || highlights.length === 0) return 0;
     const gap = 14;
-    const height = 78;
+    const compact = height < 74;
     const itemWidth = (width - gap * (highlights.length - 1)) / highlights.length;
     highlights.forEach((item, index) => {
         const ix = x + index * (itemWidth + gap);
@@ -591,10 +620,10 @@ function drawHighlights(ctx, highlights, x, y, width, palette) {
         ctx.textBaseline = 'alphabetic';
         ctx.font = font(600, 16);
         ctx.fillStyle = palette.muted;
-        ctx.fillText(String(item.label || '').toLocaleUpperCase(), ix + 20, y + 30);
-        ctx.font = font(700, 29);
+        ctx.fillText(String(item.label || '').toLocaleUpperCase(), ix + 20, y + (compact ? 25 : 30));
+        ctx.font = font(700, compact ? 25 : 29);
         ctx.fillStyle = palette.strong;
-        ctx.fillText(String(item.value || ''), ix + 20, y + 62);
+        ctx.fillText(String(item.value || ''), ix + 20, y + (compact ? 53 : 62));
     });
     ctx.textAlign = 'left';
     return height;
@@ -737,37 +766,114 @@ function noteWeatherContent(note) {
     return { weatherCode: validCode, condition, temperature, altitude };
 }
 
-function drawFieldNoteHeader(ctx, note, x, y, width, palette) {
-    drawNumberBadge(ctx, x + 30, y + 30, note.number, 14, palette, { ring: palette.background, ringWidth: 3 });
-    ctx.textAlign = 'left';
-    ctx.textBaseline = 'alphabetic';
-    ctx.font = font(600, 19);
-    ctx.fillStyle = palette.strong;
-    const address = ellipsizeLine(ctx, String(note.address || ''), width - 74);
-    ctx.fillText(address, x + 54, y + 27);
-    ctx.font = font(500, 14);
-    ctx.fillStyle = palette.muted;
-    ctx.fillText(String(note.dateLabel || ''), x + 54, y + 45);
+function fieldNoteMetrics(width, dense = false) {
+    if (dense) {
+        const padX = 12;
+        const badgeRadius = 10;
+        const headerCenterY = 10 + badgeRadius;
+        const contentTop = 10 + badgeRadius * 2 + 6;
+        return {
+            wide: false,
+            dense: true,
+            padX,
+            badgeRadius,
+            headerCenterY,
+            textX: padX + badgeRadius * 2 + 8,
+            contentTop,
+            bottomPad: 4,
+            addressSize: 16,
+            dateSize: 13,
+            addressBaseline: headerCenterY - 2,
+            dateBaseline: headerCenterY + badgeRadius + 3,
+            commentSize: 18,
+            commentLineHeight: 20,
+            weatherGlyph: 20,
+            weatherRowHeight: 23,
+            altitudeGlyph: 20,
+            altitudeRowHeight: 21,
+            weatherTempSize: 20,
+            weatherConditionSize: 16,
+            altitudeSize: 16
+        };
+    }
+    const wide = width >= 700;
+    const padX = wide ? 20 : 14;
+    const badgeRadius = wide ? 14 : 12;
+    const headerCenterY = 12 + badgeRadius;
+    const textX = padX + badgeRadius * 2 + 10;
+    const contentTop = wide ? 12 + badgeRadius * 2 + 8 : 12 + badgeRadius * 2 + 10;
+    return {
+        wide,
+        padX,
+        badgeRadius,
+        headerCenterY,
+        textX,
+        contentTop,
+        bottomPad: 6,
+        addressSize: wide ? 22 : 18,
+        dateSize: wide ? 15 : 14,
+        addressBaseline: headerCenterY - 2,
+        dateBaseline: headerCenterY + badgeRadius + 3,
+        commentSize: wide ? 24 : 20,
+        commentLineHeight: wide ? 27 : 24,
+        weatherGlyph: wide ? 27 : 24,
+        weatherRowHeight: wide ? 28 : 28,
+        altitudeGlyph: wide ? 24 : 22,
+        altitudeRowHeight: wide ? 24 : 24,
+        weatherTempSize: wide ? 23 : 21,
+        weatherConditionSize: wide ? 19 : 17,
+        altitudeSize: wide ? 19 : 18
+    };
 }
 
-function measureFieldNote(note, ctx, width) {
+function drawFieldNoteHeader(ctx, note, x, y, width, palette, m) {
+    drawNumberBadge(ctx, x + m.padX + m.badgeRadius, y + m.headerCenterY, note.number,
+        m.badgeRadius, palette, { ring: palette.background, ringWidth: 3 });
+    ctx.textAlign = 'left';
+    ctx.textBaseline = 'alphabetic';
+    ctx.font = font(600, m.addressSize);
+    ctx.fillStyle = palette.strong;
+    const addressMax = width - m.textX - m.padX;
+    const address = ellipsizeLine(ctx, String(note.address || ''), addressMax);
+    ctx.fillText(address, x + m.textX, y + m.addressBaseline);
+    ctx.font = font(500, m.dateSize);
+    ctx.fillStyle = palette.muted;
+    const date = ellipsizeLine(ctx, String(note.dateLabel || ''), addressMax);
+    ctx.fillText(date, x + m.textX, y + m.dateBaseline);
+}
+
+function measureFieldNote(note, ctx, width, dense = false) {
     if (!note) return null;
-    if (note.kind === 'comment') {
-        ctx.font = font(500, 22, true);
-        const all = wrapAllLines(ctx, `“${String(note.text || '').trim()}”`, width - 44);
-        const lines = all.slice(0, 2);
-        if (all.length > 2) lines[1] = ellipsizeLine(ctx, lines[1], width - 44);
-        const height = 76 + Math.max(1, lines.length) * 28;
-        return { kind: 'comment', lines, height };
-    }
+    const m = fieldNoteMetrics(width, dense);
     const weather = noteWeatherContent(note);
     const hasWeatherRow = Boolean(weather.temperature || weather.condition);
     const hasAltitudeRow = Boolean(weather.altitude);
-    const height = 56 + (hasWeatherRow ? 26 : 0) + (hasAltitudeRow ? 24 : 0) + 12;
-    return { kind: 'weather', ...weather, hasWeatherRow, hasAltitudeRow, height };
+    const weatherHeight = (hasWeatherRow ? m.weatherRowHeight : 0)
+        + (hasAltitudeRow ? m.altitudeRowHeight : 0);
+    if (note.kind === 'comment') {
+        ctx.font = font(500, m.commentSize, true);
+        const maxWidth = width - m.padX * 2;
+        const all = wrapAllLines(ctx, `“${String(note.text || '').trim()}”`, maxWidth);
+        const lines = all.slice(0, 2);
+        if (all.length > 2) lines[1] = ellipsizeLine(ctx, lines[1], maxWidth);
+        const lineCount = Math.max(1, lines.length);
+        const bodyTop = m.contentTop + lineCount * m.commentLineHeight;
+        const rowGap = weatherHeight > 0 ? 2 : 0;
+        const height = bodyTop + rowGap + weatherHeight + m.bottomPad;
+        return {
+            kind: 'comment', lines, height, metrics: m,
+            ...weather, hasWeatherRow, hasAltitudeRow
+        };
+    }
+    const height = m.contentTop + weatherHeight + m.bottomPad;
+    return {
+        kind: 'weather', ...weather, hasWeatherRow, hasAltitudeRow,
+        height, metrics: m
+    };
 }
 
 function drawFieldNoteCard(ctx, note, measured, x, y, width, palette) {
+    const m = measured.metrics;
     roundRectPath(ctx, x, y, width, measured.height, 18);
     ctx.fillStyle = palette.panel;
     ctx.fill();
@@ -775,86 +881,134 @@ function drawFieldNoteCard(ctx, note, measured, x, y, width, palette) {
     ctx.lineWidth = 2;
     ctx.stroke();
 
-    drawFieldNoteHeader(ctx, note, x, y, width, palette);
+    drawFieldNoteHeader(ctx, note, x, y, width, palette, m);
 
+    let rowTop = y + m.contentTop;
     if (measured.kind === 'comment') {
-        ctx.font = font(500, 22, true);
+        ctx.font = font(500, m.commentSize, true);
         ctx.fillStyle = palette.text;
         ctx.textAlign = 'left';
         ctx.textBaseline = 'alphabetic';
+        const firstBaseline = y + m.contentTop + m.commentLineHeight - 3;
         measured.lines.forEach((line, index) => {
-            ctx.fillText(line, x + 22, y + 76 + index * 28);
+            ctx.fillText(line, x + m.padX, firstBaseline + index * m.commentLineHeight);
         });
-    } else {
-        let rowY = y + 58;
-        if (measured.hasWeatherRow) {
-            const centerY = rowY + 12;
-            let textX = x + 22;
-            if (measured.weatherCode !== null) {
-                drawWeatherGlyph(ctx, measured.weatherCode, x + 34, centerY, 26, palette);
-                textX = x + 54;
-            }
-            let cursorX = textX;
-            ctx.textAlign = 'left';
-            ctx.textBaseline = 'middle';
-            if (measured.temperature) {
-                ctx.font = font(700, 21);
-                ctx.fillStyle = palette.strong;
-                ctx.fillText(measured.temperature, cursorX, centerY + 1);
-                cursorX += ctx.measureText(measured.temperature).width + 8;
-            }
-            if (measured.condition) {
-                ctx.font = font(500, 18);
-                ctx.fillStyle = palette.muted;
-                const remaining = Math.max(20, x + width - 20 - cursorX);
-                const condition = ellipsizeLine(ctx, measured.condition, remaining);
-                ctx.fillText(condition, cursorX, centerY + 1);
-            }
-            rowY += 26;
-        }
-        if (measured.hasAltitudeRow) {
-            const centerY = rowY + 12;
-            drawMountainGlyph(ctx, x + 34, centerY, 24, palette);
-            ctx.textAlign = 'left';
-            ctx.textBaseline = 'middle';
-            ctx.font = font(500, 18);
-            ctx.fillStyle = palette.muted;
-            const altitude = ellipsizeLine(ctx, measured.altitude, width - 74);
-            ctx.fillText(altitude, x + 54, centerY + 1);
-        }
-        ctx.textAlign = 'left';
-        ctx.textBaseline = 'alphabetic';
+        rowTop = y + m.contentTop + Math.max(1, measured.lines.length) * m.commentLineHeight;
+        if (measured.hasWeatherRow || measured.hasAltitudeRow) rowTop += 2;
     }
-}
 
-function drawFieldNotes(ctx, notes, x, y, width, palette, footerTop) {
-    if (!notes || notes.length === 0) return 0;
-    let cursorY = y;
-    let drawn = 0;
-    const labelKey = notes[0].kind === 'comment' ? 'collections.storyCardNote' : 'collections.storyCardWeather';
-    const label = t(labelKey).toLocaleUpperCase();
-    for (const note of notes.slice(0, 2)) {
-        const measured = measureFieldNote(note, ctx, width);
-        if (!measured) continue;
-        const headerSpace = drawn === 0 ? 26 : 12;
-        if (cursorY + headerSpace + measured.height > footerTop - 16) break;
-        if (drawn === 0) {
-            ctx.textAlign = 'left';
-            ctx.textBaseline = 'alphabetic';
-            ctx.font = font(600, 15);
-            ctx.fillStyle = palette.muted;
-            ctx.fillText(label, x, cursorY + 15);
-            cursorY += 26;
-        } else {
-            cursorY += 12;
+    if (measured.hasWeatherRow) {
+        const centerY = rowTop + m.weatherRowHeight / 2;
+        let textX = x + m.padX;
+        if (measured.weatherCode !== null) {
+            drawWeatherGlyph(ctx, measured.weatherCode, x + m.padX + m.weatherGlyph / 2,
+                centerY, m.weatherGlyph, palette);
+            textX = x + m.padX + m.weatherGlyph + 10;
         }
-        drawFieldNoteCard(ctx, note, measured, x, cursorY, width, palette);
-        cursorY += measured.height;
-        drawn++;
+        let cursorX = textX;
+        ctx.textAlign = 'left';
+        ctx.textBaseline = 'middle';
+        if (measured.temperature) {
+            ctx.font = font(700, m.weatherTempSize);
+            ctx.fillStyle = palette.strong;
+            ctx.fillText(measured.temperature, cursorX, centerY + 1);
+            cursorX += ctx.measureText(measured.temperature).width + 7;
+        }
+        if (measured.condition) {
+            ctx.font = font(500, m.weatherConditionSize);
+            ctx.fillStyle = palette.muted;
+            const remaining = Math.max(20, x + width - m.padX - cursorX);
+            const condition = ellipsizeLine(ctx, measured.condition, remaining);
+            ctx.fillText(condition, cursorX, centerY + 1);
+        }
+        rowTop += m.weatherRowHeight;
+    }
+    if (measured.hasAltitudeRow) {
+        const centerY = rowTop + m.altitudeRowHeight / 2;
+        drawMountainGlyph(ctx, x + m.padX + m.altitudeGlyph / 2, centerY, m.altitudeGlyph, palette);
+        ctx.textAlign = 'left';
+        ctx.textBaseline = 'middle';
+        ctx.font = font(500, m.altitudeSize);
+        ctx.fillStyle = palette.muted;
+        const altitudeMax = width - (m.padX * 2 + m.altitudeGlyph + 10);
+        const altitude = ellipsizeLine(ctx, measured.altitude, altitudeMax);
+        ctx.fillText(altitude, x + m.padX + m.altitudeGlyph + 10, centerY + 1);
     }
     ctx.textAlign = 'left';
     ctx.textBaseline = 'alphabetic';
-    return drawn > 0 ? cursorY - y : 0;
+}
+
+function drawFieldNotes(ctx, notes, x, y, width, palette, footerTop, omittedStops = 0) {
+    if (!notes || notes.length === 0) return 0;
+    const limited = notes.slice(0, 8);
+    const dense = limited.length >= 5;
+    const kinds = new Set(limited.map(note => note.kind));
+    const labelKey = kinds.size > 1
+        ? 'collections.storyCardMoments'
+        : (kinds.has('comment') ? 'collections.storyCardNote' : 'collections.storyCardWeather');
+    const label = t(labelKey).toLocaleUpperCase();
+    const columns = limited.length === 1 ? 1 : 2;
+    const colGap = dense ? 12 : 14;
+    const rowGap = dense ? 10 : 12;
+    const headerHeight = 24;
+    const gridWidth = (width - colGap) / 2;
+
+    const rows = [];
+    let index = 0;
+    while (index < limited.length) {
+        const remaining = limited.length - index;
+        const rowCount = columns === 1 ? 1 : (remaining === 1 ? 1 : 2);
+        const noteSlice = limited.slice(index, index + rowCount);
+        const cardWidth = rowCount === 1 ? width : gridWidth;
+        const items = noteSlice.map(note => ({
+            note,
+            measured: measureFieldNote(note, ctx, cardWidth, dense),
+            width: cardWidth
+        })).filter(item => Boolean(item.measured));
+        if (items.length > 0) {
+            const rowHeight = Math.max(...items.map(item => item.measured.height));
+            rows.push({ items, rowHeight });
+        }
+        index += rowCount;
+    }
+    if (rows.length === 0) return 0;
+
+    const firstTop = y + headerHeight;
+    if (firstTop + rows[0].rowHeight > footerTop - 16) return 0;
+
+    ctx.textAlign = 'left';
+    ctx.textBaseline = 'alphabetic';
+    ctx.font = font(600, 15);
+    ctx.fillStyle = palette.muted;
+    ctx.fillText(label, x, y + 15);
+
+    let cursorY = firstTop;
+    let drawnNotes = 0;
+    const drawHeaderCue = (count) => {
+        if (count <= 0) return;
+        ctx.textAlign = 'right';
+        ctx.textBaseline = 'alphabetic';
+        ctx.font = font(600, 14);
+        ctx.fillStyle = palette.muted;
+        ctx.fillText(t('collections.storyCardMoreStops', { count }), x + width, y + 15);
+        ctx.textAlign = 'left';
+    };
+
+    for (const row of rows) {
+        if (cursorY + row.rowHeight > footerTop - 16) break;
+        row.items.forEach((item, col) => {
+            const cardX = x + col * (gridWidth + colGap);
+            drawFieldNoteCard(ctx, item.note, item.measured, cardX, cursorY, item.width, palette);
+            drawnNotes++;
+        });
+        cursorY += row.rowHeight + rowGap;
+    }
+    if (drawnNotes === 0) return 0;
+    const hiddenNotes = Math.max(0, notes.length - drawnNotes) + omittedStops;
+    drawHeaderCue(hiddenNotes);
+    ctx.textAlign = 'left';
+    ctx.textBaseline = 'alphabetic';
+    return cursorY - rowGap - y;
 }
 
 function drawStoryCard(canvas, data, images, mapView, tiles, theme) {
@@ -890,26 +1044,31 @@ function drawStoryCard(canvas, data, images, mapView, tiles, theme) {
         y += 8;
     }
 
+    const dense = ((data.notes && data.notes.length) || 0) >= 5;
+    const mapHeight = dense ? MAP_HEIGHT_DENSE : MAP_HEIGHT;
     if (images.length > 0) {
-        const photoHeight = 410;
-        drawPhotoGrid(ctx, images, MARGIN, y + 10, CONTENT_WIDTH, photoHeight, palette);
-        y += photoHeight + 38;
+        const photoHeight = dense ? 280 : 410;
+        const totalPhotos = (data.positions || []).filter(pos => pos && pos.photoKey).length;
+        const hiddenPhotos = Math.max(0, totalPhotos - images.length);
+        drawPhotoGrid(ctx, images, MARGIN, y + 10, CONTENT_WIDTH, photoHeight, palette, hiddenPhotos);
+        y += photoHeight + (dense ? 26 : 32);
     } else {
         y += 20;
     }
 
-    drawStopMap(ctx, mapView, tiles, MARGIN, y, CONTENT_WIDTH, MAP_HEIGHT, palette);
-    y += MAP_HEIGHT + 34;
+    drawStopMap(ctx, mapView, tiles, MARGIN, y, CONTENT_WIDTH, mapHeight, palette);
+    y += mapHeight + (dense ? 22 : 30);
 
-    drawStats(ctx, data.stats || {}, MARGIN, y, CONTENT_WIDTH, palette);
-    y += 104 + 28;
+    const statsHeight = dense ? 80 : 104;
+    drawStats(ctx, data.stats || {}, MARGIN, y, CONTENT_WIDTH, palette, statsHeight);
+    y += statsHeight + (dense ? 18 : 24);
 
-    const highlightHeight = drawHighlights(ctx, data.highlights, MARGIN, y, CONTENT_WIDTH, palette);
-    if (highlightHeight) y += highlightHeight + 26;
+    const highlightHeight = drawHighlights(ctx, data.highlights, MARGIN, y, CONTENT_WIDTH, palette, dense ? 62 : 78);
+    if (highlightHeight) y += highlightHeight + (dense ? 14 : 20);
 
     const footerTop = CARD_HEIGHT - 118;
     if (data.notes && data.notes.length > 0) {
-        y += drawFieldNotes(ctx, data.notes, MARGIN, y + 10, CONTENT_WIDTH, palette, footerTop);
+        y += drawFieldNotes(ctx, data.notes, MARGIN, y + 6, CONTENT_WIDTH, palette, footerTop, data.stopsOmitted || 0);
     }
 
     ctx.strokeStyle = palette.panelBorder;
@@ -975,7 +1134,9 @@ export function openCollectionStoryCard(data) {
     let theme = requestedTheme;
     let images = [];
     let tiles = [];
-    const mapView = computeMapView(data.positions || [], CONTENT_WIDTH, MAP_HEIGHT);
+    const denseCard = ((data.notes && data.notes.length) || 0) >= 5;
+    const cardMapHeight = denseCard ? MAP_HEIGHT_DENSE : MAP_HEIGHT;
+    const mapView = computeMapView(data.positions || [], CONTENT_WIDTH, cardMapHeight);
     let objectUrls = [];
     let blob = null;
     let loading = true;

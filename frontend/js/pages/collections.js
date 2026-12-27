@@ -192,6 +192,19 @@ function formatDateRange(startedAt, endedAt) {
     return `${start} – ${end}`;
 }
 
+/* Story Card location label: place name + city only (no street/country).
+   Adopted places store "Name, street houseNumber" in osmName, so take the
+   segment before the first comma; plain GPS saves fall back to the city. */
+function storyPlaceLabel(pos) {
+    const rawName = String((pos && pos.osmName) || '').trim();
+    const name = rawName ? rawName.split(',')[0].trim() : '';
+    const city = String((pos && pos.city) || '').trim();
+    if (name && city) return `${name}, ${city}`;
+    if (name) return name;
+    if (city) return city;
+    return t('common.unknownLocation');
+}
+
 function sortedPositions(positions) {
     return [...(positions || [])].sort((a, b) => {
         const ta = Date.parse(a.timestamp);
@@ -1252,41 +1265,60 @@ function openCollectionShareDialog(collection, positions, userId) {
         }
         const noteBase = (pos, index) => ({
             number: index + 1,
-            address: formatShortAddress(pos),
+            address: storyPlaceLabel(pos),
             dateLabel: formatRelativeDate(pos.timestamp, pos.savedLocalTime)
         });
         const commentNotes = [];
+        const weatherNotes = [];
         positions.forEach((pos, index) => {
+            const base = noteBase(pos, index);
+            const parsedCode = (pos.weatherCode !== undefined && pos.weatherCode !== null)
+                ? parseInt(pos.weatherCode, 10) : NaN;
+            const code = Number.isFinite(parsedCode) ? parsedCode : null;
+            const temp = parseFloat(pos.temperature);
+            const elevation = parseFloat(pos.elevation);
+            const hasTemp = Number.isFinite(temp);
+            const hasElevation = Number.isFinite(elevation);
+            const weather = {
+                weatherCode: code,
+                temperature: hasTemp ? temp : null,
+                elevation: hasElevation ? elevation : null
+            };
+            const hasWeather = code !== null || hasTemp || hasElevation;
             const text = String(pos.comment || '').trim();
-            if (!text) return;
-            commentNotes.push({ ...noteBase(pos, index), kind: 'comment', text });
-        });
-        let notes = commentNotes.slice(0, 2);
-        if (notes.length === 0) {
-            const weatherNotes = [];
-            positions.forEach((pos, index) => {
-                const parsedCode = (pos.weatherCode !== undefined && pos.weatherCode !== null)
-                    ? parseInt(pos.weatherCode, 10) : NaN;
-                const code = Number.isFinite(parsedCode) ? parsedCode : null;
-                const temp = parseFloat(pos.temperature);
-                const elevation = parseFloat(pos.elevation);
-                const hasTemp = Number.isFinite(temp);
-                const hasElevation = Number.isFinite(elevation);
-                if (code === null && !hasTemp && !hasElevation) return;
-                weatherNotes.push({
-                    ...noteBase(pos, index),
-                    kind: 'weather',
-                    weatherCode: code,
-                    temperature: hasTemp ? temp : null,
-                    elevation: hasElevation ? elevation : null,
-                    score: (code !== null ? 2 : 0) + (hasTemp ? 2 : 0) + (hasElevation ? 1 : 0)
-                });
+            if (text) {
+                commentNotes.push({ ...base, ...weather, kind: 'comment', text });
+                return;
+            }
+            if (!hasWeather) return;
+            weatherNotes.push({
+                ...base,
+                ...weather,
+                kind: 'weather',
+                score: (code !== null ? 2 : 0) + (hasTemp ? 2 : 0) + (hasElevation ? 1 : 0)
             });
-            weatherNotes.sort((a, b) => b.score - a.score || a.number - b.number);
-            notes = weatherNotes.slice(0, 2)
-                .sort((a, b) => a.number - b.number)
-                .map(({ score, ...note }) => note);
+        });
+        const maxNotes = 8;
+        let selected;
+        if (commentNotes.length > 0) {
+            selected = commentNotes.slice(0, maxNotes);
+            if (selected.length < maxNotes) {
+                const taken = new Set(selected.map(note => note.number));
+                const extra = weatherNotes
+                    .filter(note => !taken.has(note.number))
+                    .sort((a, b) => a.number - b.number)
+                    .slice(0, maxNotes - selected.length);
+                selected.push(...extra);
+            }
+        } else {
+            selected = weatherNotes
+                .sort((a, b) => b.score - a.score || a.number - b.number)
+                .slice(0, maxNotes);
         }
+        const notes = selected
+            .sort((a, b) => a.number - b.number)
+            .map(({ score, ...note }) => note);
+        const stopsOmitted = Math.max(0, positions.length - notes.length);
         closeDialog();
         openCollectionStoryCard({
             collectionName: collection.name,
@@ -1295,6 +1327,7 @@ function openCollectionShareDialog(collection, positions, userId) {
             positions,
             highlights,
             notes,
+            stopsOmitted,
             userId
         });
     };
