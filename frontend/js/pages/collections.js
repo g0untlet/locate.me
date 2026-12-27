@@ -15,6 +15,7 @@ import { t, getLocaleTag } from '../i18n.js';
 import { updateCollectionsBadge, silentCollectionsBadgeSync } from '../ui/badge.js';
 import { showToast } from '../ui/toast.js';
 import { openPhotoViewer } from '../ui/photo.js';
+import { openCollectionStoryCard } from '../ui/story-card.js';
 import {
     escapeHtml,
     formatShortAddress,
@@ -1230,6 +1231,74 @@ function openCollectionShareDialog(collection, positions, userId) {
         }
     };
 
+    const openStoryCard = () => {
+        const stats = computeStats(positions);
+        const dateRange = positions.length
+            ? formatDateRange(positions[0].timestamp, positions[positions.length - 1].timestamp)
+            : '';
+        const highlights = [];
+        if (stats.highest && stats.highest !== '—') {
+            highlights.push({ label: t('collections.highest'), value: stats.highest });
+        }
+        let longestMeters = NaN;
+        for (let i = 0; i + 1 < positions.length; i++) {
+            const meters = distanceBetweenPositions(positions[i], positions[i + 1]);
+            if (Number.isFinite(meters) && (!Number.isFinite(longestMeters) || meters > longestMeters)) {
+                longestMeters = meters;
+            }
+        }
+        if (Number.isFinite(longestMeters) && longestMeters > 0) {
+            highlights.push({ label: t('collections.storyCardLongestLeg'), value: formatLegDistance(longestMeters) });
+        }
+        const noteBase = (pos, index) => ({
+            number: index + 1,
+            address: formatShortAddress(pos),
+            dateLabel: formatRelativeDate(pos.timestamp, pos.savedLocalTime)
+        });
+        const commentNotes = [];
+        positions.forEach((pos, index) => {
+            const text = String(pos.comment || '').trim();
+            if (!text) return;
+            commentNotes.push({ ...noteBase(pos, index), kind: 'comment', text });
+        });
+        let notes = commentNotes.slice(0, 2);
+        if (notes.length === 0) {
+            const weatherNotes = [];
+            positions.forEach((pos, index) => {
+                const parsedCode = (pos.weatherCode !== undefined && pos.weatherCode !== null)
+                    ? parseInt(pos.weatherCode, 10) : NaN;
+                const code = Number.isFinite(parsedCode) ? parsedCode : null;
+                const temp = parseFloat(pos.temperature);
+                const elevation = parseFloat(pos.elevation);
+                const hasTemp = Number.isFinite(temp);
+                const hasElevation = Number.isFinite(elevation);
+                if (code === null && !hasTemp && !hasElevation) return;
+                weatherNotes.push({
+                    ...noteBase(pos, index),
+                    kind: 'weather',
+                    weatherCode: code,
+                    temperature: hasTemp ? temp : null,
+                    elevation: hasElevation ? elevation : null,
+                    score: (code !== null ? 2 : 0) + (hasTemp ? 2 : 0) + (hasElevation ? 1 : 0)
+                });
+            });
+            weatherNotes.sort((a, b) => b.score - a.score || a.number - b.number);
+            notes = weatherNotes.slice(0, 2)
+                .sort((a, b) => a.number - b.number)
+                .map(({ score, ...note }) => note);
+        }
+        closeDialog();
+        openCollectionStoryCard({
+            collectionName: collection.name,
+            dateRange,
+            stats,
+            positions,
+            highlights,
+            notes,
+            userId
+        });
+    };
+
     const renderPreview = (errorMessage) => {
         card.innerHTML = `
             <h2 class="collection-dialog-title">${escapeHtml(t('collections.shareTitle'))}</h2>
@@ -1245,12 +1314,21 @@ function openCollectionShareDialog(collection, positions, userId) {
                 <p class="collection-share-live">${escapeHtml(t('collections.shareLiveNote'))}</p>
                 ${errorMessage ? `<p class="collection-dialog-error" role="alert">${escapeHtml(errorMessage)}</p>` : ''}
             </div>
+            <button type="button" class="collection-story-card-btn btn-story-card">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <rect x="3" y="3" width="18" height="18" rx="3"></rect>
+                    <circle cx="8.5" cy="8.5" r="1.5"></circle>
+                    <path d="M21 15l-5-5L5 21"></path>
+                </svg>
+                <span>${escapeHtml(t('collections.storyCardCreate'))}</span>
+            </button>
             <div class="collection-dialog-actions">
                 <button type="button" class="collection-dialog-cancel btn-share-cancel">${escapeHtml(t('collections.cancel'))}</button>
                 <button type="button" class="collection-dialog-submit btn-share-create">${escapeHtml(t('collections.createLink'))}</button>
             </div>`;
         card.querySelector('.btn-share-cancel').addEventListener('click', closeDialog);
         card.querySelector('.btn-share-create').addEventListener('click', (e) => createShare(e.currentTarget));
+        card.querySelector('.btn-story-card').addEventListener('click', openStoryCard);
     };
 
     const renderRevoked = () => {

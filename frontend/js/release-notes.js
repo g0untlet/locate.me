@@ -10,97 +10,57 @@
    ========================================================================== */
 
 export const RELEASE_NOTES = {
-    version: '0.6.0',
-    date: '2026-12-22',
+    version: '0.6.1_rc1',
+    date: '2026-12-27',
     en: {
-        tagline: 'Your places, now in collections — ready to share.',
+        tagline: 'Turn a collection into a keepsake card.',
         items: [
             {
-                title: 'Photos on your places',
-                text: 'Add a photo to any saved location — it is compressed before upload and stays private to your account unless you share it.'
+                title: 'Collection story cards',
+                text: 'Create a beautiful shareable image of any collection — with photos, stats and all its stops — right from the Share dialog.'
             },
             {
-                title: 'Collections with a timeline',
-                text: 'Group places into named collections like a trip or your favourite photo spots — each with a day-by-day timeline, stats, a map with every stop and photos.'
-            },
-            {
-                title: 'Share by link',
-                text: 'Send a place or a whole collection with a short link. Changes appear right away, and you can revoke the link at any time.'
-            },
-            {
-                icon: 'lock',
-                emphasis: true,
-                title: 'Secure your account',
-                text: 'Still using your user ID without a password? Set one now in Settings → Account (with a recovery email) so only you can access your places.'
+                title: 'Private by design',
+                text: 'The card is generated on your device; nothing is uploaded and no link is needed.'
             }
         ]
     },
     de: {
-        tagline: 'Deine Orte, jetzt in Sammlungen — bereit zum Teilen.',
+        tagline: 'Mach aus einer Sammlung eine Karte zum Behalten.',
         items: [
             {
-                title: 'Fotos zu deinen Orten',
-                text: 'Füge jedem gespeicherten Ort ein Foto hinzu — es wird vor dem Hochladen komprimiert und bleibt privat in deinem Konto, solange du es nicht teilst.'
+                title: 'Story-Karten für Sammlungen',
+                text: 'Erstelle direkt im Teilen-Dialog ein schönes, teilbares Bild jeder Sammlung — mit Fotos, Statistiken und all ihren Stopps.'
             },
             {
-                title: 'Sammlungen mit Timeline',
-                text: 'Fasse Orte zu benannten Sammlungen zusammen — etwa für eine Reise oder deine Lieblings-Fotospots: mit Tagesabschnitten, Statistiken, einer Karte mit allen Stopps und Fotos.'
-            },
-            {
-                title: 'Per Link teilen',
-                text: 'Sende einen Ort oder eine ganze Sammlung per Kurzlink. Änderungen erscheinen sofort, und du kannst den Link jederzeit widerrufen.'
-            },
-            {
-                icon: 'lock',
-                emphasis: true,
-                title: 'Konto absichern',
-                text: 'Noch mit deiner Benutzer-ID ohne Passwort unterwegs? Lege jetzt in Einstellungen → Konto ein Passwort (und eine Wiederherstellungs-E-Mail) fest, damit nur du auf deine Orte zugreifen kannst.'
+                title: 'Privat auf deinem Gerät',
+                text: 'Die Karte wird auf deinem Gerät erstellt; nichts wird hochgeladen und kein Link ist nötig.'
             }
         ]
     },
     es: {
-        tagline: 'Tus lugares, ahora en colecciones — listos para compartir.',
+        tagline: 'Convierte una colección en una tarjeta para guardar.',
         items: [
             {
-                title: 'Fotos en tus lugares',
-                text: 'Añade una foto a cualquier lugar guardado: se comprime antes de subirla y queda privada en tu cuenta salvo que la compartas.'
+                title: 'Tarjetas de historia de colecciones',
+                text: 'Crea una bonita imagen para compartir de cualquier colección — con fotos, estadísticas y todas sus paradas — directamente desde el diálogo de compartir.'
             },
             {
-                title: 'Colecciones con cronología',
-                text: 'Agrupa lugares en colecciones con nombre, como un viaje o tus rincones favoritos para fotos: con secciones por día, estadísticas, un mapa con todas las paradas y fotos.'
-            },
-            {
-                title: 'Compartir por enlace',
-                text: 'Envía un lugar o una colección completa con un enlace corto. Los cambios aparecen al instante y puedes revocar el enlace cuando quieras.'
-            },
-            {
-                icon: 'lock',
-                emphasis: true,
-                title: 'Protege tu cuenta',
-                text: '¿Todavía usas tu ID de usuario sin contraseña? Define ahora una contraseña en Ajustes → Cuenta (con un correo de recuperación) para que solo tú puedas acceder a tus lugares.'
+                title: 'Privacidad por diseño',
+                text: 'La tarjeta se genera en tu dispositivo: no se sube nada y no hace falta ningún enlace.'
             }
         ]
     },
     fr: {
-        tagline: 'Vos lieux, désormais en collections — prêts à partager.',
+        tagline: 'Transformez une collection en carte souvenir.',
         items: [
             {
-                title: 'Des photos sur vos lieux',
-                text: 'Ajoutez une photo à chaque lieu enregistré — elle est compressée avant l’envoi et reste privée dans votre compte tant que vous ne la partagez pas.'
+                title: 'Cartes souvenir de collections',
+                text: 'Créez une belle image à partager de n’importe quelle collection — avec photos, statistiques et tous ses arrêts — directement depuis la boîte de partage.'
             },
             {
-                title: 'Collections avec chronologie',
-                text: 'Regroupez vos lieux dans des collections nommées, comme un voyage ou vos spots photo préférés : avec sections par jour, statistiques, une carte avec tous les arrêts et photos.'
-            },
-            {
-                title: 'Partager par lien',
-                text: 'Envoyez un lieu ou une collection entière avec un lien court. Les modifications apparaissent immédiatement et vous pouvez révoquer le lien à tout moment.'
-            },
-            {
-                icon: 'lock',
-                emphasis: true,
-                title: 'Sécurisez votre compte',
-                text: 'Vous utilisez encore votre ID utilisateur sans mot de passe ? Définissez-en un dans Réglages → Compte (avec un e-mail de récupération) pour que vous seul puissiez accéder à vos lieux.'
+                title: 'Privée par conception',
+                text: 'La carte est générée sur votre appareil : rien n’est envoyé et aucun lien n’est nécessaire.'
             }
         ]
     }
