@@ -26,25 +26,37 @@
     --bg-shadow: 0 20px 40px rgba(15, 23, 42, 0.10);
     --bg-field-text: #e2e8f0;
     --bg-focus: #1a5f8c;
-    /* Board prop: three mutually distinct tones (rail = board background,
-       two alternating point colours). Theme independent, like the old field. */
-    --bg-rail-hi: #2b4459;
-    --bg-rail: #22384c;
-    --bg-rail-lo: #1b2f42;
-    --bg-rail-edge: #33506a;
-    --bg-point-a: #5e93b1;
-    --bg-point-b: #0b1220;
-    --bg-point-a-num: rgba(2, 6, 23, 0.68);
-    --bg-point-b-num: rgba(226, 232, 240, 0.74);
-    /* Height of the number strip at the base of each point; the checker stack
-       starts below it so the doubled-up numbers never sit under a checker. */
-    --bg-point-label: clamp(18px, 4.4vw, 26px);
-    --bg-bar-fill: linear-gradient(180deg, #2b4459, #22384c);
-    --bg-tray-fill: linear-gradient(180deg, #2b4459, #22384c);
-    --bg-human: #e0f2fe;
-    --bg-human-edge: #1c4f6e;
-    --bg-ai: #fcd34d;
-    --bg-ai-edge: #8a4b09;
+    /* Classic wooden board + black/white checkers. Theme independent, like the
+       old field: a real board is wood in light and dark mode alike. */
+    --bg-rail-hi: #e6b680;
+    --bg-rail: #d9a266;
+    --bg-rail-lo: #c98d51;
+    --bg-rail-edge: #a46b38;
+    --bg-point-a: #c8894f;
+    --bg-point-a-tip: #b9793f;
+    --bg-point-b: #a45c2a;
+    --bg-point-b-tip: #b56a33;
+    --bg-point-num: rgba(72, 40, 12, 0.9);
+    --bg-wood-line: rgba(110, 62, 20, 0.5);
+    --bg-wood-grain: repeating-linear-gradient(95deg, rgba(120, 70, 20, 0.05) 0 2px, transparent 2px 7px);
+    --bg-bar-fill: linear-gradient(180deg, #d7a064, #c1854a);
+    --bg-tray-fill: linear-gradient(180deg, #c68a4f, #b87840);
+    --bg-tray-ink: #3c240c;
+    --bg-tray-label-ink: rgba(60, 32, 8, 0.7);
+    --bg-hinge-hi: #e8e2d6;
+    --bg-hinge-lo: #9a9387;
+    --bg-hinge-edge: #6e675c;
+    --bg-target: #2f8fc7;
+    --bg-human: #fffdf6;
+    --bg-human-edge: #a89a80;
+    --bg-human-hi: #ffffff;
+    --bg-human-mid: #f4ecdc;
+    --bg-human-lo: #d9cbb2;
+    --bg-ai: #1d1d1d;
+    --bg-ai-edge: #000000;
+    --bg-ai-hi: #6f6f6f;
+    --bg-ai-mid: #2a2a2a;
+    --bg-ai-lo: #0b0b0b;
     --bg-font: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
     --bg-mono: ui-monospace, SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace;
 }
@@ -229,7 +241,7 @@ body {
     align-items: center;
     gap: 5px;
     color: var(--bg-text);
-    font-size: 0.7rem;
+    font-size: 0.75rem;
     font-weight: 700;
     white-space: nowrap;
 }
@@ -241,20 +253,20 @@ body {
     border: 1px solid var(--bg-human-edge);
     border-radius: 50%;
     background: var(--bg-human);
-    box-shadow: 0 0 8px rgba(114, 178, 220, 0.6);
+    box-shadow: 0 0 0 1px rgba(2, 6, 23, 0.35);
 }
 
 .bg-turn-dot.is-ai {
     border-color: var(--bg-ai-edge);
     background: var(--bg-ai);
-    box-shadow: 0 0 8px rgba(252, 211, 77, 0.55);
+    box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.45);
 }
 
 .bg-status {
     min-width: 0;
     overflow: hidden;
     color: var(--bg-muted);
-    font-size: 0.7rem;
+    font-size: 0.75rem;
     line-height: 1.25;
     text-align: center;
     text-overflow: ellipsis;
@@ -283,7 +295,7 @@ body {
 
 .bg-pip b {
     color: var(--bg-text);
-    font-size: 0.68rem;
+    font-size: 0.78rem;
 }
 
 .bg-pip-dot,
@@ -306,6 +318,7 @@ body {
 .bg-pip-dot--ai {
     background: var(--bg-ai);
     border-color: var(--bg-ai-edge);
+    box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.45);
 }
 
 .bg-dicebar {
@@ -442,37 +455,37 @@ body {
 
 .bg-board {
     --bg-checker-size: 16px;
-    --bg-bar-w: clamp(16px, 4.5%, 26px);
-    --bg-tray-w: clamp(20px, 6%, 34px);
+    --bg-bar-w: clamp(22px, 6.5%, 40px);
+    --bg-tray-w: clamp(22px, 6.5%, 38px);
     display: grid;
     grid-template-columns: repeat(6, minmax(0, 1fr)) var(--bg-bar-w) repeat(6, minmax(0, 1fr)) var(--bg-tray-w);
     grid-template-rows: 1fr 1fr;
     width: 100%;
     max-width: 780px;
-    aspect-ratio: 1.55 / 1;
+    /* JS picks 1.05 in portrait / 1.55 in landscape; this is the fallback. */
+    aspect-ratio: 1.05 / 1;
     overflow: hidden;
-    padding: clamp(6px, 1.8%, 12px);
-    border: 1px solid var(--bg-rail-edge);
-    border-radius: 12px;
-    background: linear-gradient(160deg, var(--bg-rail-hi), var(--bg-rail) 55%, var(--bg-rail-lo));
+    padding: 20px 10px;
+    border: 2px solid var(--bg-rail-edge);
+    border-radius: 16px;
+    background: var(--bg-wood-grain), linear-gradient(165deg, var(--bg-rail-hi), var(--bg-rail) 55%, var(--bg-rail-lo));
     box-shadow:
-        0 14px 32px rgba(2, 6, 23, 0.35),
-        inset 0 1px 0 rgba(255, 255, 255, 0.10),
-        inset 0 0 0 1px rgba(2, 6, 23, 0.35);
+        0 16px 30px rgba(2, 6, 23, 0.35),
+        inset 0 1px 0 rgba(255, 255, 255, 0.35),
+        inset 0 -2px 0 rgba(90, 50, 15, 0.35);
 }
 
 .bg-point {
     position: relative;
     min-width: 0;
     min-height: 0;
-    overflow: hidden;
+    overflow: visible;
     padding: 0;
     border: 0;
     background: transparent;
     color: inherit;
     cursor: pointer;
     touch-action: manipulation;
-    --bg-point-num: var(--bg-point-b-num);
 }
 
 .bg-point::before {
@@ -480,29 +493,21 @@ body {
     position: absolute;
     inset: 0;
     z-index: 0;
-    background: var(--bg-point-a);
+    background: linear-gradient(180deg, var(--bg-point-a), var(--bg-point-a-tip));
     clip-path: polygon(0 0, 100% 0, 50% 100%);
 }
 
 .bg-point--bottom::before {
-    background: var(--bg-point-b);
+    background: linear-gradient(0deg, var(--bg-point-b), var(--bg-point-b-tip));
     clip-path: polygon(0 100%, 100% 100%, 50% 0);
 }
 
 .bg-point--alt::before {
-    background: var(--bg-point-b);
+    background: linear-gradient(180deg, var(--bg-point-b), var(--bg-point-b-tip));
 }
 
 .bg-point--bottom.bg-point--alt::before {
-    background: var(--bg-point-a);
-}
-
-.bg-point--bottom.bg-point--alt {
-    --bg-point-num: var(--bg-point-a-num);
-}
-
-.bg-point--top:not(.bg-point--alt) {
-    --bg-point-num: var(--bg-point-a-num);
+    background: linear-gradient(0deg, var(--bg-point-a), var(--bg-point-a-tip));
 }
 
 .bg-point::after {
@@ -513,11 +518,11 @@ body {
     width: 24%;
     aspect-ratio: 1;
     border-radius: 50%;
-    background: var(--bg-primary);
+    background: var(--bg-target);
     box-shadow:
-        0 0 0 2px rgba(2, 6, 23, 0.55),
-        0 0 0 5px rgba(114, 178, 220, 0.35),
-        0 0 12px rgba(114, 178, 220, 0.9);
+        0 0 0 2px rgba(255, 255, 255, 0.85),
+        0 0 0 5px rgba(47, 143, 199, 0.4),
+        0 0 12px rgba(47, 143, 199, 0.8);
     opacity: 0;
     transform: translateX(-50%) scale(0.7);
     transition: opacity 0.12s ease, transform 0.12s ease;
@@ -537,7 +542,7 @@ body {
 }
 
 .bg-point.is-selected {
-    box-shadow: inset 0 0 0 2px var(--bg-primary), inset 0 0 18px rgba(114, 178, 220, 0.3);
+    box-shadow: inset 0 0 0 2px var(--bg-target), inset 0 0 18px rgba(47, 143, 199, 0.35);
 }
 
 .bg-point:focus-visible {
@@ -551,19 +556,19 @@ body {
     z-index: 4;
     color: var(--bg-point-num);
     font-family: var(--bg-mono);
-    font-size: clamp(0.8rem, 2.1vw, 1.15rem);
-    font-weight: 600;
+    font-size: clamp(11px, 2.6vw, 16px);
+    font-weight: 700;
     line-height: 1;
     pointer-events: none;
     transform: translateX(-50%);
 }
 
 .bg-point--top .bg-point-number {
-    top: 3px;
+    top: -18px;
 }
 
 .bg-point--bottom .bg-point-number {
-    bottom: 3px;
+    bottom: -18px;
 }
 
 .bg-stack {
@@ -573,7 +578,8 @@ body {
     display: flex;
     flex-direction: column;
     align-items: center;
-    padding: var(--bg-point-label) 0 6px;
+    gap: 1px;
+    padding: 4px 0 0;
     pointer-events: none;
 }
 
@@ -583,29 +589,44 @@ body {
 
 .bg-point--bottom .bg-stack {
     justify-content: flex-end;
-    padding: 6px 0 var(--bg-point-label);
+    padding: 0 0 4px;
 }
 
 .bg-checker {
     width: var(--bg-checker-size);
     height: var(--bg-checker-size);
     flex: 0 0 auto;
-    border: 2px solid var(--bg-human-edge);
+    border: 1.5px solid var(--bg-human-edge);
     border-radius: 50%;
-    background: radial-gradient(circle at 35% 28%, #ffffff, var(--bg-human) 70%);
+    background: radial-gradient(circle at 34% 28%, var(--bg-human-hi) 0%, var(--bg-human-mid) 45%, var(--bg-human-lo) 100%);
     box-shadow:
-        0 2px 4px rgba(2, 6, 23, 0.55),
-        inset 0 1px 1px rgba(255, 255, 255, 0.6),
-        0 0 0 1px rgba(2, 6, 23, 0.25);
+        0 2px 3px rgba(50, 25, 8, 0.55),
+        inset 0 2px 2px rgba(255, 255, 255, 0.9),
+        inset 0 -2px 3px rgba(120, 100, 70, 0.5),
+        0 0 0 1px rgba(70, 40, 15, 0.35);
 }
 
 .bg-checker--ai {
     border-color: var(--bg-ai-edge);
-    background: radial-gradient(circle at 35% 28%, #fff7d6, var(--bg-ai) 70%);
+    background: radial-gradient(circle at 34% 28%, var(--bg-ai-hi) 0%, var(--bg-ai-mid) 50%, var(--bg-ai-lo) 100%);
+    box-shadow:
+        0 2px 3px rgba(0, 0, 0, 0.6),
+        inset 0 2px 2px rgba(255, 255, 255, 0.35),
+        inset 0 -2px 3px rgba(0, 0, 0, 0.7),
+        0 0 0 1px rgba(0, 0, 0, 0.6);
 }
 
 .bg-checker + .bg-checker {
-    margin-top: calc(var(--bg-checker-size) * -0.55);
+    margin-top: calc(var(--bg-checker-size) * -0.06);
+}
+
+/* Tall piles compress instead of running out of the point. */
+.bg-stack.is-tight .bg-checker + .bg-checker {
+    margin-top: calc(var(--bg-checker-size) * -0.32);
+}
+
+.bg-stack.is-tightest .bg-checker + .bg-checker {
+    margin-top: calc(var(--bg-checker-size) * -0.56);
 }
 
 /* Bar */
@@ -616,9 +637,34 @@ body {
     grid-row: 1 / 3;
     display: flex;
     flex-direction: column;
-    border-right: 1px solid rgba(94, 147, 177, 0.35);
-    border-left: 1px solid rgba(94, 147, 177, 0.35);
-    background: var(--bg-bar-fill);
+    border-right: 1px solid var(--bg-wood-line);
+    border-left: 1px solid var(--bg-wood-line);
+    background: var(--bg-wood-grain), var(--bg-bar-fill);
+}
+
+/* Two hinge marks in the centre bar, like a folded wooden board. */
+.bg-bar::before,
+.bg-bar::after {
+    content: '';
+    position: absolute;
+    left: 50%;
+    z-index: 5;
+    width: 9px;
+    height: 22px;
+    border-radius: 3px;
+    background: linear-gradient(180deg, var(--bg-hinge-hi), var(--bg-hinge-lo));
+    border: 1px solid var(--bg-hinge-edge);
+    box-shadow: 0 1px 2px rgba(2, 6, 23, 0.4);
+    transform: translateX(-50%);
+    pointer-events: none;
+}
+
+.bg-bar::before {
+    top: 18%;
+}
+
+.bg-bar::after {
+    bottom: 18%;
 }
 
 .bg-bar-zone {
@@ -634,7 +680,7 @@ body {
 }
 
 .bg-bar-zone--ai {
-    border-bottom: 1px solid rgba(94, 147, 177, 0.35);
+    border-bottom: 1px solid var(--bg-wood-line);
 }
 
 .bg-bar-zone:focus-visible {
@@ -643,7 +689,7 @@ body {
 }
 
 .bg-bar-zone.is-selected {
-    box-shadow: inset 0 0 0 2px var(--bg-primary), inset 0 0 18px rgba(114, 178, 220, 0.3);
+    box-shadow: inset 0 0 0 2px var(--bg-target), inset 0 0 18px rgba(47, 143, 199, 0.3);
 }
 
 .bg-bar-zone .bg-stack {
@@ -698,9 +744,9 @@ body {
     gap: 2px;
     padding: 4px 2px;
     border: 0;
-    border-left: 1px solid rgba(94, 147, 177, 0.35);
-    background: var(--bg-tray-fill);
-    color: var(--bg-field-text);
+    border-left: 1px solid var(--bg-wood-line);
+    background: var(--bg-wood-grain), var(--bg-tray-fill);
+    color: var(--bg-tray-ink);
     cursor: pointer;
     touch-action: manipulation;
 }
@@ -708,7 +754,7 @@ body {
 .bg-tray--ai {
     grid-column: 14;
     grid-row: 1;
-    border-bottom: 1px solid rgba(94, 147, 177, 0.35);
+    border-bottom: 1px solid var(--bg-wood-line);
 }
 
 .bg-tray--human {
@@ -717,7 +763,7 @@ body {
 }
 
 .bg-tray-label {
-    color: rgba(226, 232, 240, 0.55);
+    color: var(--bg-tray-label-ink);
     font-family: var(--bg-mono);
     font-size: 0.45rem;
     font-weight: 700;
@@ -727,14 +773,14 @@ body {
 }
 
 .bg-tray-count {
-    color: var(--bg-field-text);
+    color: var(--bg-tray-ink);
     font-family: var(--bg-mono);
     font-size: 0.8rem;
     font-weight: 700;
 }
 
 .bg-tray.is-target {
-    box-shadow: inset 0 0 0 2px var(--bg-primary), inset 0 0 18px rgba(114, 178, 220, 0.35);
+    box-shadow: inset 0 0 0 2px var(--bg-target), inset 0 0 18px rgba(47, 143, 199, 0.35);
 }
 
 .bg-tray:focus-visible {
