@@ -988,6 +988,9 @@
                 checker.className = 'bg-checker' + (occupancy.owner === AI ? ' bg-checker--ai' : '');
                 stack.appendChild(checker);
             }
+            /* Tall piles compress so they stay inside the point. */
+            stack.classList.toggle('is-tight', occupancy.count >= 6 && occupancy.count < 9);
+            stack.classList.toggle('is-tightest', occupancy.count >= 9);
 
             const isSelected = selected &&
                 selected.type === 'point' && selected.point === point;
@@ -1083,12 +1086,16 @@
         const height = boardWrap.clientHeight;
         if (!width || !height) return;
 
-        const boardWidth = Math.max(1, Math.min(780, width, height * 1.55));
-        const boardHeight = boardWidth / 1.55;
+        /* Portrait gets a nearly square board (like classic mobile boards),
+           the wide landscape composition keeps 1.55. Keyed off the wrapper so
+           the rotated landscape mode picks the wide shape as well. */
+        const aspect = width < height ? 1.05 : 1.55;
+        const boardWidth = Math.max(1, Math.min(780, width, height * aspect));
+        const boardHeight = boardWidth / aspect;
         board.style.width = Math.floor(boardWidth) + 'px';
         board.style.height = Math.floor(boardHeight) + 'px';
         board.style.setProperty('--bg-checker-size',
-            Math.max(8, Math.min(24, boardWidth / 28)) + 'px');
+            Math.max(10, Math.min(44, boardWidth / 16)) + 'px');
     }
 
     function scheduleBoardSize() {
