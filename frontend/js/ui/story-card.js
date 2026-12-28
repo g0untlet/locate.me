@@ -1,21 +1,20 @@
 /* ==========================================================================
    locate.me – Collection Story Card (R5)
-   Generates a 1080×1920 keepsake poster of a collection entirely on the
+   Generates a 1080×1350 (4:5) keepsake card of a collection entirely on the
    device (Canvas; photos are fetched through the existing authenticated photo
    endpoint and never uploaded). The card uses a restrained editorial layout:
-   title/date, photo collage with stop-number badges, OpenStreetMap tile map
-   with numbered stops and dotted order arcs, stats, highlights and location-
-   bound Field Notes / Weather Moments (up to 8, dense layout for 5+) plus
-   "+N more" photo/stop indicators — localized in EN/DE/ES/FR with light and
-   dark palettes.
+   title/date + minimal stats, a 1–6 photo grid with embedded stop number and
+   per-stop metadata (place, note, weather, altitude), and a clean
+   OpenStreetMap panel with numbered stops and attribution only — localized
+   in EN/DE/ES/FR with light and dark palettes.
    ========================================================================== */
 import { t } from '../i18n.js';
 import { apiFetchPhoto } from '../api.js';
 import { escapeHtml, getWeatherText } from '../utils.js';
 
 const CARD_WIDTH = 1080;
-const CARD_HEIGHT = 1920;
-const MARGIN = 72;
+const CARD_HEIGHT = 1350;
+const MARGIN = 56;
 const CONTENT_WIDTH = CARD_WIDTH - MARGIN * 2;
 const FONT_FAMILY = '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif';
 
@@ -54,14 +53,19 @@ const PALETTES = {
     }
 };
 
-const MAP_HEIGHT = 460;
-const MAP_HEIGHT_DENSE = 320;
-const MAP_TOP_PAD = 82;
-const MAP_BOTTOM_PAD = 84;
-const MAP_SIDE_PAD = 76;
+const MAP_HEIGHT = 240;
+const MAP_HEIGHT_COMPACT = 200;
+const MAP_HEIGHT_FALLBACK = 340;
+const MAP_TOP_PAD = 44;
+const MAP_BOTTOM_PAD = 46;
+const MAP_SIDE_PAD = 64;
 const TILE_SIZE = 256;
 const MAX_MAP_ZOOM = 15;
 const TILE_LOAD_TIMEOUT_MS = 4500;
+const MAX_PHOTOS = 6;
+const PHOTO_GAP = 14;
+const PHOTO_RADIUS = 24;
+const MAP_RADIUS = 24;
 const tileCache = new Map();
 
 function font(weight, size, italic = false) {
@@ -123,9 +127,9 @@ function ellipsizeLine(ctx, line, maxWidth) {
     return `${out.trimEnd()}…`;
 }
 
-function fitTitle(ctx, text, maxWidth, maxLines) {
-    let size = 78;
-    while (size >= 46) {
+function fitTitle(ctx, text, maxWidth, maxLines, maxSize = 68, minSize = 40) {
+    let size = maxSize;
+    while (size >= minSize) {
         ctx.font = font(700, size);
         const lines = wrapAllLines(ctx, text, maxWidth);
         if (lines.length <= maxLines) {
@@ -133,13 +137,13 @@ function fitTitle(ctx, text, maxWidth, maxLines) {
         }
         size -= 4;
     }
-    ctx.font = font(700, 46);
+    ctx.font = font(700, minSize);
     const all = wrapAllLines(ctx, text, maxWidth);
     const lines = all.slice(0, maxLines);
     if (all.length > maxLines) {
         lines[lines.length - 1] = ellipsizeLine(ctx, lines[lines.length - 1], maxWidth);
     }
-    return { size: 46, lines };
+    return { size: minSize, lines };
 }
 
 function drawBrand(ctx, x, y, palette, size = 34) {
@@ -204,98 +208,476 @@ function drawNumberBadge(ctx, x, y, number, radius, palette, options = {}) {
     ctx.fillText(String(number), x, y + 1);
 }
 
-function drawCoverImage(ctx, photo, x, y, width, height, radius, palette) {
-    const img = photo.img;
-    const iw = img.naturalWidth || img.width || 0;
-    const ih = img.naturalHeight || img.height || 0;
-    if (!iw || !ih) return;
-    const boxRatio = width / height;
-    const imgRatio = iw / ih;
-    let sx = 0;
-    let sy = 0;
-    let sw = iw;
-    let sh = ih;
-    if (imgRatio > boxRatio) {
-        sw = ih * boxRatio;
-        sx = (iw - sw) / 2;
-    } else {
-        sh = iw / boxRatio;
-        sy = (ih - sh) / 2;
-    }
+function drawWeatherGlyph(ctx, code, cx, cy, size, palette) {
+    const cloudPath = new Path2D('M17.5 19A3.5 3.5 0 0 0 21 15.5c0-2.79-2.54-4.5-5-4.5-.42-1.03-1.42-2.5-3.5-2.5a4.5 4.5 0 0 0-4.5 4.5c0 .14 0 .27.02.4A4 4 0 0 0 4 17a3.5 3.5 0 0 0 3.5 3.5h10z');
     ctx.save();
-    roundRectPath(ctx, x, y, width, height, radius);
-    ctx.clip();
-    ctx.drawImage(img, sx, sy, sw, sh, x, y, width, height);
-    ctx.restore();
+    ctx.translate(cx - size / 2, cy - size / 2);
+    ctx.scale(size / 24, size / 24);
+    ctx.strokeStyle = palette.accent;
+    ctx.fillStyle = palette.accent;
+    ctx.lineWidth = 2.1;
+    ctx.lineCap = 'round';
+    ctx.lineJoin = 'round';
 
-    const badgeRadius = Math.max(15, Math.min(22, Math.min(width, height) * 0.075));
-    const inset = 14;
-    drawNumberBadge(
-        ctx,
-        x + inset + badgeRadius,
-        y + height - inset - badgeRadius,
-        photo.number,
-        badgeRadius,
-        palette,
-        { shadow: true, ringWidth: 3 }
-    );
+    const sun = (sx, sy, r) => {
+        ctx.beginPath();
+        ctx.arc(sx, sy, r, 0, Math.PI * 2);
+        ctx.stroke();
+        for (let i = 0; i < 8; i++) {
+            const angle = (Math.PI * 2 * i) / 8;
+            ctx.beginPath();
+            ctx.moveTo(sx + Math.cos(angle) * (r + 1.8), sy + Math.sin(angle) * (r + 1.8));
+            ctx.lineTo(sx + Math.cos(angle) * (r + 3.8), sy + Math.sin(angle) * (r + 3.8));
+            ctx.stroke();
+        }
+    };
+    const cloud = () => {
+        ctx.stroke(cloudPath);
+        ctx.strokeStyle = palette.accent;
+    };
+    const rainLines = () => {
+        for (let i = 0; i < 3; i++) {
+            ctx.beginPath();
+            ctx.moveTo(8 + i * 3.6, 20);
+            ctx.lineTo(7 + i * 3.6, 22.5);
+            ctx.stroke();
+        }
+    };
+    const snowFlakes = () => {
+        for (let i = 0; i < 3; i++) {
+            const fx = 8 + i * 4;
+            const fy = 21;
+            ctx.beginPath();
+            ctx.moveTo(fx - 1.3, fy);
+            ctx.lineTo(fx + 1.3, fy);
+            ctx.moveTo(fx, fy - 1.3);
+            ctx.lineTo(fx, fy + 1.3);
+            ctx.stroke();
+        }
+    };
 
-    if (photo.moreCount > 0) {
-        const label = t('collections.storyCardMorePhotos', { count: photo.moreCount });
+    if (code === 0) {
+        sun(12, 12, 4.5);
+    } else if (code === 1 || code === 2) {
+        sun(16.5, 7.5, 2.9);
         ctx.save();
-        ctx.font = font(600, Math.max(14, Math.min(18, Math.round(Math.min(width, height) * 0.042))));
-        const textWidth = ctx.measureText(label).width;
-        const pillHeight = Math.max(28, Math.min(34, Math.round(height * 0.085)));
-        const pillWidth = textWidth + 24;
-        const pillX = x + width - inset - pillWidth;
-        const pillY = y + height - inset - pillHeight;
-        ctx.shadowColor = 'rgba(0, 0, 0, 0.32)';
-        ctx.shadowBlur = 9;
-        ctx.shadowOffsetY = 2;
-        roundRectPath(ctx, pillX, pillY, pillWidth, pillHeight, pillHeight / 2);
-        ctx.fillStyle = 'rgba(15, 23, 42, 0.82)';
-        ctx.fill();
+        ctx.translate(1.6, 1.2);
+        ctx.scale(0.84, 0.84);
+        ctx.stroke(cloudPath);
         ctx.restore();
-        ctx.font = font(600, Math.max(14, Math.min(18, Math.round(Math.min(width, height) * 0.042))));
-        ctx.fillStyle = '#f8fafc';
-        ctx.textAlign = 'center';
-        ctx.textBaseline = 'middle';
-        ctx.fillText(label, pillX + pillWidth / 2, pillY + pillHeight / 2 + 1);
+    } else if (code >= 45 && code <= 48) {
+        cloud();
+        ctx.beginPath();
+        ctx.moveTo(4.5, 21.5);
+        ctx.lineTo(19.5, 21.5);
+        ctx.moveTo(7, 23.2);
+        ctx.lineTo(17, 23.2);
+        ctx.stroke();
+    } else if (code === 51 || code === 53 || code === 55) {
+        cloud();
+        rainLines();
+    } else if (code === 56 || code === 57 || (code >= 61 && code <= 67)) {
+        cloud();
+        rainLines();
+    } else if ((code >= 71 && code <= 77) || code === 85 || code === 86) {
+        cloud();
+        snowFlakes();
+    } else if (code >= 80 && code <= 82) {
+        cloud();
+        rainLines();
+    } else if (code >= 95) {
+        cloud();
+        ctx.beginPath();
+        ctx.moveTo(12.5, 19.5);
+        ctx.lineTo(10, 22.3);
+        ctx.lineTo(12.6, 22.3);
+        ctx.lineTo(11, 24);
+        ctx.stroke();
+    } else {
+        cloud();
+    }
+    ctx.restore();
+}
+
+function drawMountainGlyph(ctx, cx, cy, size, palette) {
+    ctx.save();
+    ctx.translate(cx - size / 2, cy - size / 2);
+    ctx.scale(size / 24, size / 24);
+    ctx.strokeStyle = palette.accent;
+    ctx.fillStyle = palette.accent;
+    ctx.lineWidth = 2.1;
+    ctx.lineCap = 'round';
+    ctx.lineJoin = 'round';
+    ctx.beginPath();
+    ctx.moveTo(2, 20);
+    ctx.lineTo(9, 7);
+    ctx.lineTo(13, 14);
+    ctx.lineTo(16, 10);
+    ctx.lineTo(22, 20);
+    ctx.closePath();
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.moveTo(7.2, 11.5);
+    ctx.lineTo(9, 8.5);
+    ctx.lineTo(10.8, 11.5);
+    ctx.stroke();
+    ctx.restore();
+}
+
+function weatherContentFromStop(stop) {
+    const source = stop || {};
+    const rawCode = source.weatherCode !== undefined && source.weatherCode !== null
+        ? parseInt(source.weatherCode, 10) : NaN;
+    const weatherCode = Number.isFinite(rawCode) ? rawCode : null;
+    let condition = '';
+    if (weatherCode !== null) {
+        const text = getWeatherText(weatherCode);
+        if (text !== t('weather.unknown')) condition = text;
+    }
+    const tempValue = parseFloat(source.temperature);
+    const temperature = Number.isFinite(tempValue) ? `${Math.round(tempValue)} °C` : '';
+    const elevationValue = parseFloat(source.elevation);
+    let altitude = '';
+    if (Number.isFinite(elevationValue)) {
+        const meters = Math.round(elevationValue);
+        altitude = meters < 0
+            ? t('moment.belowSea', { value: Math.abs(meters) })
+            : t('moment.aboveSea', { value: meters });
+    }
+    return { weatherCode, condition, temperature, altitude };
+}
+
+/* Draws the inline weather + altitude row (weather glyph/temp/condition on
+   the left, altitude glyph/value right-aligned) and returns whether anything
+   was drawn. Callers set yCenter; the helper restores the canvas state. */
+function drawWeatherRow(ctx, weather, x, yCenter, width, options = {}) {
+    const hasWeather = weather.weatherCode !== null || Boolean(weather.temperature) || Boolean(weather.condition);
+    const hasAltitude = Boolean(weather.altitude);
+    if (!hasWeather && !hasAltitude) return false;
+
+    const glyphSize = options.glyphSize || 22;
+    const fontSize = options.fontSize || 22;
+    const accent = options.accent || '#f8fafc';
+    const strongColor = options.strongColor || '#f8fafc';
+    const mutedColor = options.mutedColor || 'rgba(248, 250, 252, 0.82)';
+    const glyphPalette = { accent };
+
+    ctx.save();
+    ctx.textAlign = 'left';
+    ctx.textBaseline = 'middle';
+
+    let altWidth = 0;
+    if (hasAltitude) {
+        ctx.font = font(500, fontSize);
+        altWidth = glyphSize + 7 + ctx.measureText(weather.altitude).width;
+        const altX = x + width - altWidth;
+        drawMountainGlyph(ctx, altX + glyphSize / 2, yCenter, glyphSize, glyphPalette);
+        ctx.fillStyle = mutedColor;
+        ctx.font = font(500, fontSize);
+        ctx.fillText(weather.altitude, altX + glyphSize + 7, yCenter + 1);
+    }
+
+    if (hasWeather) {
+        const leftWidth = width - (hasAltitude ? altWidth + 16 : 0);
+        const limitX = x + Math.max(0, leftWidth);
+        let cursorX = x;
+        if (weather.weatherCode !== null && leftWidth > glyphSize) {
+            drawWeatherGlyph(ctx, weather.weatherCode, cursorX + glyphSize / 2, yCenter, glyphSize, glyphPalette);
+            cursorX += glyphSize + 7;
+        }
+        if (weather.temperature && cursorX < limitX) {
+            ctx.font = font(700, fontSize);
+            ctx.fillStyle = strongColor;
+            const tempText = ellipsizeLine(ctx, weather.temperature, Math.max(20, limitX - cursorX));
+            ctx.fillText(tempText, cursorX, yCenter + 1);
+            cursorX += ctx.measureText(tempText).width + 7;
+        }
+        if (weather.condition && cursorX < limitX - 10) {
+            ctx.font = font(500, fontSize);
+            ctx.fillStyle = mutedColor;
+            const remaining = limitX - cursorX;
+            ctx.fillText(ellipsizeLine(ctx, weather.condition, remaining), cursorX, yCenter + 1);
+        }
+    }
+    ctx.restore();
+    return true;
+}
+
+function drawMorePill(ctx, x, y, label, compact) {
+    const fontSize = compact ? 15 : 16;
+    const pillHeight = compact ? 28 : 30;
+    ctx.save();
+    ctx.font = font(600, fontSize);
+    const textWidth = ctx.measureText(label).width;
+    const pillWidth = textWidth + 22;
+    const pillX = x - pillWidth;
+    ctx.shadowColor = 'rgba(0, 0, 0, 0.32)';
+    ctx.shadowBlur = 9;
+    ctx.shadowOffsetY = 2;
+    roundRectPath(ctx, pillX, y, pillWidth, pillHeight, pillHeight / 2);
+    ctx.fillStyle = 'rgba(15, 23, 42, 0.82)';
+    ctx.fill();
+    ctx.restore();
+    ctx.font = font(600, fontSize);
+    ctx.fillStyle = '#f8fafc';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(label, pillX + pillWidth / 2, y + pillHeight / 2 + 1);
+    ctx.textAlign = 'left';
+    ctx.textBaseline = 'alphabetic';
+}
+
+function drawPhotoMeta(ctx, meta, x, y, width, height, pad, compact) {
+    const source = meta || {};
+    const weather = weatherContentFromStop(source);
+    const comment = String(source.comment || '').trim();
+    const address = String(source.address || '').trim();
+
+    const addressSize = compact ? 25 : 31;
+    const noteSize = compact ? 21 : 25;
+    const noteLineHeight = compact ? 25 : 30;
+    const metaFontSize = compact ? 20 : 23;
+    const glyphSize = compact ? 21 : 24;
+    const rowHeight = compact ? 24 : 28;
+    const gap = compact ? 5 : 7;
+
+    ctx.font = font(600, addressSize);
+    const addressText = ellipsizeLine(ctx, address, width - pad * 2);
+
+    let noteLines = [];
+    if (comment) {
+        ctx.font = font(500, noteSize, true);
+        const maxWidth = width - pad * 2;
+        const all = wrapAllLines(ctx, `“${comment}”`, maxWidth);
+        const maxLines = compact ? 1 : 2;
+        noteLines = all.slice(0, maxLines);
+        if (all.length > maxLines) {
+            noteLines[noteLines.length - 1] = ellipsizeLine(ctx, noteLines[noteLines.length - 1], maxWidth);
+        }
+    }
+
+    const hasWeatherRow = weather.weatherCode !== null
+        || Boolean(weather.temperature) || Boolean(weather.condition) || Boolean(weather.altitude);
+    const addressBox = addressSize + 6;
+    let blockHeight = addressBox;
+    if (hasWeatherRow) blockHeight += gap + rowHeight;
+    if (noteLines.length) blockHeight += gap + noteLines.length * noteLineHeight;
+
+    let cursor = y + height - pad - blockHeight;
+
+    ctx.textAlign = 'left';
+    ctx.textBaseline = 'alphabetic';
+    ctx.font = font(600, addressSize);
+    ctx.fillStyle = '#f8fafc';
+    ctx.fillText(addressText, x + pad, cursor + addressSize);
+    cursor += addressBox;
+
+    if (hasWeatherRow) {
+        cursor += gap;
+        drawWeatherRow(ctx, weather, x + pad, cursor + rowHeight / 2, width - pad * 2, {
+            glyphSize,
+            fontSize: metaFontSize,
+            accent: '#f8fafc',
+            strongColor: '#f8fafc',
+            mutedColor: 'rgba(248, 250, 252, 0.84)'
+        });
+        cursor += rowHeight;
+    }
+
+    if (noteLines.length) {
+        cursor += gap;
+        ctx.textAlign = 'left';
+        ctx.textBaseline = 'alphabetic';
+        ctx.font = font(500, noteSize, true);
+        ctx.fillStyle = 'rgba(248, 250, 252, 0.92)';
+        noteLines.forEach((line, index) => {
+            ctx.fillText(line, x + pad, cursor + noteLineHeight - (compact ? 6 : 7) + index * noteLineHeight);
+        });
     }
     ctx.textAlign = 'left';
     ctx.textBaseline = 'alphabetic';
 }
 
+function drawPhotoTile(ctx, photo, x, y, width, height, radius, palette, compact) {
+    const img = photo.img;
+    if (!img) return;
+
+    ctx.save();
+    roundRectPath(ctx, x, y, width, height, radius);
+    ctx.clip();
+    const iw = img.naturalWidth || img.width || 0;
+    const ih = img.naturalHeight || img.height || 0;
+    if (iw && ih) {
+        const boxRatio = width / height;
+        const imgRatio = iw / ih;
+        let sx = 0;
+        let sy = 0;
+        let sw = iw;
+        let sh = ih;
+        if (imgRatio > boxRatio) {
+            sw = ih * boxRatio;
+            sx = (iw - sw) / 2;
+        } else {
+            sh = iw / boxRatio;
+            sy = (ih - sh) * 0.42;
+        }
+        ctx.drawImage(img, sx, sy, sw, sh, x, y, width, height);
+    }
+    const scrimHeight = Math.min(height, Math.max(170, Math.min(340, height * 0.68)));
+    const scrimTop = y + height - scrimHeight;
+    const gradient = ctx.createLinearGradient(0, scrimTop, 0, y + height);
+    gradient.addColorStop(0, 'rgba(15, 23, 42, 0)');
+    gradient.addColorStop(0.35, 'rgba(15, 23, 42, 0.68)');
+    gradient.addColorStop(1, 'rgba(15, 23, 42, 0.94)');
+    ctx.fillStyle = gradient;
+    ctx.fillRect(x, scrimTop, width, y + height - scrimTop);
+    ctx.restore();
+
+    const pad = compact ? 14 : 18;
+    const badgeRadius = compact ? 17 : 20;
+    drawNumberBadge(ctx, x + pad + badgeRadius, y + pad + badgeRadius, photo.number, badgeRadius, palette, {
+        shadow: true,
+        ringWidth: 3
+    });
+    if (photo.moreCount > 0) {
+        drawMorePill(
+            ctx,
+            x + width - pad,
+            y + pad,
+            t('collections.storyCardMorePhotos', { count: photo.moreCount }),
+            compact
+        );
+    }
+    drawPhotoMeta(ctx, photo.meta, x, y, width, height, pad, compact);
+}
+
 function drawPhotoGrid(ctx, images, x, y, width, height, palette, moreCount = 0) {
-    const gap = 12;
-    const radius = 26;
+    const gap = PHOTO_GAP;
+    const radius = PHOTO_RADIUS;
     const count = images.length;
+    const compact = count >= 5;
     const withMore = (photo, extra) => (extra > 0 ? { ...photo, moreCount: extra } : photo);
+
     if (count === 1) {
-        drawCoverImage(ctx, withMore(images[0], moreCount), x, y, width, height, radius, palette);
+        drawPhotoTile(ctx, withMore(images[0], moreCount), x, y, width, height, radius, palette, false);
         return;
     }
     if (count === 2) {
         const cellWidth = (width - gap) / 2;
-        drawCoverImage(ctx, images[0], x, y, cellWidth, height, radius, palette);
-        drawCoverImage(ctx, withMore(images[1], moreCount), x + cellWidth + gap, y, cellWidth, height, radius, palette);
+        drawPhotoTile(ctx, images[0], x, y, cellWidth, height, radius, palette, false);
+        drawPhotoTile(ctx, withMore(images[1], moreCount), x + cellWidth + gap, y, cellWidth, height, radius, palette, false);
         return;
     }
     if (count === 3) {
-        const leftWidth = Math.round((width - gap) * 0.62);
-        const rightWidth = width - gap - leftWidth;
-        const rightHeight = (height - gap) / 2;
-        drawCoverImage(ctx, images[0], x, y, leftWidth, height, radius, palette);
-        drawCoverImage(ctx, images[1], x + leftWidth + gap, y, rightWidth, rightHeight, radius, palette);
-        drawCoverImage(ctx, withMore(images[2], moreCount), x + leftWidth + gap, y + rightHeight + gap, rightWidth, rightHeight, radius, palette);
+        const rowHeight = (height - gap) / 2;
+        const cellWidth = (width - gap) / 2;
+        drawPhotoTile(ctx, images[0], x, y, cellWidth, rowHeight, radius, palette, false);
+        drawPhotoTile(ctx, images[1], x + cellWidth + gap, y, cellWidth, rowHeight, radius, palette, false);
+        drawPhotoTile(ctx, withMore(images[2], moreCount), x, y + rowHeight + gap, width, rowHeight, radius, palette, false);
         return;
     }
+    if (count === 4) {
+        const cellWidth = (width - gap) / 2;
+        const cellHeight = (height - gap) / 2;
+        drawPhotoTile(ctx, images[0], x, y, cellWidth, cellHeight, radius, palette, false);
+        drawPhotoTile(ctx, images[1], x + cellWidth + gap, y, cellWidth, cellHeight, radius, palette, false);
+        drawPhotoTile(ctx, images[2], x, y + cellHeight + gap, cellWidth, cellHeight, radius, palette, false);
+        drawPhotoTile(ctx, withMore(images[3], moreCount), x + cellWidth + gap, y + cellHeight + gap, cellWidth, cellHeight, radius, palette, false);
+        return;
+    }
+    const rowHeight = (height - gap * 2) / 3;
     const cellWidth = (width - gap) / 2;
-    const cellHeight = (height - gap) / 2;
-    drawCoverImage(ctx, images[0], x, y, cellWidth, cellHeight, radius, palette);
-    drawCoverImage(ctx, images[1], x + cellWidth + gap, y, cellWidth, cellHeight, radius, palette);
-    drawCoverImage(ctx, images[2], x, y + cellHeight + gap, cellWidth, cellHeight, radius, palette);
-    drawCoverImage(ctx, withMore(images[3], moreCount), x + cellWidth + gap, y + cellHeight + gap, cellWidth, cellHeight, radius, palette);
+    if (count === 5) {
+        drawPhotoTile(ctx, images[0], x, y, cellWidth, rowHeight, radius, palette, compact);
+        drawPhotoTile(ctx, images[1], x + cellWidth + gap, y, cellWidth, rowHeight, radius, palette, compact);
+        drawPhotoTile(ctx, images[2], x, y + rowHeight + gap, cellWidth, rowHeight, radius, palette, compact);
+        drawPhotoTile(ctx, images[3], x + cellWidth + gap, y + rowHeight + gap, cellWidth, rowHeight, radius, palette, compact);
+        drawPhotoTile(ctx, withMore(images[4], moreCount), x, y + (rowHeight + gap) * 2, width, rowHeight, radius, palette, compact);
+        return;
+    }
+    drawPhotoTile(ctx, images[0], x, y, cellWidth, rowHeight, radius, palette, compact);
+    drawPhotoTile(ctx, images[1], x + cellWidth + gap, y, cellWidth, rowHeight, radius, palette, compact);
+    drawPhotoTile(ctx, images[2], x, y + rowHeight + gap, cellWidth, rowHeight, radius, palette, compact);
+    drawPhotoTile(ctx, images[3], x + cellWidth + gap, y + rowHeight + gap, cellWidth, rowHeight, radius, palette, compact);
+    drawPhotoTile(ctx, images[4], x, y + (rowHeight + gap) * 2, cellWidth, rowHeight, radius, palette, compact);
+    drawPhotoTile(ctx, withMore(images[5], moreCount), x + cellWidth + gap, y + (rowHeight + gap) * 2, cellWidth, rowHeight, radius, palette, compact);
+}
+
+function drawFallbackCard(ctx, stop, x, y, width, height, palette) {
+    roundRectPath(ctx, x, y, width, height, 20);
+    ctx.fillStyle = palette.panel;
+    ctx.fill();
+    ctx.strokeStyle = palette.panelBorder;
+    ctx.lineWidth = 2;
+    ctx.stroke();
+
+    const pad = 18;
+    const badgeRadius = 14;
+    const badgeCx = x + pad + badgeRadius;
+    const badgeCy = y + pad + badgeRadius;
+    drawNumberBadge(ctx, badgeCx, badgeCy, stop.number, badgeRadius, palette, {
+        ring: palette.background,
+        ringWidth: 3
+    });
+
+    const textX = x + pad + badgeRadius * 2 + 10;
+    ctx.textAlign = 'left';
+    ctx.textBaseline = 'alphabetic';
+    ctx.font = font(600, 23);
+    ctx.fillStyle = palette.strong;
+    const address = ellipsizeLine(ctx, String(stop.address || ''), Math.max(40, x + width - pad - textX));
+    ctx.fillText(address, textX, badgeCy + 8);
+
+    const rowCenter = y + pad + badgeRadius * 2 + 16;
+    const weather = weatherContentFromStop(stop);
+    const hasWeatherRow = drawWeatherRow(ctx, weather, x + pad, rowCenter, width - pad * 2, {
+        glyphSize: 20,
+        fontSize: 19,
+        accent: palette.accent,
+        strongColor: palette.strong,
+        mutedColor: palette.muted
+    });
+
+    const comment = String(stop.comment || '').trim();
+    if (comment) {
+        let rowTop = y + pad + badgeRadius * 2 + 32;
+        if (!hasWeatherRow) rowTop -= 4;
+        const maxLines = Math.max(1, Math.min(2, Math.floor((y + height - pad - rowTop) / 26)));
+        ctx.font = font(500, 20, true);
+        const maxWidth = width - pad * 2;
+        const all = wrapAllLines(ctx, `“${comment}”`, maxWidth);
+        const lines = all.slice(0, maxLines);
+        if (all.length > maxLines) {
+            lines[lines.length - 1] = ellipsizeLine(ctx, lines[lines.length - 1], maxWidth);
+        }
+        ctx.fillStyle = palette.text;
+        ctx.textAlign = 'left';
+        ctx.textBaseline = 'alphabetic';
+        lines.forEach((line, index) => {
+            ctx.fillText(line, x + pad, rowTop + 20 + index * 26);
+        });
+    }
+    ctx.textAlign = 'left';
+    ctx.textBaseline = 'alphabetic';
+}
+
+function drawFallbackStops(ctx, stops, x, y, width, height, palette) {
+    const list = (stops || []).slice(0, MAX_PHOTOS);
+    if (list.length === 0) return;
+    const gap = 14;
+    const rows = Math.ceil(list.length / 2);
+    const fullWidth = list.length === 1;
+    const cellWidth = fullWidth ? width : (width - gap) / 2;
+    const cellHeight = Math.min(210, (height - gap * (rows - 1)) / rows);
+    list.forEach((stop, index) => {
+        const isLastOdd = index === list.length - 1 && list.length % 2 === 1 && list.length > 1;
+        const col = index % 2;
+        const row = Math.floor(index / 2);
+        const cardWidth = isLastOdd || fullWidth ? width : cellWidth;
+        const cardX = isLastOdd || fullWidth ? x : x + col * (cellWidth + gap);
+        const cardY = y + row * (cellHeight + gap);
+        drawFallbackCard(ctx, stop, cardX, cardY, cardWidth, cellHeight, palette);
+    });
 }
 
 function clampLatitude(lat) {
@@ -326,7 +708,7 @@ function computeMapView(positions, width, height) {
     if (raw.length === 0) return null;
 
     const usableWidth = width - MAP_SIDE_PAD * 2;
-    const usableHeight = height - MAP_TOP_PAD - MAP_BOTTOM_PAD;
+    const usableHeight = Math.max(20, height - MAP_TOP_PAD - MAP_BOTTOM_PAD);
     let zoom = 14;
     if (raw.length > 1) {
         const minLon = Math.min(...raw.map(p => p.lon));
@@ -432,7 +814,7 @@ function drawDottedArc(ctx, from, to, palette, radius) {
     const dy = to.y - from.y;
     const distance = Math.hypot(dx, dy);
     if (distance < 6) return;
-    const offset = Math.min(72, Math.max(16, distance * 0.16));
+    const offset = Math.min(48, Math.max(12, distance * 0.14));
     const normalX = -dy / distance;
     const normalY = dx / distance;
     const controlX = (from.x + to.x) / 2 + normalX * offset;
@@ -453,12 +835,12 @@ function drawDottedArc(ctx, from, to, palette, radius) {
 }
 
 function drawStopMap(ctx, mapView, tiles, x, y, width, height, palette) {
-    roundRectPath(ctx, x, y, width, height, 28);
+    roundRectPath(ctx, x, y, width, height, MAP_RADIUS);
     ctx.fillStyle = palette.panel;
     ctx.fill();
 
     ctx.save();
-    roundRectPath(ctx, x, y, width, height, 28);
+    roundRectPath(ctx, x, y, width, height, MAP_RADIUS);
     ctx.clip();
 
     // Fallback paper-map grid (also visible if tiles are unavailable).
@@ -493,536 +875,47 @@ function drawStopMap(ctx, mapView, tiles, x, y, width, height, palette) {
         }
     }
 
-    const radius = count > 16 ? 15 : count > 10 ? 18 : 21;
+    const radius = count > 16 ? 14 : count > 10 ? 16 : 19;
     points.forEach(p => {
-        drawNumberBadge(ctx, p.x, p.y, p.index, radius, palette, { ring: palette.background, ringWidth: 3.5 });
+        drawNumberBadge(ctx, p.x, p.y, p.index, radius, palette, { ring: palette.background, ringWidth: 3 });
     });
     ctx.textBaseline = 'middle';
-
-    // Panel label, stop-order legend and OSM attribution (when tiles loaded).
-    ctx.textAlign = 'left';
-    ctx.textBaseline = 'middle';
-    ctx.font = font(600, 16);
-    const routeLabel = t('collections.storyCardRoute').toLocaleUpperCase();
-    const routeWidth = ctx.measureText(routeLabel).width;
-    drawPill(ctx, x + 22, y + 18, routeWidth + 26, 32, palette);
-    ctx.fillStyle = palette.muted;
-    ctx.fillText(routeLabel, x + 35, y + 35);
-
-    if (showArcs) {
-        ctx.font = font(500, 16);
-        const legendText = t('collections.storyCardOrder');
-        const textWidth = ctx.measureText(legendText).width;
-        const legendWidth = 14 + 26 + 8 + textWidth + 14;
-        const legendX = x + 22;
-        const legendY = y + height - 18 - 32;
-        drawPill(ctx, legendX, legendY, legendWidth, 32, palette);
-        ctx.fillStyle = palette.arcHalo;
-        for (let i = 0; i < 3; i++) {
-            ctx.beginPath();
-            ctx.arc(legendX + 17 + i * 8, legendY + 16, 4.2, 0, Math.PI * 2);
-            ctx.fill();
-        }
-        ctx.fillStyle = palette.arc;
-        for (let i = 0; i < 3; i++) {
-            ctx.beginPath();
-            ctx.arc(legendX + 17 + i * 8, legendY + 16, 2.4, 0, Math.PI * 2);
-            ctx.fill();
-        }
-        ctx.fillStyle = palette.muted;
-        ctx.fillText(legendText, legendX + 48, legendY + 17);
-    }
 
     if (hasTiles) {
-        ctx.font = font(500, 13);
+        ctx.textAlign = 'left';
+        ctx.textBaseline = 'middle';
+        ctx.font = font(500, 14);
         const attribution = '© OpenStreetMap contributors';
-        const attrWidth = ctx.measureText(attribution).width;
-        const pillWidth = attrWidth + 20;
-        const attrX = x + width - 18 - pillWidth;
-        const attrY = y + height - 16 - 26;
-        drawPill(ctx, attrX, attrY, pillWidth, 26, palette, 0.88);
+        const textWidth = ctx.measureText(attribution).width;
+        const pillWidth = textWidth + 22;
+        const pillHeight = 28;
+        const attrX = x + width - 14 - pillWidth;
+        const attrY = y + height - 14 - pillHeight;
+        drawPill(ctx, attrX, attrY, pillWidth, pillHeight, palette, 0.88);
         ctx.fillStyle = palette.muted;
-        ctx.fillText(attribution, attrX + 10, attrY + 14);
+        ctx.fillText(attribution, attrX + 11, attrY + pillHeight / 2 + 1);
     }
 
     ctx.restore();
     ctx.strokeStyle = palette.panelBorder;
     ctx.lineWidth = 2;
-    roundRectPath(ctx, x, y, width, height, 28);
+    roundRectPath(ctx, x, y, width, height, MAP_RADIUS);
     ctx.stroke();
     ctx.textAlign = 'left';
     ctx.textBaseline = 'alphabetic';
 }
 
-function drawStats(ctx, stats, x, y, width, palette, height = 104) {
-    const items = [
-        [t('collections.days'), String(stats.days ?? 0)],
-        [t('collections.stopsLabel'), String(stats.stops ?? 0)],
-        [t('collections.distance'), String(stats.distance || '0 m')],
-        [t('collections.cities'), String(stats.cities ?? 0)],
-        [t('collections.countries'), String(stats.countries ?? 0)]
-    ];
-    const compact = height < 100;
-    const labelY = compact ? 28 : 34;
-    const valueY = compact ? 68 : 80;
-    const dividerPad = compact ? 16 : 24;
-    ctx.strokeStyle = palette.panelBorder;
-    ctx.lineWidth = 2;
-    ctx.beginPath();
-    ctx.moveTo(x, y);
-    ctx.lineTo(x + width, y);
-    ctx.moveTo(x, y + height);
-    ctx.lineTo(x + width, y + height);
-    ctx.stroke();
-
-    const colWidth = width / items.length;
-    items.forEach(([label, value], index) => {
-        const cx = x + colWidth * index + colWidth / 2;
-        if (index > 0) {
-            ctx.strokeStyle = palette.panelBorder;
-            ctx.lineWidth = 1.5;
-            ctx.beginPath();
-            ctx.moveTo(x + colWidth * index, y + dividerPad);
-            ctx.lineTo(x + colWidth * index, y + height - dividerPad);
-            ctx.stroke();
-        }
-        ctx.textAlign = 'center';
-        ctx.textBaseline = 'alphabetic';
-        ctx.font = font(600, 17);
-        ctx.fillStyle = palette.muted;
-        ctx.fillText(String(label).toLocaleUpperCase(), cx, y + labelY);
-        let valueSize = compact ? 30 : 34;
-        ctx.font = font(700, valueSize);
-        while (valueSize > 22 && ctx.measureText(value).width > colWidth - 18) {
-            valueSize -= 2;
-            ctx.font = font(700, valueSize);
-        }
-        ctx.fillStyle = palette.strong;
-        ctx.fillText(value, cx, y + valueY);
-    });
-    ctx.textAlign = 'left';
-}
-
-function drawHighlights(ctx, highlights, x, y, width, palette, height = 78) {
-    if (!highlights || highlights.length === 0) return 0;
-    const gap = 14;
-    const compact = height < 74;
-    const itemWidth = (width - gap * (highlights.length - 1)) / highlights.length;
-    highlights.forEach((item, index) => {
-        const ix = x + index * (itemWidth + gap);
-        roundRectPath(ctx, ix, y, itemWidth, height, 18);
-        ctx.fillStyle = palette.panel;
-        ctx.fill();
-        ctx.strokeStyle = palette.panelBorder;
-        ctx.lineWidth = 2;
-        ctx.stroke();
-        ctx.textAlign = 'left';
-        ctx.textBaseline = 'alphabetic';
-        ctx.font = font(600, 16);
-        ctx.fillStyle = palette.muted;
-        ctx.fillText(String(item.label || '').toLocaleUpperCase(), ix + 20, y + (compact ? 25 : 30));
-        ctx.font = font(700, compact ? 25 : 29);
-        ctx.fillStyle = palette.strong;
-        ctx.fillText(String(item.value || ''), ix + 20, y + (compact ? 53 : 62));
-    });
-    ctx.textAlign = 'left';
-    return height;
-}
-
-function drawWeatherGlyph(ctx, code, cx, cy, size, palette) {
-    const cloudPath = new Path2D('M17.5 19A3.5 3.5 0 0 0 21 15.5c0-2.79-2.54-4.5-5-4.5-.42-1.03-1.42-2.5-3.5-2.5a4.5 4.5 0 0 0-4.5 4.5c0 .14 0 .27.02.4A4 4 0 0 0 4 17a3.5 3.5 0 0 0 3.5 3.5h10z');
-    ctx.save();
-    ctx.translate(cx - size / 2, cy - size / 2);
-    ctx.scale(size / 24, size / 24);
-    ctx.strokeStyle = palette.accent;
-    ctx.fillStyle = palette.accent;
-    ctx.lineWidth = 2.1;
-    ctx.lineCap = 'round';
-    ctx.lineJoin = 'round';
-
-    const sun = (sx, sy, r) => {
-        ctx.beginPath();
-        ctx.arc(sx, sy, r, 0, Math.PI * 2);
-        ctx.stroke();
-        for (let i = 0; i < 8; i++) {
-            const angle = (Math.PI * 2 * i) / 8;
-            ctx.beginPath();
-            ctx.moveTo(sx + Math.cos(angle) * (r + 1.8), sy + Math.sin(angle) * (r + 1.8));
-            ctx.lineTo(sx + Math.cos(angle) * (r + 3.8), sy + Math.sin(angle) * (r + 3.8));
-            ctx.stroke();
-        }
-    };
-    const cloud = () => {
-        ctx.stroke(cloudPath);
-        ctx.strokeStyle = palette.accent;
-    };
-    const rainLines = () => {
-        for (let i = 0; i < 3; i++) {
-            ctx.beginPath();
-            ctx.moveTo(8 + i * 3.6, 20);
-            ctx.lineTo(7 + i * 3.6, 22.5);
-            ctx.stroke();
-        }
-    };
-    const snowFlakes = () => {
-        for (let i = 0; i < 3; i++) {
-            const fx = 8 + i * 4;
-            const fy = 21;
-            ctx.beginPath();
-            ctx.moveTo(fx - 1.3, fy);
-            ctx.lineTo(fx + 1.3, fy);
-            ctx.moveTo(fx, fy - 1.3);
-            ctx.lineTo(fx, fy + 1.3);
-            ctx.stroke();
-        }
-    };
-
-    if (code === 0) {
-        sun(12, 12, 4.5);
-    } else if (code === 1 || code === 2) {
-        sun(16.5, 7.5, 2.9);
-        ctx.save();
-        ctx.translate(1.6, 1.2);
-        ctx.scale(0.84, 0.84);
-        ctx.stroke(cloudPath);
-        ctx.restore();
-    } else if (code >= 45 && code <= 48) {
-        cloud();
-        ctx.beginPath();
-        ctx.moveTo(4.5, 21.5);
-        ctx.lineTo(19.5, 21.5);
-        ctx.moveTo(7, 23.2);
-        ctx.lineTo(17, 23.2);
-        ctx.stroke();
-    } else if (code === 51 || code === 53 || code === 55) {
-        cloud();
-        rainLines();
-    } else if (code === 56 || code === 57 || (code >= 61 && code <= 67)) {
-        cloud();
-        rainLines();
-    } else if ((code >= 71 && code <= 77) || code === 85 || code === 86) {
-        cloud();
-        snowFlakes();
-    } else if ((code >= 80 && code <= 82)) {
-        cloud();
-        rainLines();
-    } else if (code >= 95) {
-        cloud();
-        ctx.beginPath();
-        ctx.moveTo(12.5, 19.5);
-        ctx.lineTo(10, 22.3);
-        ctx.lineTo(12.6, 22.3);
-        ctx.lineTo(11, 24);
-        ctx.stroke();
-    } else {
-        cloud();
-    }
-    ctx.restore();
-}
-
-function drawMountainGlyph(ctx, cx, cy, size, palette) {
-    ctx.save();
-    ctx.translate(cx - size / 2, cy - size / 2);
-    ctx.scale(size / 24, size / 24);
-    ctx.strokeStyle = palette.accent;
-    ctx.fillStyle = palette.accent;
-    ctx.lineWidth = 2.1;
-    ctx.lineCap = 'round';
-    ctx.lineJoin = 'round';
-    ctx.beginPath();
-    ctx.moveTo(2, 20);
-    ctx.lineTo(9, 7);
-    ctx.lineTo(13, 14);
-    ctx.lineTo(16, 10);
-    ctx.lineTo(22, 20);
-    ctx.closePath();
-    ctx.stroke();
-    ctx.beginPath();
-    ctx.moveTo(7.2, 11.5);
-    ctx.lineTo(9, 8.5);
-    ctx.lineTo(10.8, 11.5);
-    ctx.stroke();
-    ctx.restore();
-}
-
-function noteWeatherContent(note) {
-    const code = (note.weatherCode !== undefined && note.weatherCode !== null) ? parseInt(note.weatherCode, 10) : NaN;
-    const validCode = Number.isFinite(code) ? code : null;
-    let condition = '';
-    if (validCode !== null) {
-        const text = getWeatherText(validCode);
-        if (text !== t('weather.unknown')) condition = text;
-    }
-    const tempValue = parseFloat(note.temperature);
-    const temperature = Number.isFinite(tempValue) ? `${Math.round(tempValue)} °C` : '';
-    const elevationValue = parseFloat(note.elevation);
-    let altitude = '';
-    if (Number.isFinite(elevationValue)) {
-        const meters = Math.round(elevationValue);
-        altitude = meters < 0
-            ? t('moment.belowSea', { value: Math.abs(meters) })
-            : t('moment.aboveSea', { value: meters });
-    }
-    return { weatherCode: validCode, condition, temperature, altitude };
-}
-
-function fieldNoteMetrics(width, dense = false) {
-    if (dense) {
-        const padX = 12;
-        const badgeRadius = 10;
-        const headerCenterY = 10 + badgeRadius;
-        const contentTop = 10 + badgeRadius * 2 + 6;
-        return {
-            wide: false,
-            dense: true,
-            padX,
-            badgeRadius,
-            headerCenterY,
-            textX: padX + badgeRadius * 2 + 8,
-            contentTop,
-            bottomPad: 4,
-            addressSize: 16,
-            dateSize: 13,
-            addressBaseline: headerCenterY - 2,
-            dateBaseline: headerCenterY + badgeRadius + 3,
-            commentSize: 18,
-            commentLineHeight: 20,
-            weatherGlyph: 20,
-            weatherRowHeight: 23,
-            altitudeGlyph: 20,
-            altitudeRowHeight: 21,
-            weatherTempSize: 20,
-            weatherConditionSize: 16,
-            altitudeSize: 16
-        };
-    }
-    const wide = width >= 700;
-    const padX = wide ? 20 : 14;
-    const badgeRadius = wide ? 14 : 12;
-    const headerCenterY = 12 + badgeRadius;
-    const textX = padX + badgeRadius * 2 + 10;
-    const contentTop = wide ? 12 + badgeRadius * 2 + 8 : 12 + badgeRadius * 2 + 10;
-    return {
-        wide,
-        padX,
-        badgeRadius,
-        headerCenterY,
-        textX,
-        contentTop,
-        bottomPad: 6,
-        addressSize: wide ? 22 : 18,
-        dateSize: wide ? 15 : 14,
-        addressBaseline: headerCenterY - 2,
-        dateBaseline: headerCenterY + badgeRadius + 3,
-        commentSize: wide ? 24 : 20,
-        commentLineHeight: wide ? 27 : 24,
-        weatherGlyph: wide ? 27 : 24,
-        weatherRowHeight: wide ? 28 : 28,
-        altitudeGlyph: wide ? 24 : 22,
-        altitudeRowHeight: wide ? 24 : 24,
-        weatherTempSize: wide ? 23 : 21,
-        weatherConditionSize: wide ? 19 : 17,
-        altitudeSize: wide ? 19 : 18
-    };
-}
-
-function drawFieldNoteHeader(ctx, note, x, y, width, palette, m) {
-    drawNumberBadge(ctx, x + m.padX + m.badgeRadius, y + m.headerCenterY, note.number,
-        m.badgeRadius, palette, { ring: palette.background, ringWidth: 3 });
-    ctx.textAlign = 'left';
-    ctx.textBaseline = 'alphabetic';
-    ctx.font = font(600, m.addressSize);
-    ctx.fillStyle = palette.strong;
-    const addressMax = width - m.textX - m.padX;
-    const address = ellipsizeLine(ctx, String(note.address || ''), addressMax);
-    ctx.fillText(address, x + m.textX, y + m.addressBaseline);
-    ctx.font = font(500, m.dateSize);
-    ctx.fillStyle = palette.muted;
-    const date = ellipsizeLine(ctx, String(note.dateLabel || ''), addressMax);
-    ctx.fillText(date, x + m.textX, y + m.dateBaseline);
-}
-
-function measureFieldNote(note, ctx, width, dense = false) {
-    if (!note) return null;
-    const m = fieldNoteMetrics(width, dense);
-    const weather = noteWeatherContent(note);
-    const hasWeatherRow = Boolean(weather.temperature || weather.condition);
-    const hasAltitudeRow = Boolean(weather.altitude);
-    const weatherHeight = (hasWeatherRow ? m.weatherRowHeight : 0)
-        + (hasAltitudeRow ? m.altitudeRowHeight : 0);
-    if (note.kind === 'comment') {
-        ctx.font = font(500, m.commentSize, true);
-        const maxWidth = width - m.padX * 2;
-        const all = wrapAllLines(ctx, `“${String(note.text || '').trim()}”`, maxWidth);
-        const lines = all.slice(0, 2);
-        if (all.length > 2) lines[1] = ellipsizeLine(ctx, lines[1], maxWidth);
-        const lineCount = Math.max(1, lines.length);
-        const bodyTop = m.contentTop + lineCount * m.commentLineHeight;
-        const rowGap = weatherHeight > 0 ? 2 : 0;
-        const height = bodyTop + rowGap + weatherHeight + m.bottomPad;
-        return {
-            kind: 'comment', lines, height, metrics: m,
-            ...weather, hasWeatherRow, hasAltitudeRow
-        };
-    }
-    const height = m.contentTop + weatherHeight + m.bottomPad;
-    return {
-        kind: 'weather', ...weather, hasWeatherRow, hasAltitudeRow,
-        height, metrics: m
-    };
-}
-
-function drawFieldNoteCard(ctx, note, measured, x, y, width, palette) {
-    const m = measured.metrics;
-    roundRectPath(ctx, x, y, width, measured.height, 18);
-    ctx.fillStyle = palette.panel;
-    ctx.fill();
-    ctx.strokeStyle = palette.panelBorder;
-    ctx.lineWidth = 2;
-    ctx.stroke();
-
-    drawFieldNoteHeader(ctx, note, x, y, width, palette, m);
-
-    let rowTop = y + m.contentTop;
-    if (measured.kind === 'comment') {
-        ctx.font = font(500, m.commentSize, true);
-        ctx.fillStyle = palette.text;
-        ctx.textAlign = 'left';
-        ctx.textBaseline = 'alphabetic';
-        const firstBaseline = y + m.contentTop + m.commentLineHeight - 3;
-        measured.lines.forEach((line, index) => {
-            ctx.fillText(line, x + m.padX, firstBaseline + index * m.commentLineHeight);
-        });
-        rowTop = y + m.contentTop + Math.max(1, measured.lines.length) * m.commentLineHeight;
-        if (measured.hasWeatherRow || measured.hasAltitudeRow) rowTop += 2;
-    }
-
-    if (measured.hasWeatherRow) {
-        const centerY = rowTop + m.weatherRowHeight / 2;
-        let textX = x + m.padX;
-        if (measured.weatherCode !== null) {
-            drawWeatherGlyph(ctx, measured.weatherCode, x + m.padX + m.weatherGlyph / 2,
-                centerY, m.weatherGlyph, palette);
-            textX = x + m.padX + m.weatherGlyph + 10;
-        }
-        let cursorX = textX;
-        ctx.textAlign = 'left';
-        ctx.textBaseline = 'middle';
-        if (measured.temperature) {
-            ctx.font = font(700, m.weatherTempSize);
-            ctx.fillStyle = palette.strong;
-            ctx.fillText(measured.temperature, cursorX, centerY + 1);
-            cursorX += ctx.measureText(measured.temperature).width + 7;
-        }
-        if (measured.condition) {
-            ctx.font = font(500, m.weatherConditionSize);
-            ctx.fillStyle = palette.muted;
-            const remaining = Math.max(20, x + width - m.padX - cursorX);
-            const condition = ellipsizeLine(ctx, measured.condition, remaining);
-            ctx.fillText(condition, cursorX, centerY + 1);
-        }
-        rowTop += m.weatherRowHeight;
-    }
-    if (measured.hasAltitudeRow) {
-        const centerY = rowTop + m.altitudeRowHeight / 2;
-        drawMountainGlyph(ctx, x + m.padX + m.altitudeGlyph / 2, centerY, m.altitudeGlyph, palette);
-        ctx.textAlign = 'left';
-        ctx.textBaseline = 'middle';
-        ctx.font = font(500, m.altitudeSize);
-        ctx.fillStyle = palette.muted;
-        const altitudeMax = width - (m.padX * 2 + m.altitudeGlyph + 10);
-        const altitude = ellipsizeLine(ctx, measured.altitude, altitudeMax);
-        ctx.fillText(altitude, x + m.padX + m.altitudeGlyph + 10, centerY + 1);
-    }
-    ctx.textAlign = 'left';
-    ctx.textBaseline = 'alphabetic';
-}
-
-function drawFieldNotes(ctx, notes, x, y, width, palette, footerTop, omittedStops = 0) {
-    if (!notes || notes.length === 0) return 0;
-    const limited = notes.slice(0, 8);
-    const dense = limited.length >= 5;
-    const kinds = new Set(limited.map(note => note.kind));
-    const labelKey = kinds.size > 1
-        ? 'collections.storyCardMoments'
-        : (kinds.has('comment') ? 'collections.storyCardNote' : 'collections.storyCardWeather');
-    const label = t(labelKey).toLocaleUpperCase();
-    const columns = limited.length === 1 ? 1 : 2;
-    const colGap = dense ? 12 : 14;
-    const rowGap = dense ? 10 : 12;
-    const headerHeight = 24;
-    const gridWidth = (width - colGap) / 2;
-
-    const rows = [];
-    let index = 0;
-    while (index < limited.length) {
-        const remaining = limited.length - index;
-        const rowCount = columns === 1 ? 1 : (remaining === 1 ? 1 : 2);
-        const noteSlice = limited.slice(index, index + rowCount);
-        const cardWidth = rowCount === 1 ? width : gridWidth;
-        const items = noteSlice.map(note => ({
-            note,
-            measured: measureFieldNote(note, ctx, cardWidth, dense),
-            width: cardWidth
-        })).filter(item => Boolean(item.measured));
-        if (items.length > 0) {
-            const rowHeight = Math.max(...items.map(item => item.measured.height));
-            rows.push({ items, rowHeight });
-        }
-        index += rowCount;
-    }
-    if (rows.length === 0) return 0;
-
-    const firstTop = y + headerHeight;
-    if (firstTop + rows[0].rowHeight > footerTop - 16) return 0;
-
-    ctx.textAlign = 'left';
-    ctx.textBaseline = 'alphabetic';
-    ctx.font = font(600, 15);
-    ctx.fillStyle = palette.muted;
-    ctx.fillText(label, x, y + 15);
-
-    let cursorY = firstTop;
-    let drawnNotes = 0;
-    const drawHeaderCue = (count) => {
-        if (count <= 0) return;
-        ctx.textAlign = 'right';
-        ctx.textBaseline = 'alphabetic';
-        ctx.font = font(600, 14);
-        ctx.fillStyle = palette.muted;
-        ctx.fillText(t('collections.storyCardMoreStops', { count }), x + width, y + 15);
-        ctx.textAlign = 'left';
-    };
-
-    for (const row of rows) {
-        if (cursorY + row.rowHeight > footerTop - 16) break;
-        row.items.forEach((item, col) => {
-            const cardX = x + col * (gridWidth + colGap);
-            drawFieldNoteCard(ctx, item.note, item.measured, cardX, cursorY, item.width, palette);
-            drawnNotes++;
-        });
-        cursorY += row.rowHeight + rowGap;
-    }
-    if (drawnNotes === 0) return 0;
-    const hiddenNotes = Math.max(0, notes.length - drawnNotes) + omittedStops;
-    drawHeaderCue(hiddenNotes);
-    ctx.textAlign = 'left';
-    ctx.textBaseline = 'alphabetic';
-    return cursorY - rowGap - y;
-}
-
-function drawStoryCard(canvas, data, images, mapView, tiles, theme) {
+function drawStoryCard(canvas, data, images, mapView, tiles, theme, totalPhotos = 0) {
     const palette = PALETTES[theme] || PALETTES.light;
     const ctx = canvas.getContext('2d');
     ctx.clearRect(0, 0, CARD_WIDTH, CARD_HEIGHT);
     ctx.fillStyle = palette.background;
     ctx.fillRect(0, 0, CARD_WIDTH, CARD_HEIGHT);
 
-    let y = 94;
-    drawBrand(ctx, MARGIN, y, palette, 34);
-
-    const titleTop = 182;
-    const title = fitTitle(ctx, data.collectionName || t('nav.collections'), CONTENT_WIDTH, 3);
+    // Header: brand, headline (max 2 lines), date + minimal stats line.
+    drawBrand(ctx, MARGIN, 86, palette, 28);
+    const titleTop = 150;
+    const title = fitTitle(ctx, data.collectionName || t('nav.collections'), CONTENT_WIDTH, 2, 68, 40);
     ctx.font = font(700, title.size);
     ctx.fillStyle = palette.strong;
     ctx.textAlign = 'left';
@@ -1033,57 +926,53 @@ function drawStoryCard(canvas, data, images, mapView, tiles, theme) {
         ctx.fillText(line, MARGIN, titleY);
         titleY += titleLineHeight;
     });
-    y = titleY - Math.round(titleLineHeight * 0.72);
+    const metaY = titleY - titleLineHeight + 40;
 
+    const statsParts = [
+        `${data.stats?.stops ?? 0} ${t('collections.stopsLabel')}`,
+        `${data.stats?.days ?? 0} ${t('collections.days')}`,
+        String(data.stats?.distance || '0 m')
+    ];
+    const statsText = statsParts.join(' · ');
+    ctx.font = font(600, 21);
+    ctx.fillStyle = palette.muted;
+    ctx.textAlign = 'right';
+    ctx.fillText(statsText, CARD_WIDTH - MARGIN, metaY);
+    const statsWidth = ctx.measureText(statsText).width;
+
+    ctx.textAlign = 'left';
+    ctx.font = font(600, 26);
+    ctx.fillStyle = palette.muted;
     if (data.dateRange) {
-        ctx.font = font(600, 27);
-        ctx.fillStyle = palette.muted;
-        ctx.fillText(data.dateRange, MARGIN, y + 28);
-        y += 62;
-    } else {
-        y += 8;
+        const dateMax = Math.max(120, CONTENT_WIDTH - statsWidth - 28);
+        ctx.fillText(ellipsizeLine(ctx, data.dateRange, dateMax), MARGIN, metaY);
     }
 
-    const dense = ((data.notes && data.notes.length) || 0) >= 5;
-    const mapHeight = dense ? MAP_HEIGHT_DENSE : MAP_HEIGHT;
+    const contentTop = metaY + 30;
+    const contentBottom = CARD_HEIGHT - MARGIN;
+    const contentHeight = contentBottom - contentTop;
+    const gap = 16;
+
     if (images.length > 0) {
-        const photoHeight = dense ? 280 : 410;
-        const totalPhotos = (data.positions || []).filter(pos => pos && pos.photoKey).length;
+        const compactMap = images.length >= 5;
+        const mapHeight = compactMap ? MAP_HEIGHT_COMPACT : MAP_HEIGHT;
+        const gridHeight = Math.max(200, contentHeight - mapHeight - gap);
         const hiddenPhotos = Math.max(0, totalPhotos - images.length);
-        drawPhotoGrid(ctx, images, MARGIN, y + 10, CONTENT_WIDTH, photoHeight, palette, hiddenPhotos);
-        y += photoHeight + (dense ? 26 : 32);
+        drawPhotoGrid(ctx, images, MARGIN, contentTop, CONTENT_WIDTH, gridHeight, palette, hiddenPhotos);
+        drawStopMap(ctx, mapView, tiles, MARGIN, contentTop + gridHeight + gap, CONTENT_WIDTH, mapHeight, palette);
     } else {
-        y += 20;
+        drawStopMap(ctx, mapView, tiles, MARGIN, contentTop, CONTENT_WIDTH, MAP_HEIGHT_FALLBACK, palette);
+        const cardsTop = contentTop + MAP_HEIGHT_FALLBACK + gap;
+        const cardsHeight = contentBottom - cardsTop;
+        drawFallbackStops(ctx, data.stops || [], MARGIN, cardsTop, CONTENT_WIDTH, cardsHeight, palette);
     }
 
-    drawStopMap(ctx, mapView, tiles, MARGIN, y, CONTENT_WIDTH, mapHeight, palette);
-    y += mapHeight + (dense ? 22 : 30);
-
-    const statsHeight = dense ? 80 : 104;
-    drawStats(ctx, data.stats || {}, MARGIN, y, CONTENT_WIDTH, palette, statsHeight);
-    y += statsHeight + (dense ? 18 : 24);
-
-    const highlightHeight = drawHighlights(ctx, data.highlights, MARGIN, y, CONTENT_WIDTH, palette, dense ? 62 : 78);
-    if (highlightHeight) y += highlightHeight + (dense ? 14 : 20);
-
-    const footerTop = CARD_HEIGHT - 118;
-    if (data.notes && data.notes.length > 0) {
-        y += drawFieldNotes(ctx, data.notes, MARGIN, y + 6, CONTENT_WIDTH, palette, footerTop, data.stopsOmitted || 0);
-    }
-
-    ctx.strokeStyle = palette.panelBorder;
-    ctx.lineWidth = 2;
-    ctx.beginPath();
-    ctx.moveTo(MARGIN, footerTop);
-    ctx.lineTo(CARD_WIDTH - MARGIN, footerTop);
-    ctx.stroke();
-
-    drawBrand(ctx, MARGIN, CARD_HEIGHT - 62, palette, 24);
-    ctx.font = font(500, 18);
+    // Minimal footer mark in the bottom margin.
+    ctx.font = font(500, 16);
     ctx.fillStyle = palette.muted;
     ctx.textAlign = 'right';
     ctx.textBaseline = 'alphabetic';
-    ctx.fillText(t('collections.storyCardFooter'), CARD_WIDTH - MARGIN, CARD_HEIGHT - 62);
+    ctx.fillText(t('collections.storyCardFooter'), CARD_WIDTH - MARGIN, CARD_HEIGHT - 22);
     ctx.textAlign = 'left';
 }
 
@@ -1134,9 +1023,8 @@ export function openCollectionStoryCard(data) {
     let theme = requestedTheme;
     let images = [];
     let tiles = [];
-    const denseCard = ((data.notes && data.notes.length) || 0) >= 5;
-    const cardMapHeight = denseCard ? MAP_HEIGHT_DENSE : MAP_HEIGHT;
-    const mapView = computeMapView(data.positions || [], CONTENT_WIDTH, cardMapHeight);
+    let mapView = null;
+    let totalPhotos = 0;
     let objectUrls = [];
     let blob = null;
     let loading = true;
@@ -1196,7 +1084,7 @@ export function openCollectionStoryCard(data) {
     };
 
     const redraw = () => {
-        drawStoryCard(canvas, data, images, mapView, tiles, theme);
+        drawStoryCard(canvas, data, images, mapView, tiles, theme, totalPhotos);
         blob = null;
         updateThemeButtons();
     };
@@ -1244,29 +1132,52 @@ export function openCollectionStoryCard(data) {
     else dialog.setAttribute('open', '');
     updateThemeButtons();
 
+    const stopsByNumber = new Map((data.stops || []).map(stop => [stop.number, stop]));
     const photoCandidates = [];
     (data.positions || []).forEach((pos, index) => {
-        if (pos && pos.photoKey) photoCandidates.push({ pos, number: index + 1 });
+        if (pos && pos.photoKey) {
+            const number = index + 1;
+            photoCandidates.push({
+                pos,
+                number,
+                meta: stopsByNumber.get(number) || {
+                    number,
+                    address: t('common.unknownLocation'),
+                    comment: '',
+                    weatherCode: null,
+                    temperature: null,
+                    elevation: null
+                }
+            });
+        }
     });
-    const photoPositions = photoCandidates.slice(0, 4);
-    const tasks = photoPositions.map(({ pos, number }, index) =>
+    totalPhotos = photoCandidates.length;
+    const photoPositions = photoCandidates.slice(0, MAX_PHOTOS);
+    const tasks = photoPositions.map(({ pos, number, meta }, index) =>
         apiFetchPhoto(data.userId, pos.id, { thumb: index > 0 })
             .then(photoBlob => blobToImage(photoBlob))
             .then(({ img, url }) => {
                 objectUrls.push(url);
-                return { img, number };
+                return { img, number, meta };
             })
             .catch(() => null));
-    Promise.all([Promise.all(tasks), loadMapTiles(mapView)])
-        .then(([loaded, loadedTiles]) => {
-            images = loaded.filter(Boolean).slice(0, 4);
-            tiles = loadedTiles || [];
-            loading = false;
-            loadingEl.classList.add('hidden');
-            canvas.classList.remove('hidden');
-            themeRow.classList.remove('hidden');
-            actionsEl.classList.remove('hidden');
-            redraw();
+
+    Promise.all(tasks)
+        .then(loaded => {
+            images = loaded.filter(Boolean).slice(0, MAX_PHOTOS);
+            const mapHeight = images.length === 0
+                ? MAP_HEIGHT_FALLBACK
+                : (images.length >= 5 ? MAP_HEIGHT_COMPACT : MAP_HEIGHT);
+            mapView = computeMapView(data.positions || [], CONTENT_WIDTH, mapHeight);
+            return loadMapTiles(mapView).then(loadedTiles => {
+                tiles = loadedTiles || [];
+                loading = false;
+                loadingEl.classList.add('hidden');
+                canvas.classList.remove('hidden');
+                themeRow.classList.remove('hidden');
+                actionsEl.classList.remove('hidden');
+                redraw();
+            });
         })
         .catch(error => {
             console.warn('Could not create collection story card:', error);

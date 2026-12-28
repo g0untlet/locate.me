@@ -3778,6 +3778,31 @@ button.attribution-link.attribution-version:focus-visible {
     flex-shrink: 0;
 }
 
+.collection-detail-toolbar {
+    width: 100%;
+}
+
+.collection-detail-toolbar .collection-new-btn {
+    flex: 1 1 0;
+    min-width: 0;
+}
+
+.collection-detail-toolbar .collection-new-btn:disabled,
+.collection-story-card-btn:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+}
+
+.collection-detail-toolbar .collection-new-btn:disabled:hover {
+    background-color: var(--surface-subtle);
+    border-color: var(--border-color);
+}
+
+.collection-story-card-btn:disabled:hover {
+    background-color: var(--surface-subtle);
+    border-color: var(--border-color);
+}
+
 .collections-page-title {
     margin: 0 auto 0 0;
     font-size: 1.1rem;
@@ -4811,7 +4836,9 @@ button.attribution-link.attribution-version:focus-visible {
     display: block;
     width: auto;
     max-width: 100%;
-    height: min(60vh, 560px);
+    height: auto;
+    max-height: min(60vh, 560px);
+    aspect-ratio: 4 / 5;
     border-radius: 14px;
     box-shadow: 0 8px 24px rgba(15, 23, 42, 0.16);
 }

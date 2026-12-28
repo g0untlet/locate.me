@@ -755,6 +755,15 @@ function renderDetail(detail, userId) {
                     </svg>
                     <span>${escapeHtml(t('collections.addPlaces'))}</span>
                 </button>
+                <button type="button" class="track-btn track-btn--secondary collection-new-btn btn-detail-story-card"
+                        ${positions.length === 0 ? `disabled title="${escapeHtml(t('collections.emptyDetail'))}"` : ''}>
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                        <rect x="3" y="3" width="18" height="18" rx="3"></rect>
+                        <circle cx="8.5" cy="8.5" r="1.5"></circle>
+                        <path d="M21 15l-5-5L5 21"></path>
+                    </svg>
+                    <span>${escapeHtml(t('collections.storyCard'))}</span>
+                </button>
             </div>
             ${hasMapPoints ? `<div id="collection-detail-map" class="collection-map"></div>` : ''}
             <div class="collection-days">${daysHtml}</div>
@@ -796,6 +805,10 @@ function renderDetail(detail, userId) {
     });
     container.querySelector('.btn-add-places').addEventListener('click', () => {
         openAddPlacesDialog(detail, positions, userId);
+    });
+    container.querySelector('.btn-detail-story-card').addEventListener('click', () => {
+        if (positions.length === 0) return;
+        openStoryCardForCollection(detail, positions, userId);
     });
 
     container.querySelectorAll('.collection-stop-thumb').forEach(btn => {
@@ -1169,6 +1182,40 @@ export function openCollectionDialogFor(pos, userId) {
         });
 }
 
+/* Builds the Story Card payload from a collection's sorted positions. Shared
+   by the detail toolbar action and the secondary entry inside the Share
+   dialog so both open the same locally generated 4:5 card. */
+function openStoryCardForCollection(collection, positions, userId) {
+    const stats = computeStats(positions);
+    const dateRange = positions.length
+        ? formatDateRange(positions[0].timestamp, positions[positions.length - 1].timestamp)
+        : '';
+    const stops = positions.map((pos, index) => {
+        const parsedCode = (pos.weatherCode !== undefined && pos.weatherCode !== null)
+            ? parseInt(pos.weatherCode, 10) : NaN;
+        const code = Number.isFinite(parsedCode) ? parsedCode : null;
+        const temp = parseFloat(pos.temperature);
+        const elevation = parseFloat(pos.elevation);
+        return {
+            number: index + 1,
+            address: storyPlaceLabel(pos),
+            comment: String(pos.comment || '').trim(),
+            weatherCode: code,
+            temperature: Number.isFinite(temp) ? temp : null,
+            elevation: Number.isFinite(elevation) ? elevation : null,
+            hasPhoto: Boolean(pos.photoKey)
+        };
+    });
+    openCollectionStoryCard({
+        collectionName: collection.name,
+        dateRange,
+        stats,
+        positions,
+        stops,
+        userId
+    });
+}
+
 /* --------------------------------------------------------------------------
    Share dialog for a collection detail: first a "what will be visible"
    preview, then the active short link (copy / native share / revoke). A
@@ -1245,91 +1292,8 @@ function openCollectionShareDialog(collection, positions, userId) {
     };
 
     const openStoryCard = () => {
-        const stats = computeStats(positions);
-        const dateRange = positions.length
-            ? formatDateRange(positions[0].timestamp, positions[positions.length - 1].timestamp)
-            : '';
-        const highlights = [];
-        if (stats.highest && stats.highest !== '—') {
-            highlights.push({ label: t('collections.highest'), value: stats.highest });
-        }
-        let longestMeters = NaN;
-        for (let i = 0; i + 1 < positions.length; i++) {
-            const meters = distanceBetweenPositions(positions[i], positions[i + 1]);
-            if (Number.isFinite(meters) && (!Number.isFinite(longestMeters) || meters > longestMeters)) {
-                longestMeters = meters;
-            }
-        }
-        if (Number.isFinite(longestMeters) && longestMeters > 0) {
-            highlights.push({ label: t('collections.storyCardLongestLeg'), value: formatLegDistance(longestMeters) });
-        }
-        const noteBase = (pos, index) => ({
-            number: index + 1,
-            address: storyPlaceLabel(pos),
-            dateLabel: formatRelativeDate(pos.timestamp, pos.savedLocalTime)
-        });
-        const commentNotes = [];
-        const weatherNotes = [];
-        positions.forEach((pos, index) => {
-            const base = noteBase(pos, index);
-            const parsedCode = (pos.weatherCode !== undefined && pos.weatherCode !== null)
-                ? parseInt(pos.weatherCode, 10) : NaN;
-            const code = Number.isFinite(parsedCode) ? parsedCode : null;
-            const temp = parseFloat(pos.temperature);
-            const elevation = parseFloat(pos.elevation);
-            const hasTemp = Number.isFinite(temp);
-            const hasElevation = Number.isFinite(elevation);
-            const weather = {
-                weatherCode: code,
-                temperature: hasTemp ? temp : null,
-                elevation: hasElevation ? elevation : null
-            };
-            const hasWeather = code !== null || hasTemp || hasElevation;
-            const text = String(pos.comment || '').trim();
-            if (text) {
-                commentNotes.push({ ...base, ...weather, kind: 'comment', text });
-                return;
-            }
-            if (!hasWeather) return;
-            weatherNotes.push({
-                ...base,
-                ...weather,
-                kind: 'weather',
-                score: (code !== null ? 2 : 0) + (hasTemp ? 2 : 0) + (hasElevation ? 1 : 0)
-            });
-        });
-        const maxNotes = 8;
-        let selected;
-        if (commentNotes.length > 0) {
-            selected = commentNotes.slice(0, maxNotes);
-            if (selected.length < maxNotes) {
-                const taken = new Set(selected.map(note => note.number));
-                const extra = weatherNotes
-                    .filter(note => !taken.has(note.number))
-                    .sort((a, b) => a.number - b.number)
-                    .slice(0, maxNotes - selected.length);
-                selected.push(...extra);
-            }
-        } else {
-            selected = weatherNotes
-                .sort((a, b) => b.score - a.score || a.number - b.number)
-                .slice(0, maxNotes);
-        }
-        const notes = selected
-            .sort((a, b) => a.number - b.number)
-            .map(({ score, ...note }) => note);
-        const stopsOmitted = Math.max(0, positions.length - notes.length);
         closeDialog();
-        openCollectionStoryCard({
-            collectionName: collection.name,
-            dateRange,
-            stats,
-            positions,
-            highlights,
-            notes,
-            stopsOmitted,
-            userId
-        });
+        openStoryCardForCollection(collection, positions, userId);
     };
 
     const renderPreview = (errorMessage) => {
@@ -1347,7 +1311,8 @@ function openCollectionShareDialog(collection, positions, userId) {
                 <p class="collection-share-live">${escapeHtml(t('collections.shareLiveNote'))}</p>
                 ${errorMessage ? `<p class="collection-dialog-error" role="alert">${escapeHtml(errorMessage)}</p>` : ''}
             </div>
-            <button type="button" class="collection-story-card-btn btn-story-card">
+            <button type="button" class="collection-story-card-btn btn-story-card"
+                    ${positions.length === 0 ? `disabled title="${escapeHtml(t('collections.emptyDetail'))}"` : ''}>
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                     <rect x="3" y="3" width="18" height="18" rx="3"></rect>
                     <circle cx="8.5" cy="8.5" r="1.5"></circle>
