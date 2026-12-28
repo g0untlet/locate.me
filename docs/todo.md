@@ -3,14 +3,13 @@
 Planned work only, grouped by area. When an item is implemented, add its row to
 [`changelog.md`](./changelog.md) and delete the item here in the same change.
 
-State: backend 0.5.0 and frontend 0.5.0 are live on PROD since 2026-12-11
-(schema V9, JWT key pair provisioned, 38 legacy accounts imported, claim gate
-enabled, `AUTH_LEGACY_USERID_AUTH=true`, Gotify notifications on, World Map
-disabled). `df22` and `dfoadmin` are claimed, and the second admin `dfoadmin1`
-is active; the remaining ACTIVE legacy accounts still need to claim. The 0.5.0
-website release notes are live. Suggested order: migration push/cutover →
-slice 2 → slice 4 → the USP roadmap below; R1 is frontend-only and may ship at
-any time.
+State: backend 0.6.0 and frontend 0.6.0 are live on PROD since 2026-12-23
+(schema V13, JWT key pair provisioned, 38 legacy accounts imported, claim gate
+enabled, `AUTH_LEGACY_USERID_AUTH=true`, Gotify notifications on, World Map and
+Collections on). `df22`, `dfoadmin` and `dfoadmin1` are active; the remaining
+ACTIVE legacy accounts still need to claim. The 0.6.0 website release notes are
+live. Suggested order: migration push/cutover → slice 2 → slice 4 → the USP
+roadmap below; R1–R4 shipped, next R4c.
 
 ## Product Roadmap — Differentiators (USP)
 
@@ -38,19 +37,6 @@ Work in this section takes precedence over widening the checklist.
     column on `collections`) shows the collection to all logged-in users; a
     per-user ACL is overkill for this trusted small user base.
 
-- [ ] **R5 — Collection Story Card (frontend-only, S–M)**: turn a collection
-  into a shareable keepsake image generated entirely on the device (Canvas, no
-  backend/schema change, no server upload). Entry from the collection Share
-  dialog ("Create story card") → preview modal with **Save image** and native
-  file share (`navigator.share`, download fallback). One polished 9:16 story
-  card to start: collection name/date range, key stats, minimal route outline
-  drawn from the coordinates (no map tiles), up to 3–4 photos, one or two
-  data-driven details (highest point, longest leg, a comment), and a subtle
-  locate.me footer (optional tiny short-link/QR bridge to the live collection).
-  Localized EN/DE/ES/FR, light/dark themes, DPR export. This is the emotional
-  payoff/USP: a deliberate static keepsake next to the live, revocable share
-  link — private by default, no social feed and no live tracking.
-
 ## Frontend
 
 - [ ] **Slice 2 — account self-service** (no backend change): a Settings account
@@ -66,7 +52,7 @@ Work in this section takes precedence over widening the checklist.
   account" prompt for unmigrated users who chose "Not now" (Locate/Settings
   banner → claim); remove the free-text user-id field entirely (identity comes
   from the session, the login/claim panel, or demo). Claim is already enabled
-  and the 0.5.0 frontend is live; this UI work and the migration push are the
+  and the 0.6.0 frontend is live; this UI work and the migration push are the
   prerequisites for flipping `AUTH_LEGACY_USERID_AUTH=false`.
   `LegacyFallbackDisabledIT` already covers the backend side.
 

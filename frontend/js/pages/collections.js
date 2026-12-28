@@ -15,6 +15,7 @@ import { t, getLocaleTag } from '../i18n.js';
 import { updateCollectionsBadge, silentCollectionsBadgeSync } from '../ui/badge.js';
 import { showToast } from '../ui/toast.js';
 import { openPhotoViewer } from '../ui/photo.js';
+import { openCollectionStoryCard } from '../ui/story-card.js';
 import {
     escapeHtml,
     formatShortAddress,
@@ -189,6 +190,19 @@ function formatDateRange(startedAt, endedAt) {
     const end = formatDateInstant(endedAt);
     if (!end || end === start) return start;
     return `${start} – ${end}`;
+}
+
+/* Story Card location label: place name + city only (no street/country).
+   Adopted places store "Name, street houseNumber" in osmName, so take the
+   segment before the first comma; plain GPS saves fall back to the city. */
+function storyPlaceLabel(pos) {
+    const rawName = String((pos && pos.osmName) || '').trim();
+    const name = rawName ? rawName.split(',')[0].trim() : '';
+    const city = String((pos && pos.city) || '').trim();
+    if (name && city) return `${name}, ${city}`;
+    if (name) return name;
+    if (city) return city;
+    return t('common.unknownLocation');
 }
 
 function sortedPositions(positions) {
@@ -741,6 +755,15 @@ function renderDetail(detail, userId) {
                     </svg>
                     <span>${escapeHtml(t('collections.addPlaces'))}</span>
                 </button>
+                <button type="button" class="track-btn track-btn--secondary collection-new-btn btn-detail-story-card"
+                        ${positions.length === 0 ? `disabled title="${escapeHtml(t('collections.emptyDetail'))}"` : ''}>
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                        <rect x="3" y="3" width="18" height="18" rx="3"></rect>
+                        <circle cx="8.5" cy="8.5" r="1.5"></circle>
+                        <path d="M21 15l-5-5L5 21"></path>
+                    </svg>
+                    <span>${escapeHtml(t('collections.storyCard'))}</span>
+                </button>
             </div>
             ${hasMapPoints ? `<div id="collection-detail-map" class="collection-map"></div>` : ''}
             <div class="collection-days">${daysHtml}</div>
@@ -782,6 +805,10 @@ function renderDetail(detail, userId) {
     });
     container.querySelector('.btn-add-places').addEventListener('click', () => {
         openAddPlacesDialog(detail, positions, userId);
+    });
+    container.querySelector('.btn-detail-story-card').addEventListener('click', () => {
+        if (positions.length === 0) return;
+        openStoryCardForCollection(detail, positions, userId);
     });
 
     container.querySelectorAll('.collection-stop-thumb').forEach(btn => {
@@ -1155,6 +1182,40 @@ export function openCollectionDialogFor(pos, userId) {
         });
 }
 
+/* Builds the Story Card payload from a collection's sorted positions. Shared
+   by the detail toolbar action and the secondary entry inside the Share
+   dialog so both open the same locally generated 4:5 card. */
+function openStoryCardForCollection(collection, positions, userId) {
+    const stats = computeStats(positions);
+    const dateRange = positions.length
+        ? formatDateRange(positions[0].timestamp, positions[positions.length - 1].timestamp)
+        : '';
+    const stops = positions.map((pos, index) => {
+        const parsedCode = (pos.weatherCode !== undefined && pos.weatherCode !== null)
+            ? parseInt(pos.weatherCode, 10) : NaN;
+        const code = Number.isFinite(parsedCode) ? parsedCode : null;
+        const temp = parseFloat(pos.temperature);
+        const elevation = parseFloat(pos.elevation);
+        return {
+            number: index + 1,
+            address: storyPlaceLabel(pos),
+            comment: String(pos.comment || '').trim(),
+            weatherCode: code,
+            temperature: Number.isFinite(temp) ? temp : null,
+            elevation: Number.isFinite(elevation) ? elevation : null,
+            hasPhoto: Boolean(pos.photoKey)
+        };
+    });
+    openCollectionStoryCard({
+        collectionName: collection.name,
+        dateRange,
+        stats,
+        positions,
+        stops,
+        userId
+    });
+}
+
 /* --------------------------------------------------------------------------
    Share dialog for a collection detail: first a "what will be visible"
    preview, then the active short link (copy / native share / revoke). A
@@ -1230,6 +1291,11 @@ function openCollectionShareDialog(collection, positions, userId) {
         }
     };
 
+    const openStoryCard = () => {
+        closeDialog();
+        openStoryCardForCollection(collection, positions, userId);
+    };
+
     const renderPreview = (errorMessage) => {
         card.innerHTML = `
             <h2 class="collection-dialog-title">${escapeHtml(t('collections.shareTitle'))}</h2>
@@ -1245,12 +1311,22 @@ function openCollectionShareDialog(collection, positions, userId) {
                 <p class="collection-share-live">${escapeHtml(t('collections.shareLiveNote'))}</p>
                 ${errorMessage ? `<p class="collection-dialog-error" role="alert">${escapeHtml(errorMessage)}</p>` : ''}
             </div>
+            <button type="button" class="collection-story-card-btn btn-story-card"
+                    ${positions.length === 0 ? `disabled title="${escapeHtml(t('collections.emptyDetail'))}"` : ''}>
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <rect x="3" y="3" width="18" height="18" rx="3"></rect>
+                    <circle cx="8.5" cy="8.5" r="1.5"></circle>
+                    <path d="M21 15l-5-5L5 21"></path>
+                </svg>
+                <span>${escapeHtml(t('collections.storyCardCreate'))}</span>
+            </button>
             <div class="collection-dialog-actions">
                 <button type="button" class="collection-dialog-cancel btn-share-cancel">${escapeHtml(t('collections.cancel'))}</button>
                 <button type="button" class="collection-dialog-submit btn-share-create">${escapeHtml(t('collections.createLink'))}</button>
             </div>`;
         card.querySelector('.btn-share-cancel').addEventListener('click', closeDialog);
         card.querySelector('.btn-share-create').addEventListener('click', (e) => createShare(e.currentTarget));
+        card.querySelector('.btn-story-card').addEventListener('click', openStoryCard);
     };
 
     const renderRevoked = () => {

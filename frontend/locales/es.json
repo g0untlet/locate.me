@@ -345,5 +345,14 @@
     "collections.confirmRevoke": "¿Revocar este enlace? Quien lo tenga perderá el acceso.",
     "collections.linkRevoked": "Enlace revocado. Ya no funciona.",
     "collections.newLink": "Crear enlace nuevo",
+    "collections.storyCardCreate": "Crear tarjeta de historia",
+    "collections.storyCard": "Tarjeta de historia",
+    "collections.storyCardTitle": "Tarjeta de historia de la colección",
+    "collections.storyCardHint": "Generada en este dispositivo: no se sube nada.",
+    "collections.storyCardSave": "Guardar imagen",
+    "collections.storyCardShare": "Compartir imagen",
+    "collections.storyCardFailed": "No se pudo crear la tarjeta de historia.",
+    "collections.storyCardMorePhotos": "+{count} más",
+    "collections.storyCardFooter": "Creado con locate.me",
     "collections.shareLiveNote": "Este enlace está activo: cualquier persona con el enlace ve la colección actual — lugares, direcciones, coordenadas, horas, comentarios y fotos — y los cambios aparecen de inmediato. Puedes revocarlo en cualquier momento."
 }
