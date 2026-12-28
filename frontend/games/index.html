@@ -18,7 +18,7 @@
             if (meta) meta.setAttribute('content', dark ? '#1e293b' : '#cbd5e1');
         })();
     </script>
-    <link rel="stylesheet" href="arcade.css?v=0.5.0_rc6_4">
+    <link rel="stylesheet" href="arcade.css?v=0.6.1_rc2_1">
 </head>
 <body>
     <div class="arcade-app">
@@ -37,7 +37,7 @@
         <main class="arcade-main">
             <section class="arcade-hero">
                 <p class="arcade-eyebrow">YOU FOUND THE BACK ROOM</p>
-                <h2>Two cabinets.<br>No coins required.</h2>
+                <h2>Three cabinets.<br>No coins required.</h2>
                 <p class="arcade-sub">A small arcade hidden inside locate.me. Pick a cabinet.</p>
             </section>
 
@@ -153,6 +153,67 @@
                         <p class="arcade-card-kicker">CABINET 02</p>
                         <h3>Backgammon</h3>
                         <p>Classic board, heuristic AI and local pass &amp; play. Bear off in style.</p>
+                        <span class="arcade-play">PLAY <span aria-hidden="true">→</span></span>
+                    </div>
+                </a>
+
+                <a class="arcade-card" data-game-link href="connect4/index.html"
+                   aria-label="Play Connect 4">
+                    <div class="arcade-art arcade-art--connect4" aria-hidden="true">
+                        <svg class="art-c4-svg" viewBox="0 0 156 132" aria-hidden="true">
+                            <defs>
+                                <linearGradient id="c4Board" x1="0" y1="0" x2="0.25" y2="1">
+                                    <stop offset="0" stop-color="#2f86cf"/>
+                                    <stop offset="0.5" stop-color="#1f68ab"/>
+                                    <stop offset="1" stop-color="#164f87"/>
+                                </linearGradient>
+                                <radialGradient id="c4Red" cx="0.35" cy="0.28" r="0.8">
+                                    <stop offset="0" stop-color="#ff9a9a"/>
+                                    <stop offset="0.5" stop-color="#e63946"/>
+                                    <stop offset="1" stop-color="#a80f1c"/>
+                                </radialGradient>
+                                <radialGradient id="c4Yellow" cx="0.35" cy="0.28" r="0.8">
+                                    <stop offset="0" stop-color="#fff3a6"/>
+                                    <stop offset="0.5" stop-color="#ffd23f"/>
+                                    <stop offset="1" stop-color="#dfa300"/>
+                                </radialGradient>
+                            </defs>
+                            <rect x="2" y="2" width="152" height="128" rx="11" fill="url(#c4Board)" stroke="#0c355d" stroke-width="2"/>
+                            <g fill="#0e3357" stroke="#092744" stroke-width="1">
+                                <circle cx="20" cy="20" r="8.2"/><circle cx="40" cy="20" r="8.2"/><circle cx="60" cy="20" r="8.2"/><circle cx="80" cy="20" r="8.2"/><circle cx="100" cy="20" r="8.2"/><circle cx="120" cy="20" r="8.2"/><circle cx="140" cy="20" r="8.2"/>
+                                <circle cx="20" cy="40" r="8.2"/><circle cx="40" cy="40" r="8.2"/><circle cx="60" cy="40" r="8.2"/><circle cx="80" cy="40" r="8.2"/><circle cx="100" cy="40" r="8.2"/><circle cx="120" cy="40" r="8.2"/><circle cx="140" cy="40" r="8.2"/>
+                                <circle cx="20" cy="60" r="8.2"/><circle cx="40" cy="60" r="8.2"/><circle cx="60" cy="60" r="8.2"/><circle cx="80" cy="60" r="8.2"/><circle cx="100" cy="60" r="8.2"/><circle cx="120" cy="60" r="8.2"/><circle cx="140" cy="60" r="8.2"/>
+                                <circle cx="20" cy="80" r="8.2"/><circle cx="40" cy="80" r="8.2"/><circle cx="60" cy="80" r="8.2"/><circle cx="80" cy="80" r="8.2"/><circle cx="100" cy="80" r="8.2"/><circle cx="120" cy="80" r="8.2"/><circle cx="140" cy="80" r="8.2"/>
+                                <circle cx="20" cy="100" r="8.2"/><circle cx="40" cy="100" r="8.2"/><circle cx="60" cy="100" r="8.2"/><circle cx="80" cy="100" r="8.2"/><circle cx="100" cy="100" r="8.2"/><circle cx="120" cy="100" r="8.2"/><circle cx="140" cy="100" r="8.2"/>
+                                <circle cx="20" cy="120" r="8.2"/><circle cx="40" cy="120" r="8.2"/><circle cx="60" cy="120" r="8.2"/><circle cx="80" cy="120" r="8.2"/><circle cx="100" cy="120" r="8.2"/><circle cx="120" cy="120" r="8.2"/><circle cx="140" cy="120" r="8.2"/>
+                            </g>
+                            <g stroke-width="1.2">
+                                <circle cx="40" cy="120" r="8" fill="url(#c4Red)" stroke="#6f0710"/>
+                                <circle cx="80" cy="120" r="8" fill="url(#c4Red)" stroke="#6f0710"/>
+                                <circle cx="120" cy="120" r="8" fill="url(#c4Red)" stroke="#6f0710"/>
+                                <circle cx="60" cy="100" r="8" fill="url(#c4Red)" stroke="#6f0710"/>
+                                <circle cx="100" cy="100" r="8" fill="url(#c4Yellow)" stroke="#8a5a00"/>
+                                <circle cx="140" cy="100" r="8" fill="url(#c4Yellow)" stroke="#8a5a00"/>
+                                <circle cx="40" cy="80" r="8" fill="url(#c4Yellow)" stroke="#8a5a00"/>
+                                <circle cx="80" cy="80" r="8" fill="url(#c4Red)" stroke="#6f0710"/>
+                                <circle cx="120" cy="80" r="8" fill="url(#c4Yellow)" stroke="#8a5a00"/>
+                                <circle cx="60" cy="60" r="8" fill="url(#c4Yellow)" stroke="#8a5a00"/>
+                                <circle cx="100" cy="60" r="8" fill="url(#c4Red)" stroke="#6f0710"/>
+                                <circle cx="80" cy="40" r="8" fill="url(#c4Yellow)" stroke="#8a5a00"/>
+                            </g>
+                            <g fill="none" stroke="#ffffff" stroke-width="1.6" opacity="0.85">
+                                <circle cx="40" cy="80" r="10.6"/>
+                                <circle cx="60" cy="60" r="10.6"/>
+                                <circle cx="80" cy="40" r="10.6"/>
+                                <circle cx="100" cy="20" r="10.6"/>
+                            </g>
+                            <circle cx="100" cy="20" r="8" fill="url(#c4Yellow)" stroke="#8a5a00" stroke-width="1.2"/>
+                        </svg>
+                    </div>
+                    <div class="arcade-card-body">
+                        <p class="arcade-card-kicker">CABINET 03</p>
+                        <h3>Connect 4</h3>
+                        <p>Drop, connect, win. Classic board, minimax AI and local pass &amp; play.</p>
                         <span class="arcade-play">PLAY <span aria-hidden="true">→</span></span>
                     </div>
                 </a>

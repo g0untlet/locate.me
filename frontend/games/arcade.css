@@ -160,7 +160,7 @@ body {
 
 .arcade-grid {
     display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
     gap: 16px;
 }
 
@@ -320,6 +320,21 @@ body {
     max-width: 62px;
     height: auto;
     filter: drop-shadow(0 6px 12px rgba(2, 6, 23, 0.5));
+}
+
+/* Connect 4 cabinet art: a classic blue board with red and yellow discs and a
+   highlighted diagonal winning line. */
+.arcade-art--connect4 {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+
+.art-c4-svg {
+    width: 64%;
+    max-width: 226px;
+    height: auto;
+    filter: drop-shadow(0 10px 18px rgba(2, 6, 23, 0.5));
 }
 
 @media (max-width: 640px) {
