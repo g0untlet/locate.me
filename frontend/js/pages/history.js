@@ -759,12 +759,14 @@ function buildHistoryCard(pos, index, activeUserId, listContainer, deps) {
         <div class="log-card-action-tray">
             <div class="log-card-action-tray-inner">
                 <div class="log-card-details">
-                    ${photoActionsHtml}
-                    ${collectionActionHtml}
                     ${placeDetailsHtml}
                     <div class="log-card-details-gps">
                         ${coordsHtml}
                         ${accuracyHtml}
+                    </div>
+                    <div class="log-card-action-groups${(placeDetailsHtml || coordsHtml || accuracyHtml) ? ' log-card-action-groups--after-info' : ''}">
+                        ${photoActionsHtml}
+                        ${collectionActionHtml}
                     </div>
                 </div>
                 <div class="log-card-tray-actions">

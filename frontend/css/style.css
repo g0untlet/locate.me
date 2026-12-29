@@ -833,11 +833,22 @@ html.i18n-loading .app-container {
    (PHOTO / CREATE) as consistent icon+label pills with >=38px touch height.
    The picture itself is opened from the collapsed thumbnail, so no image
    space is reserved here. */
+.log-card-action-groups {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+}
+
+.log-card-action-groups--after-info {
+    margin-top: 10px;
+    padding-top: 10px;
+    border-top: 1px solid var(--card-divider);
+}
+
 .log-card-action-group {
     display: flex;
     flex-direction: column;
     gap: 6px;
-    margin-bottom: 10px;
 }
 
 .log-card-group-label {
@@ -991,8 +1002,10 @@ html.i18n-loading .app-container {
 }
 
 /* After the place-details block the divider and its margin already provide the
-   separation, so the GPS line must not add another 8 px. */
-.log-card-place-details + .log-card-details-gps {
+   separation, so the GPS line must not add another 8 px. When it is the first
+   child (no place details) it also needs no top margin. */
+.log-card-place-details + .log-card-details-gps,
+.log-card-details > .log-card-details-gps:first-child {
     margin-top: 0;
 }
 

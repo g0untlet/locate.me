@@ -146,6 +146,30 @@ function fitTitle(ctx, text, maxWidth, maxLines, maxSize = 68, minSize = 40) {
     return { size: minSize, lines };
 }
 
+function fitPlaceTitle(ctx, text, maxWidth) {
+    const source = String(text || '');
+    // Keep a small safety margin for device font differences/metrics so a
+    // title that technically fits doesn't wrap by a few pixels on another phone.
+    const safeWidth = maxWidth * 0.97;
+    // Prefer one line: shrink 60→42 before allowing a wrap.
+    for (let size = 60; size >= 42; size -= 2) {
+        ctx.font = font(700, size);
+        const lines = wrapAllLines(ctx, source, safeWidth);
+        if (lines.length <= 1) return { size, lines };
+    }
+    // Fall back to two lines at a more modest size, then ellipsize.
+    for (let size = 52; size >= 42; size -= 2) {
+        ctx.font = font(700, size);
+        const lines = wrapAllLines(ctx, source, maxWidth);
+        if (lines.length <= 2) return { size, lines };
+    }
+    ctx.font = font(700, 42);
+    const all = wrapAllLines(ctx, source, maxWidth);
+    const lines = all.slice(0, 2);
+    if (all.length > 2) lines[1] = ellipsizeLine(ctx, lines[1], maxWidth);
+    return { size: 42, lines };
+}
+
 function drawBrand(ctx, x, y, palette, size = 34) {
     const mark = size + 4;
     const top = y - mark + 4;
@@ -964,7 +988,7 @@ function drawStoryCard(canvas, data, images, mapView, tiles, theme, totalPhotos 
     ctx.fillRect(0, 0, CARD_WIDTH, CARD_HEIGHT);
 
     // Header: brand, headline (max 2 lines), date + minimal stats line.
-    drawBrand(ctx, MARGIN, 86, palette, 28);
+    drawBrand(ctx, MARGIN, 86, palette, 32);
     const titleTop = 150;
     const title = fitTitle(ctx, data.collectionName || t('nav.collections'), CONTENT_WIDTH, 2, 68, 40);
     ctx.font = font(700, title.size);
@@ -1019,7 +1043,7 @@ function drawStoryCard(canvas, data, images, mapView, tiles, theme, totalPhotos 
     }
 
     // Minimal footer mark in the bottom margin.
-    ctx.font = font(500, 16);
+    ctx.font = font(500, 18);
     ctx.fillStyle = palette.muted;
     ctx.textAlign = 'right';
     ctx.textBaseline = 'alphabetic';
@@ -1029,7 +1053,7 @@ function drawStoryCard(canvas, data, images, mapView, tiles, theme, totalPhotos 
 
 function placeHeaderLayout(ctx, data) {
     const titleTop = 150;
-    const title = fitTitle(ctx, data.address || t('common.unknownLocation'), CONTENT_WIDTH, 2, 68, 40);
+    const title = fitPlaceTitle(ctx, data.address || t('common.unknownLocation'), CONTENT_WIDTH);
     const lineHeight = Math.round(title.size * 1.1);
     const lastBaseline = titleTop + Math.max(1, title.lines.length - 1) * lineHeight;
     const subheading = String((data && data.subheading) || '').trim();
@@ -1042,7 +1066,7 @@ function placeHeaderLayout(ctx, data) {
         subheadingY = cursor;
     }
     if (dateLabel) {
-        cursor += subheading ? 34 : 40;
+        cursor += subheading ? 36 : 40;
         dateY = cursor;
     } else if (!subheading) {
         cursor += 40;
@@ -1068,12 +1092,64 @@ function placeHasDetails(data) {
         || Boolean(weather.altitude);
 }
 
-function placeMapHeight(ctx, data, hasPhoto) {
+function buildPlaceInfoLayout(ctx, data, maxCardHeight, width = CONTENT_WIDTH) {
+    const pad = 36;
+    const rowHeight = 52;
+    const lineHeight = 44;
+    const fontSize = 32;
+    const gap = 16;
+    const weather = weatherContentFromStop(data);
+    const hasWeatherRow = weather.weatherCode !== null
+        || Boolean(weather.temperature) || Boolean(weather.condition) || Boolean(weather.altitude);
+    const comment = String((data && data.comment) || '').trim();
+
+    const reserved = pad * 2 + (hasWeatherRow ? rowHeight + (comment ? gap : 0) : 0);
+    const maxLines = comment
+        ? Math.max(0, Math.min(5, Math.floor((maxCardHeight - reserved) / lineHeight)))
+        : 0;
+    let lines = [];
+    if (comment && maxLines > 0) {
+        ctx.font = font(500, fontSize, true);
+        const maxWidth = width - pad * 2;
+        const all = wrapAllLines(ctx, `“${comment}”`, maxWidth);
+        lines = all.slice(0, maxLines);
+        if (all.length > maxLines) {
+            lines[lines.length - 1] = ellipsizeLine(ctx, lines[lines.length - 1], maxWidth);
+        }
+    }
+    const cardHeight = pad * 2
+        + (hasWeatherRow ? rowHeight : 0)
+        + (hasWeatherRow && lines.length ? gap : 0)
+        + lines.length * lineHeight;
+    return {
+        weather,
+        hasWeatherRow,
+        lines,
+        pad,
+        rowHeight,
+        lineHeight,
+        fontSize,
+        gap,
+        cardHeight
+    };
+}
+
+function placeHeaderContentHeight(ctx, data) {
     const layout = placeHeaderLayout(ctx, data);
-    const contentHeight = (CARD_HEIGHT - MARGIN) - layout.contentTop;
+    return (CARD_HEIGHT - MARGIN) - layout.contentTop;
+}
+
+function placeMapHeight(ctx, data, hasPhoto) {
     if (hasPhoto) return MAP_HEIGHT;
+    const contentHeight = placeHeaderContentHeight(ctx, data);
     if (!placeHasDetails(data)) return Math.max(180, contentHeight);
-    return Math.max(240, Math.round(contentHeight * 0.56));
+    const gap = 16;
+    const minMapHeight = 280;
+    const info = buildPlaceInfoLayout(ctx, data, Math.max(96, contentHeight - gap - minMapHeight));
+    if (!info.hasWeatherRow && info.lines.length === 0) {
+        return Math.max(180, contentHeight);
+    }
+    return Math.max(minMapHeight, contentHeight - gap - info.cardHeight);
 }
 
 function drawPlaceInfoCard(ctx, data, x, y, width, height, palette) {
@@ -1084,36 +1160,15 @@ function drawPlaceInfoCard(ctx, data, x, y, width, height, palette) {
     ctx.lineWidth = 2;
     ctx.stroke();
 
-    const pad = 36;
-    const weather = weatherContentFromStop(data);
-    const hasWeatherRow = weather.weatherCode !== null
-        || Boolean(weather.temperature) || Boolean(weather.condition) || Boolean(weather.altitude);
-    const comment = String((data && data.comment) || '').trim();
-    const rowHeight = 52;
-    const lineHeight = 44;
-    const fontSize = 32;
-    const gap = 16;
-
-    let lines = [];
-    if (comment) {
-        ctx.font = font(500, fontSize, true);
-        const maxWidth = width - pad * 2;
-        const available = height - pad * 2 - (hasWeatherRow ? rowHeight + gap : 0);
-        const maxLines = Math.max(1, Math.min(5, Math.floor(available / lineHeight)));
-        const all = wrapAllLines(ctx, `“${comment}”`, maxWidth);
-        lines = all.slice(0, maxLines);
-        if (all.length > maxLines) {
-            lines[lines.length - 1] = ellipsizeLine(ctx, lines[lines.length - 1], maxWidth);
-        }
-    }
-
+    const info = buildPlaceInfoLayout(ctx, data, height, width);
+    const { hasWeatherRow, lines, pad, rowHeight, lineHeight, fontSize, gap } = info;
     const blockHeight = (hasWeatherRow ? rowHeight : 0)
         + (hasWeatherRow && lines.length ? gap : 0)
         + lines.length * lineHeight;
     let cursor = y + Math.max(pad, (height - blockHeight) / 2);
 
     if (hasWeatherRow) {
-        drawWeatherRow(ctx, weather, x + pad, cursor + rowHeight / 2, width - pad * 2, {
+        drawWeatherRow(ctx, info.weather, x + pad, cursor + rowHeight / 2, width - pad * 2, {
             glyphSize: 30,
             fontSize: 28,
             accent: palette.accent,
@@ -1143,7 +1198,7 @@ function drawPlaceStoryCard(canvas, data, images, mapView, tiles, theme) {
     ctx.fillStyle = palette.background;
     ctx.fillRect(0, 0, CARD_WIDTH, CARD_HEIGHT);
 
-    drawBrand(ctx, MARGIN, 86, palette, 28);
+    drawBrand(ctx, MARGIN, 86, palette, 32);
     const layout = placeHeaderLayout(ctx, data);
     const title = layout.title;
     ctx.font = font(700, title.size);
@@ -1156,7 +1211,7 @@ function drawPlaceStoryCard(canvas, data, images, mapView, tiles, theme) {
         titleY += layout.lineHeight;
     });
     if (layout.subheading) {
-        ctx.font = font(600, 28);
+        ctx.font = font(600, 34);
         ctx.fillStyle = palette.text;
         ctx.fillText(ellipsizeLine(ctx, layout.subheading, CONTENT_WIDTH), MARGIN, layout.subheadingY);
     }
@@ -1188,7 +1243,7 @@ function drawPlaceStoryCard(canvas, data, images, mapView, tiles, theme) {
         }
     }
 
-    ctx.font = font(500, 16);
+    ctx.font = font(500, 18);
     ctx.fillStyle = palette.muted;
     ctx.textAlign = 'right';
     ctx.textBaseline = 'alphabetic';
