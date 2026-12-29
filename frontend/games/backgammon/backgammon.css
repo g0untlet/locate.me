@@ -46,6 +46,11 @@
     --bg-hinge-hi: #e8e2d6;
     --bg-hinge-lo: #9a9387;
     --bg-hinge-edge: #6e675c;
+    --bg-die-edge: #b9ad97;
+    --bg-die-hi: #ffffff;
+    --bg-die-lo: #ece5d6;
+    --bg-die-empty-line: rgba(74, 44, 16, 0.55);
+    --bg-die-empty-bg: rgba(255, 250, 240, 0.18);
     --bg-target: #2f8fc7;
     --bg-human: #fffdf6;
     --bg-human-edge: #a89a80;
@@ -375,6 +380,84 @@ body {
     border-radius: 6px;
 }
 
+/* Dice sit on the board, in the middle of the right half (like a real board).
+   The overlay reuses the board's column template so it tracks every size. */
+.bg-board-dice {
+    position: absolute;
+    inset: 20px 10px;
+    z-index: 6;
+    display: grid;
+    grid-template-columns: repeat(6, minmax(0, 1fr)) var(--bg-bar-w) repeat(6, minmax(0, 1fr)) var(--bg-tray-w);
+    grid-template-rows: 1fr 1fr;
+    pointer-events: none;
+}
+
+.bg-board-dice .bg-dice {
+    grid-column: 8 / 14;
+    grid-row: 1 / 3;
+    align-self: center;
+    justify-self: center;
+    gap: 8px;
+    padding: 6px;
+    border-radius: 14px;
+    pointer-events: none;
+}
+
+.bg-board-dice.is-rollable .bg-dice {
+    pointer-events: auto;
+    cursor: pointer;
+}
+
+.bg-board-dice.is-rollable .bg-dice:hover .bg-die.is-empty,
+.bg-board-dice.is-rollable .bg-dice:hover .bg-die {
+    border-color: var(--bg-target);
+}
+
+.bg-board-dice:focus-visible {
+    outline: none;
+}
+
+.bg-board-dice:focus-visible .bg-dice {
+    outline: 2px solid var(--bg-focus);
+    outline-offset: 2px;
+}
+
+.bg-board-dice .bg-die {
+    width: min(calc(var(--bg-checker-size) * 1.7), 64px);
+    height: min(calc(var(--bg-checker-size) * 1.7), 64px);
+    padding: 12%;
+    gap: 2px;
+    border-radius: 22%;
+    border: 1px solid var(--bg-die-edge);
+    background: linear-gradient(160deg, var(--bg-die-hi), var(--bg-die-lo));
+    box-shadow:
+        0 5px 12px rgba(40, 20, 5, 0.45),
+        inset 0 1px 0 rgba(255, 255, 255, 0.9);
+}
+
+.bg-board-dice .bg-die.is-empty {
+    border: 1px dashed var(--bg-die-empty-line);
+    background: var(--bg-die-empty-bg);
+    box-shadow: none;
+}
+
+/* Ghost checker used while a piece flies from one point to another. */
+.bg-fly-layer {
+    position: absolute;
+    inset: 0;
+    z-index: 7;
+    overflow: hidden;
+    pointer-events: none;
+}
+
+.bg-fly {
+    position: absolute;
+    z-index: 1;
+    margin: 0;
+    pointer-events: none;
+    will-change: transform;
+}
+
 .bg-remaining {
     display: flex;
     align-items: center;
@@ -408,38 +491,79 @@ body {
     white-space: nowrap;
 }
 
+/* Score cards: same visual language as the Connect 4 / Breakout cards. */
 .bg-records {
-    display: flex;
-    align-items: center;
-    gap: 4px;
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 5px;
+    width: 100%;
     min-width: 0;
-    margin-left: auto;
+    margin-left: 0;
 }
 
 .bg-record {
     display: flex;
     min-width: 0;
     flex-direction: column;
-    align-items: flex-end;
+    align-items: flex-start;
+    justify-content: center;
     gap: 1px;
-    font-size: 0.5rem;
+    min-height: 31px;
+    padding: 3px 6px;
+    border: 1px solid var(--bg-border);
+    border-radius: 9px;
+    background: var(--bg-surface-subtle);
+    color: var(--bg-muted);
+    font-family: var(--bg-mono);
+    font-size: 0.48rem;
+    font-weight: 800;
+    letter-spacing: 0.04em;
     line-height: 1.1;
-    white-space: nowrap;
+    text-transform: uppercase;
 }
 
 .bg-record-label {
-    color: var(--bg-muted);
-    font-weight: 700;
-    letter-spacing: 0.08em;
+    display: flex;
+    align-items: center;
+    gap: 2px;
+    min-width: 0;
+    line-height: 1.05;
+}
+
+.bg-record--hero .bg-record-label {
+    align-items: flex-start;
+}
+
+.bg-record-icon {
+    width: 10px;
+    height: 10px;
+    flex: 0 0 auto;
+    margin-top: 1px;
+    color: var(--bg-primary-dark);
 }
 
 .bg-record b {
-    max-width: 96px;
+    width: 100%;
     overflow: hidden;
     color: var(--bg-text);
-    font-family: var(--bg-mono);
-    font-size: 0.6rem;
+    font-size: 0.62rem;
+    letter-spacing: 0.02em;
+    line-height: 1.15;
     text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.bg-record.bg-record--hero b {
+    width: 100%;
+    font-family: var(--bg-font);
+    font-size: 0.68rem;
+    font-weight: 600;
+    letter-spacing: 0;
+    text-transform: none;
+}
+
+.bg-record--hero b.is-pending {
+    color: var(--bg-muted);
 }
 
 /* ==========================================================================
@@ -460,6 +584,7 @@ body {
     display: grid;
     grid-template-columns: repeat(6, minmax(0, 1fr)) var(--bg-bar-w) repeat(6, minmax(0, 1fr)) var(--bg-tray-w);
     grid-template-rows: 1fr 1fr;
+    position: relative;
     width: 100%;
     max-width: 780px;
     /* JS picks 1.05 in portrait / 1.55 in landscape; this is the fallback. */
@@ -528,12 +653,14 @@ body {
     transition: opacity 0.12s ease, transform 0.12s ease;
 }
 
+/* Keep the target dot at the landing end of the point (the base), clear of
+   the centre dice band. */
 .bg-point--top::after {
-    bottom: 7%;
+    top: 8%;
 }
 
 .bg-point--bottom::after {
-    top: 7%;
+    bottom: 8%;
 }
 
 .bg-point.is-target::after {
@@ -1054,6 +1181,7 @@ body {
     font-size: 0.62rem;
     text-align: left;
     white-space: normal;
+    min-height: calc(1.25em * 2);
 }
 
 .bg-app.is-landscape .bg-pips {
@@ -1068,7 +1196,7 @@ body {
     flex-wrap: wrap;
     align-content: flex-start;
     gap: 4px;
-    min-height: 0;
+    min-height: 21px;
 }
 
 /* The community/best cards are secondary on a phone: dropping them keeps the
@@ -1163,24 +1291,12 @@ body {
         justify-content: center;
     }
 
+    /* Reserve two lines so a status change never reflows the rows below. */
     .bg-status {
         overflow: visible;
         text-align: right;
         white-space: normal;
-    }
-
-    .bg-dicebar {
-        flex-wrap: wrap;
-    }
-
-    .bg-records {
-        width: 100%;
-        justify-content: flex-end;
-        margin-left: 0;
-    }
-
-    .bg-record b {
-        max-width: 120px;
+        min-height: 2.5em;
     }
 }
 
@@ -1204,6 +1320,25 @@ body {
 
     .bg-btn {
         font-size: 0.6rem;
+    }
+
+    .bg-record {
+        padding-left: 4px;
+        padding-right: 4px;
+        font-size: 0.44rem;
+    }
+
+    .bg-record b {
+        font-size: 0.54rem;
+    }
+
+    .bg-record.bg-record--hero b {
+        font-size: 0.62rem;
+    }
+
+    .bg-record-icon {
+        width: 8px;
+        height: 8px;
     }
 
     /* Mode toggle and the two action buttons no longer fit on one row. */
@@ -1230,6 +1365,10 @@ body {
 
     .bg-btn {
         min-height: 40px;
+    }
+
+    .bg-record {
+        min-height: 27px;
     }
 
     .bg-footer {

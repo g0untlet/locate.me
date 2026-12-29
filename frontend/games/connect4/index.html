@@ -1,0 +1,138 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+    <meta name="theme-color" content="#0b1220">
+    <title>Connect 4 — locate.me</title>
+    <script>
+        /* Standalone theme hand-off from the app: #theme=light|dark.
+           The fragment keeps the cached navigation URL stable. */
+        (function () {
+            var hash = window.location.hash.replace(/^#/, '');
+            var requested = new URLSearchParams(window.location.search).get('theme') ||
+                new URLSearchParams(hash).get('theme');
+            var systemDark = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
+            var dark = requested === 'dark' || (requested !== 'light' && systemDark);
+            document.documentElement.dataset.theme = dark ? 'dark' : 'light';
+            document.documentElement.style.colorScheme = dark ? 'dark' : 'light';
+            var meta = document.querySelector('meta[name="theme-color"]');
+            if (meta) meta.setAttribute('content', dark ? '#1e293b' : '#cbd5e1');
+        })();
+    </script>
+    <link rel="stylesheet" href="connect4.css?v=0.6.1_rc3">
+</head>
+<body>
+    <div class="c4-app" id="c4-app">
+        <header class="c4-header">
+            <a class="c4-back" href="../../index.html" aria-label="Back to locate.me">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <path d="M19 12H5"></path>
+                    <path d="m12 19-7-7 7-7"></path>
+                </svg>
+                <span>locate.me</span>
+            </a>
+            <h1 class="c4-title">Connect 4</h1>
+            <div class="c4-actions">
+                <button class="c4-icon-btn" id="c4-fullscreen" type="button" aria-label="Enter fullscreen" title="Enter fullscreen">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                        <path d="M8 3H5a2 2 0 0 0-2 2v3"></path>
+                        <path d="M16 3h3a2 2 0 0 1 2 2v3"></path>
+                        <path d="M8 21H5a2 2 0 0 1-2-2v-3"></path>
+                        <path d="M16 21h3a2 2 0 0 0 2-2v-3"></path>
+                    </svg>
+                </button>
+                <button class="c4-icon-btn" id="c4-mute" type="button" aria-label="Mute sound" title="Mute sound" aria-pressed="false">
+                    <svg class="c4-sound-on" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                        <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon>
+                        <path d="M15.54 8.46a5 5 0 0 1 0 7.07"></path>
+                        <path d="M19.07 4.93a10 10 0 0 1 0 14.14"></path>
+                    </svg>
+                    <svg class="c4-sound-off hidden" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                        <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon>
+                        <line x1="23" y1="9" x2="17" y2="15"></line>
+                        <line x1="17" y1="9" x2="23" y2="15"></line>
+                    </svg>
+                </button>
+            </div>
+        </header>
+
+        <section class="c4-hud" aria-label="Game status">
+            <div class="c4-turn">
+                <span class="c4-turn-dot" id="c4-turn-dot"></span>
+                <span id="c4-turn-label">Your turn</span>
+            </div>
+            <div class="c4-status" id="c4-status" role="status" aria-live="polite">Drop a disc to begin.</div>
+        </section>
+
+        <section class="c4-stats" aria-label="Scores">
+            <div class="c4-records">
+                <div class="c4-record">
+                    <span class="c4-record-label">BEST</span>
+                    <b id="c4-best">&mdash;</b>
+                </div>
+                <div class="c4-record c4-record--community">
+                    <span class="c4-record-label">COMMUNITY</span>
+                    <b id="c4-community">&mdash;</b>
+                </div>
+                <div class="c4-record c4-record--hero">
+                    <span class="c4-record-label">
+                        <svg class="c4-record-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                            <path d="m2 4 3 12h14l3-12-6 7-4-7-4 7-6-7z"></path>
+                            <path d="M5 20h14"></path>
+                        </svg>
+                        <span>COMMUNITY HERO</span>
+                    </span>
+                    <b id="c4-community-hero">&mdash;</b>
+                </div>
+            </div>
+            <div class="c4-scoreboard" aria-label="Session scoreboard">
+                <span class="c4-score">
+                    <span class="c4-score-label" id="c4-score-p1-label">YOU</span>
+                    <b id="c4-score-p1">0</b>
+                </span>
+                <span class="c4-score">
+                    <span class="c4-score-label" id="c4-score-opp-label">AI</span>
+                    <b id="c4-score-opp">0</b>
+                </span>
+                <span class="c4-score">
+                    <span class="c4-score-label">DRAWS</span>
+                    <b id="c4-score-draws">0</b>
+                </span>
+            </div>
+        </section>
+
+        <main class="c4-board-wrap" id="c4-board-wrap">
+            <div class="c4-board" id="c4-board" role="group" aria-label="Connect 4 board"></div>
+        </main>
+
+        <div class="c4-controls">
+            <div class="c4-controls-row">
+                <div class="c4-mode" role="group" aria-label="Game mode">
+                    <button class="c4-seg-btn is-active" id="c4-mode-ai" type="button" aria-pressed="true">vs AI</button>
+                    <button class="c4-seg-btn" id="c4-mode-local" type="button" aria-pressed="false">2 Players</button>
+                </div>
+                <button class="c4-btn c4-new" id="c4-new" type="button">New Game</button>
+            </div>
+            <div class="c4-difficulty" id="c4-difficulty" role="group" aria-label="AI difficulty">
+                <button class="c4-seg-btn" type="button" data-difficulty="easy" aria-pressed="false">Easy</button>
+                <button class="c4-seg-btn is-active" type="button" data-difficulty="medium" aria-pressed="true">Medium</button>
+                <button class="c4-seg-btn" type="button" data-difficulty="hard" aria-pressed="false">Hard</button>
+            </div>
+        </div>
+
+        <div class="c4-overlay" id="c4-overlay" role="dialog" aria-modal="true" aria-labelledby="c4-overlay-title" hidden>
+            <div class="c4-overlay-card">
+                <p class="c4-overlay-kicker" id="c4-overlay-kicker">GAME OVER</p>
+                <h2 class="c4-overlay-title" id="c4-overlay-title">Winner</h2>
+                <p class="c4-overlay-text" id="c4-overlay-text"></p>
+                <button class="c4-primary" id="c4-overlay-action" type="button">PLAY AGAIN</button>
+            </div>
+        </div>
+
+        <div class="c4-sr-only" id="c4-announcer" aria-live="polite"></div>
+    </div>
+
+    <script src="connect4.js?v=0.6.1_rc3" defer></script>
+</body>
+</html>

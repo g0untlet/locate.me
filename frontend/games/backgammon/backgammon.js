@@ -568,9 +568,12 @@
     const pipHumanLabelEl = $('bg-pip-label-human');
     const pipAiLabelEl = $('bg-pip-label-ai');
     const diceEl = $('bg-dice');
+    const boardDiceEl = $('bg-board-dice');
+    const flyLayer = $('bg-fly-layer');
     const remainingEl = $('bg-remaining');
     const bestEl = $('bg-best');
     const communityEl = $('bg-community');
+    const communityHeroEl = $('bg-community-hero');
     const rollBtn = $('bg-roll');
     const undoBtn = $('bg-undo');
     const endBtn = $('bg-end');
@@ -965,6 +968,10 @@
         communityEl.title = state.community.nickname
             ? 'Community best by ' + state.community.nickname
             : 'Community best';
+        const hero = state.community.score !== null ? (state.community.nickname || 'anonymous') : '';
+        communityHeroEl.textContent = hero || PENDING;
+        communityHeroEl.title = hero || '';
+        communityHeroEl.classList.toggle('is-pending', !hero);
     }
 
     function renderBoard() {
@@ -1053,9 +1060,151 @@
         modeLocalBtn.classList.toggle('is-active', state.mode === 'local');
         modeAiBtn.setAttribute('aria-pressed', state.mode === 'ai' ? 'true' : 'false');
         modeLocalBtn.setAttribute('aria-pressed', state.mode === 'local' ? 'true' : 'false');
+
+        /* The dice on the board double as the roll control while rolling is
+           allowed; in every other phase taps fall through to the points. */
+        const canRoll = !rollBtn.disabled;
+        boardDiceEl.classList.toggle('is-rollable', canRoll);
+        boardDiceEl.setAttribute('aria-disabled', canRoll ? 'false' : 'true');
+        boardDiceEl.tabIndex = canRoll ? 0 : -1;
+    }
+
+    /* ------------------------------------------------------------------
+       Checker flight animation
+       A ghost checker is placed in the board's fly layer at the source and
+       animated to the destination; the real destination checker stays hidden
+       until the ghost lands. Coordinates are summed from offsetLeft/offsetTop
+       so they are also correct when the app is rotated (landscape mode).
+       ------------------------------------------------------------------ */
+    let pendingFlight = null;
+    const activeFlights = [];
+
+    function localCentre(el) {
+        let x = 0;
+        let y = 0;
+        let node = el;
+        while (node && node !== board) {
+            x += node.offsetLeft;
+            y += node.offsetTop;
+            node = node.offsetParent;
+        }
+        return {
+            x: x + (el.offsetWidth || 0) / 2,
+            y: y + (el.offsetHeight || 0) / 2
+        };
+    }
+
+    function topChecker(stack) {
+        return stack && stack.lastElementChild ? stack.lastElementChild : null;
+    }
+
+    function captureFlight(move, player) {
+        pendingFlight = null;
+        if (state.reducedMotion || !flyLayer || !flyLayer.animate) return;
+        const sourceStack = move.from === 'bar' ? barStacks[player] : pointStacks[move.from];
+        const sourceEl = topChecker(sourceStack);
+        if (!sourceEl) return;
+        const flight = {
+            from: localCentre(sourceEl),
+            size: sourceEl.offsetWidth,
+            player: player,
+            to: move.to,
+            hit: null
+        };
+        if (move.to !== 'off') {
+            const target = state.points[move.to];
+            if (target.count === 1 && target.owner && target.owner !== player) {
+                const hitEl = topChecker(pointStacks[move.to]);
+                if (hitEl) flight.hit = { from: localCentre(hitEl), player: target.owner };
+            }
+        }
+        pendingFlight = flight;
+    }
+
+    function flyGhost(owner, from, to, size, revealEl, options) {
+        const opts = options || {};
+        const ghost = document.createElement('span');
+        ghost.className = 'bg-checker bg-fly' + (owner === AI ? ' bg-checker--ai' : '');
+        ghost.style.width = size + 'px';
+        ghost.style.height = size + 'px';
+        ghost.style.left = (from.x - size / 2) + 'px';
+        ghost.style.top = (from.y - size / 2) + 'px';
+        flyLayer.appendChild(ghost);
+
+        const dx = to.x - from.x;
+        const dy = to.y - from.y;
+        const endScale = opts.endScale || 1;
+        const frames = [
+            { transform: 'translate(0px, 0px) scale(1)', opacity: 1 },
+            { transform: 'translate(' + (dx * 0.5) + 'px, ' + (dy * 0.5 - 6) + 'px) scale(1.12)', opacity: 1, offset: 0.5 },
+            { transform: 'translate(' + dx + 'px, ' + dy + 'px) scale(' + endScale + ')', opacity: opts.fade ? 0.15 : 1 }
+        ];
+        const anim = ghost.animate(frames, {
+            duration: opts.duration || 260,
+            easing: 'cubic-bezier(0.2, 0.8, 0.25, 1)',
+            fill: 'forwards'
+        });
+
+        const entry = { ghost: ghost, anim: anim, revealEl: revealEl || null };
+        activeFlights.push(entry);
+
+        const cleanup = function (restore) {
+            const index = activeFlights.indexOf(entry);
+            if (index >= 0) activeFlights.splice(index, 1);
+            if (restore && entry.revealEl) entry.revealEl.style.visibility = '';
+            if (ghost.parentNode) ghost.parentNode.removeChild(ghost);
+        };
+        anim.onfinish = function () { cleanup(true); };
+        anim.oncancel = function () { cleanup(false); };
+    }
+
+    function clearActiveFlights() {
+        activeFlights.slice().forEach(function (entry) {
+            if (entry.revealEl) entry.revealEl.style.visibility = '';
+            if (entry.anim && entry.anim.cancel) {
+                try { entry.anim.cancel(); } catch (e) { /* ignore */ }
+            }
+            if (entry.ghost.parentNode) entry.ghost.parentNode.removeChild(entry.ghost);
+        });
+        activeFlights.length = 0;
+    }
+
+    function playFlight() {
+        const flight = pendingFlight;
+        pendingFlight = null;
+        if (!flight || !flyLayer) return;
+
+        let dest = null;
+        let destEl = null;
+        if (flight.to === 'off') {
+            const tray = flight.player === HUMAN ? trayHumanEl : trayAiEl;
+            dest = localCentre(tray);
+        } else {
+            destEl = topChecker(pointStacks[flight.to]);
+            if (destEl) dest = localCentre(destEl);
+        }
+        if (!dest) return;
+
+        const size = destEl ? destEl.offsetWidth : Math.max(flight.size, 14);
+        if (destEl) destEl.style.visibility = 'hidden';
+        flyGhost(flight.player, flight.from, dest, size, destEl, {
+            fade: flight.to === 'off',
+            endScale: flight.to === 'off' ? 0.55 : 1
+        });
+
+        if (flight.hit) {
+            const barEl = topChecker(barStacks[flight.hit.player]);
+            if (barEl) {
+                const barDest = localCentre(barEl);
+                const barSize = barEl.offsetWidth;
+                barEl.style.visibility = 'hidden';
+                flyGhost(flight.hit.player, flight.hit.from, barDest, barSize, barEl, {});
+            }
+        }
     }
 
     function render() {
+        clearActiveFlights();
         state.legalMoves = currentLegalMoves();
         if (state.selected) {
             const moves = selectedMoves();
@@ -1066,6 +1215,7 @@
         renderRecords();
         renderBoard();
         renderControls();
+        playFlight();
     }
 
     function announce(text) {
@@ -1423,6 +1573,7 @@
             state.points[move.to].owner !== state.turn;
         const off = move.to === 'off';
         const player = state.turn;
+        captureFlight(move, player);
         const won = applyMove(move, true);
 
         if (won) {
@@ -1498,6 +1649,7 @@
             state.points[move.to].count === 1 &&
             state.points[move.to].owner !== AI;
         const off = move.to === 'off';
+        captureFlight(move, state.turn);
         const won = applyMove(move, false);
         if (won) return;
 
@@ -1690,6 +1842,15 @@
        Controls / fullscreen / sizing / init
        ------------------------------------------------------------------ */
     rollBtn.addEventListener('click', rollDice);
+    boardDiceEl.addEventListener('click', function () {
+        if (!rollBtn.disabled) rollDice();
+    });
+    boardDiceEl.addEventListener('keydown', function (event) {
+        if (event.key !== 'Enter' && event.key !== ' ' && event.key !== 'Spacebar') return;
+        if (rollBtn.disabled) return;
+        event.preventDefault();
+        rollDice();
+    });
     undoBtn.addEventListener('click', undoMove);
     endBtn.addEventListener('click', endTurn);
     newBtn.addEventListener('click', function () {

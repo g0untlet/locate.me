@@ -18,7 +18,7 @@
             if (meta) meta.setAttribute('content', dark ? '#1e293b' : '#cbd5e1');
         })();
     </script>
-    <link rel="stylesheet" href="backgammon.css?v=0.5.0_rc6_7">
+    <link rel="stylesheet" href="backgammon.css?v=0.6.1_rc3">
 </head>
 <body>
     <div class="bg-app" id="bg-app">
@@ -61,6 +61,21 @@
             </div>
         </header>
 
+        <section class="bg-records" aria-label="High scores">
+            <span class="bg-record"><span class="bg-record-label">BEST</span><b id="bg-best">—</b></span>
+            <span class="bg-record"><span class="bg-record-label">COMMUNITY</span><b id="bg-community">—</b></span>
+            <span class="bg-record bg-record--hero">
+                <span class="bg-record-label">
+                    <svg class="bg-record-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                        <path d="m2 4 3 12h14l3-12-6 7-4-7-4 7-6-7z"></path>
+                        <path d="M5 20h14"></path>
+                    </svg>
+                    <span>COMMUNITY HERO</span>
+                </span>
+                <b id="bg-community-hero">—</b>
+            </span>
+        </section>
+
         <section class="bg-hud" aria-label="Game status">
             <div class="bg-turn">
                 <span class="bg-turn-dot" id="bg-turn-dot"></span>
@@ -73,13 +88,8 @@
             </div>
         </section>
 
-        <section class="bg-dicebar" aria-label="Dice and records">
-            <div class="bg-dice" id="bg-dice" aria-label="Dice"></div>
+        <section class="bg-dicebar" aria-label="Remaining dice moves">
             <div class="bg-remaining" id="bg-remaining" aria-label="Remaining dice moves"></div>
-            <div class="bg-records">
-                <span class="bg-record"><span class="bg-record-label">BEST</span><b id="bg-best">—</b></span>
-                <span class="bg-record"><span class="bg-record-label">COMMUNITY</span><b id="bg-community">—</b></span>
-            </div>
         </section>
 
         <main class="bg-board-wrap" id="bg-board-wrap">
@@ -90,6 +100,10 @@
                 </div>
                 <button class="bg-tray bg-tray--ai" id="bg-tray-ai" type="button" aria-label="AI bear-off tray"></button>
                 <button class="bg-tray bg-tray--human" id="bg-tray-human" type="button" aria-label="Your bear-off tray"></button>
+                <div class="bg-board-dice" id="bg-board-dice" role="button" aria-label="Roll dice" tabindex="-1" aria-disabled="true">
+                    <div class="bg-dice" id="bg-dice" aria-label="Dice"></div>
+                </div>
+                <div class="bg-fly-layer" id="bg-fly-layer" aria-hidden="true"></div>
             </div>
         </main>
 
@@ -122,6 +136,6 @@
         <div class="bg-sr-only" id="bg-announcer" aria-live="polite"></div>
     </div>
 
-    <script src="backgammon.js?v=0.5.0_rc6_6" defer></script>
+    <script src="backgammon.js?v=0.6.1_rc3" defer></script>
 </body>
 </html>

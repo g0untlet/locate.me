@@ -1,4 +1,4 @@
-import { API_BASE_URL, API_PATH } from './config.js?v=0.3.1_34';
+import { API_BASE_URL, API_PATH } from './config.js?v=0.6.1_rc3';
 import { t, getLanguage } from './i18n.js';
 import { clearSession, getToken } from './auth.js';
 
