@@ -15,13 +15,13 @@ importScripts('https://storage.googleapis.com/workbox-cdn/releases/7.3.0/workbox
    always fresh while online. */
 const SHELL = ['/', '/index.html', '/games/index.html', '/games/breakout/index.html', '/games/backgammon/index.html', '/games/connect4/index.html'];
 const ASSETS = [
-    '/app.js?v=0.6.1_rc3',
-    '/css/style.css?v=0.6.1_rc3',
-    '/games/arcade.css?v=0.6.1_rc3',
-    '/games/breakout/breakout.css?v=0.6.1_rc3', '/games/breakout/breakout.js?v=0.6.1_rc3',
-    '/games/backgammon/backgammon.css?v=0.6.1_rc3', '/games/backgammon/backgammon.js?v=0.6.1_rc3',
-    '/games/connect4/connect4.css?v=0.6.1_rc3', '/games/connect4/connect4.js?v=0.6.1_rc3',
-    '/js/config.js?v=0.6.1_rc3', '/js/utils.js', '/js/api.js', '/js/state.js',
+    '/app.js?v=0.6.1_rc3_3',
+    '/css/style.css?v=0.6.1_rc3_3',
+    '/games/arcade.css?v=0.6.1_rc3_3',
+    '/games/breakout/breakout.css?v=0.6.1_rc3_3', '/games/breakout/breakout.js?v=0.6.1_rc3_3',
+    '/games/backgammon/backgammon.css?v=0.6.1_rc3_3', '/games/backgammon/backgammon.js?v=0.6.1_rc3_3',
+    '/games/connect4/connect4.css?v=0.6.1_rc3_3', '/games/connect4/connect4.js?v=0.6.1_rc3_3',
+    '/js/config.js?v=0.6.1_rc3_3', '/js/utils.js', '/js/api.js', '/js/state.js',
     '/js/auth.js', '/js/profile.js', '/js/i18n.js', '/js/release-notes.js', '/js/ui/toast.js', '/js/ui/badge.js',
     '/js/ui/status.js', '/js/ui/map.js', '/js/ui/world.js', '/js/ui/install.js',
     '/js/ui/compass.js', '/js/ui/release-notes.js', '/js/ui/photo.js', '/js/ui/story-card.js',

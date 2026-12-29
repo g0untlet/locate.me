@@ -28,8 +28,8 @@ export const RELEASE_NOTES = {
                 text: 'Send a place or a whole collection with a short link. Changes appear right away, and you can revoke the link at any time.'
             },
             {
-                title: 'Collection story cards',
-                text: 'Turn any collection into a 4:5 story card with photos, stop details, weather and a map — generated on your device and ready to save or share.'
+                title: 'Story cards',
+                text: 'Turn a collection or a single place into a 4:5 story card with photos, details, weather and a map — generated on your device and ready to save or share.'
             },
             {
                 icon: 'lock',
@@ -55,8 +55,8 @@ export const RELEASE_NOTES = {
                 text: 'Sende einen Ort oder eine ganze Sammlung per Kurzlink. Änderungen erscheinen sofort, und du kannst den Link jederzeit widerrufen.'
             },
             {
-                title: 'Story-Karten für Sammlungen',
-                text: 'Mach aus jeder Sammlung eine 4:5-Story-Karte mit Fotos, Ortsdetails, Wetter und Karte — direkt auf deinem Gerät erstellt und bereit zum Speichern oder Teilen.'
+                title: 'Story-Karten',
+                text: 'Mach aus einer Sammlung oder einem einzelnen Ort eine 4:5-Story-Karte mit Fotos, Details, Wetter und Karte — direkt auf deinem Gerät erstellt und bereit zum Speichern oder Teilen.'
             },
             {
                 icon: 'lock',
@@ -82,8 +82,8 @@ export const RELEASE_NOTES = {
                 text: 'Envía un lugar o una colección completa con un enlace corto. Los cambios aparecen al instante y puedes revocar el enlace cuando quieras.'
             },
             {
-                title: 'Tarjetas de historia de colecciones',
-                text: 'Convierte cualquier colección en una tarjeta 4:5 con fotos, detalles de cada parada, tiempo y mapa, generada en tu dispositivo y lista para guardar o compartir.'
+                title: 'Tarjetas de historia',
+                text: 'Convierte una colección o un lugar en una tarjeta 4:5 con fotos, detalles, tiempo y mapa, generada en tu dispositivo y lista para guardar o compartir.'
             },
             {
                 icon: 'lock',
@@ -109,8 +109,8 @@ export const RELEASE_NOTES = {
                 text: 'Envoyez un lieu ou une collection entière avec un lien court. Les modifications apparaissent immédiatement et vous pouvez révoquer le lien à tout moment.'
             },
             {
-                title: 'Cartes souvenir de collections',
-                text: 'Transformez n’importe quelle collection en carte 4:5 avec photos, détails des arrêts, météo et carte — générée sur votre appareil, prête à enregistrer ou partager.'
+                title: 'Cartes souvenir',
+                text: 'Transformez une collection ou un lieu en carte 4:5 avec photos, détails, météo et carte — générée sur votre appareil, prête à enregistrer ou partager.'
             },
             {
                 icon: 'lock',

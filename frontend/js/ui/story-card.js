@@ -1,12 +1,12 @@
 /* ==========================================================================
-   locate.me – Collection Story Card (R5)
-   Generates a 1080×1350 (4:5) keepsake card of a collection entirely on the
-   device (Canvas; photos are fetched through the existing authenticated photo
-   endpoint and never uploaded). The card uses a restrained editorial layout:
-   title/date + minimal stats, a 1–6 photo grid with embedded stop number and
-   per-stop metadata (place, note, weather, altitude), and a clean
-   OpenStreetMap panel with numbered stops and attribution only — localized
-   in EN/DE/ES/FR with light and dark palettes.
+   locate.me – Story Cards (R5)
+   Generates 1080×1350 (4:5) keepsake cards entirely on the device (Canvas;
+   photos are fetched through the existing authenticated photo endpoint and
+   never uploaded) for collections and single places. The cards share the
+   same restrained editorial layout: brand/title/date, embedded photo
+   metadata (place, note, weather, altitude) and a clean OpenStreetMap panel
+   with stop pins and attribution only — localized in EN/DE/ES/FR with light
+   and dark palettes.
    ========================================================================== */
 import { t } from '../i18n.js';
 import { apiFetchPhoto } from '../api.js';
@@ -206,6 +206,41 @@ function drawNumberBadge(ctx, x, y, number, radius, palette, options = {}) {
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
     ctx.fillText(String(number), x, y + 1);
+}
+
+function drawPinBadge(ctx, x, y, radius, palette, options = {}) {
+    const ring = options.ring || palette.background;
+    const ringWidth = options.ringWidth || 3.5;
+    if (options.shadow) {
+        ctx.save();
+        ctx.shadowColor = 'rgba(0, 0, 0, 0.32)';
+        ctx.shadowBlur = 9;
+        ctx.shadowOffsetY = 2;
+        ctx.beginPath();
+        ctx.arc(x, y, radius, 0, Math.PI * 2);
+        ctx.fillStyle = palette.accent;
+        ctx.fill();
+        ctx.restore();
+    }
+    ctx.beginPath();
+    ctx.arc(x, y, radius, 0, Math.PI * 2);
+    ctx.fillStyle = palette.accent;
+    ctx.fill();
+    ctx.strokeStyle = ring;
+    ctx.lineWidth = ringWidth;
+    ctx.stroke();
+
+    const size = radius * 1.28;
+    ctx.save();
+    ctx.translate(x - size / 2, y - size / 2);
+    ctx.scale(size / 24, size / 24);
+    const pin = new Path2D('M12 21s-6-5.4-6-10a6 6 0 1 1 12 0c0 4.6-6 10-6 10z');
+    const hole = new Path2D('M12 10m-2.2 0a2.2 2.2 0 1 0 4.4 0a2.2 2.2 0 1 0 -4.4 0');
+    ctx.fillStyle = palette.onAccent;
+    ctx.fill(pin);
+    ctx.fillStyle = palette.accent;
+    ctx.fill(hole);
+    ctx.restore();
 }
 
 function drawWeatherGlyph(ctx, code, cx, cy, size, palette) {
@@ -427,8 +462,9 @@ function drawMorePill(ctx, x, y, label, compact) {
     ctx.textBaseline = 'alphabetic';
 }
 
-function drawPhotoMeta(ctx, meta, x, y, width, height, pad, compact) {
+function drawPhotoMeta(ctx, meta, x, y, width, height, pad, compact, options = {}) {
     const source = meta || {};
+    const showAddress = options.showAddress !== false;
     const weather = weatherContentFromStop(source);
     const comment = String(source.comment || '').trim();
     const address = String(source.address || '').trim();
@@ -441,8 +477,11 @@ function drawPhotoMeta(ctx, meta, x, y, width, height, pad, compact) {
     const rowHeight = compact ? 24 : 28;
     const gap = compact ? 5 : 7;
 
-    ctx.font = font(600, addressSize);
-    const addressText = ellipsizeLine(ctx, address, width - pad * 2);
+    let addressText = '';
+    if (showAddress) {
+        ctx.font = font(600, addressSize);
+        addressText = ellipsizeLine(ctx, address, width - pad * 2);
+    }
 
     let noteLines = [];
     if (comment) {
@@ -458,42 +497,43 @@ function drawPhotoMeta(ctx, meta, x, y, width, height, pad, compact) {
 
     const hasWeatherRow = weather.weatherCode !== null
         || Boolean(weather.temperature) || Boolean(weather.condition) || Boolean(weather.altitude);
-    const addressBox = addressSize + 6;
-    let blockHeight = addressBox;
-    if (hasWeatherRow) blockHeight += gap + rowHeight;
-    if (noteLines.length) blockHeight += gap + noteLines.length * noteLineHeight;
+    const parts = [];
+    if (showAddress) parts.push({ type: 'address', height: addressSize + 6 });
+    if (hasWeatherRow) parts.push({ type: 'weather', height: rowHeight });
+    if (noteLines.length) parts.push({ type: 'notes', height: noteLines.length * noteLineHeight });
+    if (parts.length === 0) return;
 
+    const blockHeight = parts.reduce((total, part, index) =>
+        total + part.height + (index > 0 ? gap : 0), 0);
     let cursor = y + height - pad - blockHeight;
 
     ctx.textAlign = 'left';
     ctx.textBaseline = 'alphabetic';
-    ctx.font = font(600, addressSize);
-    ctx.fillStyle = '#f8fafc';
-    ctx.fillText(addressText, x + pad, cursor + addressSize);
-    cursor += addressBox;
-
-    if (hasWeatherRow) {
-        cursor += gap;
-        drawWeatherRow(ctx, weather, x + pad, cursor + rowHeight / 2, width - pad * 2, {
-            glyphSize,
-            fontSize: metaFontSize,
-            accent: '#f8fafc',
-            strongColor: '#f8fafc',
-            mutedColor: 'rgba(248, 250, 252, 0.84)'
-        });
-        cursor += rowHeight;
-    }
-
-    if (noteLines.length) {
-        cursor += gap;
-        ctx.textAlign = 'left';
-        ctx.textBaseline = 'alphabetic';
-        ctx.font = font(500, noteSize, true);
-        ctx.fillStyle = 'rgba(248, 250, 252, 0.92)';
-        noteLines.forEach((line, index) => {
-            ctx.fillText(line, x + pad, cursor + noteLineHeight - (compact ? 6 : 7) + index * noteLineHeight);
-        });
-    }
+    parts.forEach((part, index) => {
+        if (index > 0) cursor += gap;
+        if (part.type === 'address') {
+            ctx.font = font(600, addressSize);
+            ctx.fillStyle = '#f8fafc';
+            ctx.fillText(addressText, x + pad, cursor + addressSize);
+        } else if (part.type === 'weather') {
+            drawWeatherRow(ctx, weather, x + pad, cursor + rowHeight / 2, width - pad * 2, {
+                glyphSize,
+                fontSize: metaFontSize,
+                accent: '#f8fafc',
+                strongColor: '#f8fafc',
+                mutedColor: 'rgba(248, 250, 252, 0.84)'
+            });
+        } else {
+            ctx.textAlign = 'left';
+            ctx.textBaseline = 'alphabetic';
+            ctx.font = font(500, noteSize, true);
+            ctx.fillStyle = 'rgba(248, 250, 252, 0.92)';
+            noteLines.forEach((line, lineIndex) => {
+                ctx.fillText(line, x + pad, cursor + noteLineHeight - (compact ? 6 : 7) + lineIndex * noteLineHeight);
+            });
+        }
+        cursor += part.height;
+    });
     ctx.textAlign = 'left';
     ctx.textBaseline = 'alphabetic';
 }
@@ -535,10 +575,17 @@ function drawPhotoTile(ctx, photo, x, y, width, height, radius, palette, compact
 
     const pad = compact ? 14 : 18;
     const badgeRadius = compact ? 17 : 20;
-    drawNumberBadge(ctx, x + pad + badgeRadius, y + pad + badgeRadius, photo.number, badgeRadius, palette, {
-        shadow: true,
-        ringWidth: 3
-    });
+    if (photo.isPlace) {
+        drawPinBadge(ctx, x + pad + badgeRadius, y + pad + badgeRadius, badgeRadius, palette, {
+            shadow: true,
+            ringWidth: 3
+        });
+    } else {
+        drawNumberBadge(ctx, x + pad + badgeRadius, y + pad + badgeRadius, photo.number, badgeRadius, palette, {
+            shadow: true,
+            ringWidth: 3
+        });
+    }
     if (photo.moreCount > 0) {
         drawMorePill(
             ctx,
@@ -548,7 +595,7 @@ function drawPhotoTile(ctx, photo, x, y, width, height, radius, palette, compact
             compact
         );
     }
-    drawPhotoMeta(ctx, photo.meta, x, y, width, height, pad, compact);
+    drawPhotoMeta(ctx, photo.meta, x, y, width, height, pad, compact, { showAddress: !photo.isPlace });
 }
 
 function drawPhotoGrid(ctx, images, x, y, width, height, palette, moreCount = 0) {
@@ -834,7 +881,7 @@ function drawDottedArc(ctx, from, to, palette, radius) {
     }
 }
 
-function drawStopMap(ctx, mapView, tiles, x, y, width, height, palette) {
+function drawStopMap(ctx, mapView, tiles, x, y, width, height, palette, options = {}) {
     roundRectPath(ctx, x, y, width, height, MAP_RADIUS);
     ctx.fillStyle = palette.panel;
     ctx.fill();
@@ -877,7 +924,11 @@ function drawStopMap(ctx, mapView, tiles, x, y, width, height, palette) {
 
     const radius = count > 16 ? 14 : count > 10 ? 16 : 19;
     points.forEach(p => {
-        drawNumberBadge(ctx, p.x, p.y, p.index, radius, palette, { ring: palette.background, ringWidth: 3 });
+        if (options.pinMarker) {
+            drawPinBadge(ctx, p.x, p.y, radius, palette, { ring: palette.background, ringWidth: 3 });
+        } else {
+            drawNumberBadge(ctx, p.x, p.y, p.index, radius, palette, { ring: palette.background, ringWidth: 3 });
+        }
     });
     ctx.textBaseline = 'middle';
 
@@ -976,6 +1027,175 @@ function drawStoryCard(canvas, data, images, mapView, tiles, theme, totalPhotos 
     ctx.textAlign = 'left';
 }
 
+function placeHeaderLayout(ctx, data) {
+    const titleTop = 150;
+    const title = fitTitle(ctx, data.address || t('common.unknownLocation'), CONTENT_WIDTH, 2, 68, 40);
+    const lineHeight = Math.round(title.size * 1.1);
+    const lastBaseline = titleTop + Math.max(1, title.lines.length - 1) * lineHeight;
+    const subheading = String((data && data.subheading) || '').trim();
+    const dateLabel = String((data && data.dateLabel) || '').trim();
+    let cursor = lastBaseline;
+    let subheadingY = null;
+    let dateY = null;
+    if (subheading) {
+        cursor += 36;
+        subheadingY = cursor;
+    }
+    if (dateLabel) {
+        cursor += subheading ? 34 : 40;
+        dateY = cursor;
+    } else if (!subheading) {
+        cursor += 40;
+    }
+    return {
+        titleTop,
+        title,
+        lineHeight,
+        subheading,
+        subheadingY,
+        dateLabel,
+        dateY,
+        contentTop: cursor + 30
+    };
+}
+
+function placeHasDetails(data) {
+    const weather = weatherContentFromStop(data);
+    return Boolean(String((data && data.comment) || '').trim())
+        || weather.weatherCode !== null
+        || Boolean(weather.temperature)
+        || Boolean(weather.condition)
+        || Boolean(weather.altitude);
+}
+
+function placeMapHeight(ctx, data, hasPhoto) {
+    const layout = placeHeaderLayout(ctx, data);
+    const contentHeight = (CARD_HEIGHT - MARGIN) - layout.contentTop;
+    if (hasPhoto) return MAP_HEIGHT;
+    if (!placeHasDetails(data)) return Math.max(180, contentHeight);
+    return Math.max(240, Math.round(contentHeight * 0.56));
+}
+
+function drawPlaceInfoCard(ctx, data, x, y, width, height, palette) {
+    roundRectPath(ctx, x, y, width, height, MAP_RADIUS);
+    ctx.fillStyle = palette.panel;
+    ctx.fill();
+    ctx.strokeStyle = palette.panelBorder;
+    ctx.lineWidth = 2;
+    ctx.stroke();
+
+    const pad = 36;
+    const weather = weatherContentFromStop(data);
+    const hasWeatherRow = weather.weatherCode !== null
+        || Boolean(weather.temperature) || Boolean(weather.condition) || Boolean(weather.altitude);
+    const comment = String((data && data.comment) || '').trim();
+    const rowHeight = 52;
+    const lineHeight = 44;
+    const fontSize = 32;
+    const gap = 16;
+
+    let lines = [];
+    if (comment) {
+        ctx.font = font(500, fontSize, true);
+        const maxWidth = width - pad * 2;
+        const available = height - pad * 2 - (hasWeatherRow ? rowHeight + gap : 0);
+        const maxLines = Math.max(1, Math.min(5, Math.floor(available / lineHeight)));
+        const all = wrapAllLines(ctx, `“${comment}”`, maxWidth);
+        lines = all.slice(0, maxLines);
+        if (all.length > maxLines) {
+            lines[lines.length - 1] = ellipsizeLine(ctx, lines[lines.length - 1], maxWidth);
+        }
+    }
+
+    const blockHeight = (hasWeatherRow ? rowHeight : 0)
+        + (hasWeatherRow && lines.length ? gap : 0)
+        + lines.length * lineHeight;
+    let cursor = y + Math.max(pad, (height - blockHeight) / 2);
+
+    if (hasWeatherRow) {
+        drawWeatherRow(ctx, weather, x + pad, cursor + rowHeight / 2, width - pad * 2, {
+            glyphSize: 30,
+            fontSize: 28,
+            accent: palette.accent,
+            strongColor: palette.strong,
+            mutedColor: palette.muted
+        });
+        cursor += rowHeight;
+        if (lines.length) cursor += gap;
+    }
+    if (lines.length) {
+        ctx.textAlign = 'left';
+        ctx.textBaseline = 'alphabetic';
+        ctx.font = font(500, fontSize, true);
+        ctx.fillStyle = palette.text;
+        lines.forEach((line, index) => {
+            ctx.fillText(line, x + pad, cursor + Math.round(lineHeight * 0.78) + index * lineHeight);
+        });
+    }
+    ctx.textAlign = 'left';
+    ctx.textBaseline = 'alphabetic';
+}
+
+function drawPlaceStoryCard(canvas, data, images, mapView, tiles, theme) {
+    const palette = PALETTES[theme] || PALETTES.light;
+    const ctx = canvas.getContext('2d');
+    ctx.clearRect(0, 0, CARD_WIDTH, CARD_HEIGHT);
+    ctx.fillStyle = palette.background;
+    ctx.fillRect(0, 0, CARD_WIDTH, CARD_HEIGHT);
+
+    drawBrand(ctx, MARGIN, 86, palette, 28);
+    const layout = placeHeaderLayout(ctx, data);
+    const title = layout.title;
+    ctx.font = font(700, title.size);
+    ctx.fillStyle = palette.strong;
+    ctx.textAlign = 'left';
+    ctx.textBaseline = 'alphabetic';
+    let titleY = layout.titleTop;
+    title.lines.forEach(line => {
+        ctx.fillText(line, MARGIN, titleY);
+        titleY += layout.lineHeight;
+    });
+    if (layout.subheading) {
+        ctx.font = font(600, 28);
+        ctx.fillStyle = palette.text;
+        ctx.fillText(ellipsizeLine(ctx, layout.subheading, CONTENT_WIDTH), MARGIN, layout.subheadingY);
+    }
+    if (layout.dateLabel) {
+        ctx.font = font(600, 24);
+        ctx.fillStyle = palette.muted;
+        ctx.fillText(ellipsizeLine(ctx, layout.dateLabel, CONTENT_WIDTH), MARGIN, layout.dateY);
+    }
+
+    const contentTop = layout.contentTop;
+    const contentBottom = CARD_HEIGHT - MARGIN;
+    const gap = 16;
+    if (images.length > 0) {
+        const mapHeight = MAP_HEIGHT;
+        const photoHeight = Math.max(200, (contentBottom - contentTop) - mapHeight - gap);
+        const photo = { img: images[0].img, number: 1, meta: data, isPlace: true };
+        drawPhotoTile(ctx, photo, MARGIN, contentTop, CONTENT_WIDTH, photoHeight, PHOTO_RADIUS, palette, false);
+        drawStopMap(ctx, mapView, tiles, MARGIN, contentTop + photoHeight + gap, CONTENT_WIDTH, mapHeight, palette, {
+            pinMarker: true
+        });
+    } else {
+        const mapHeight = placeMapHeight(ctx, data, false);
+        drawStopMap(ctx, mapView, tiles, MARGIN, contentTop, CONTENT_WIDTH, mapHeight, palette, {
+            pinMarker: true
+        });
+        if (placeHasDetails(data)) {
+            const cardTop = contentTop + mapHeight + gap;
+            drawPlaceInfoCard(ctx, data, MARGIN, cardTop, CONTENT_WIDTH, contentBottom - cardTop, palette);
+        }
+    }
+
+    ctx.font = font(500, 16);
+    ctx.fillStyle = palette.muted;
+    ctx.textAlign = 'right';
+    ctx.textBaseline = 'alphabetic';
+    ctx.fillText(t('collections.storyCardFooter'), CARD_WIDTH - MARGIN, CARD_HEIGHT - 22);
+    ctx.textAlign = 'left';
+}
+
 function blobToImage(blob) {
     return new Promise((resolve, reject) => {
         const url = URL.createObjectURL(blob);
@@ -1016,23 +1236,21 @@ function downloadBlob(blob, filename) {
     setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
-export function openCollectionStoryCard(data) {
+function openStoryCardModal({ title, ariaLabel, filenameBase, draw, load }) {
     const dialog = document.createElement('dialog');
     dialog.className = 'story-card-dialog';
     const requestedTheme = document.documentElement.dataset.theme === 'dark' ? 'dark' : 'light';
     let theme = requestedTheme;
-    let images = [];
-    let tiles = [];
-    let mapView = null;
-    let totalPhotos = 0;
-    let objectUrls = [];
+    let state = null;
     let blob = null;
     let loading = true;
+    let closed = false;
+    const objectUrls = [];
 
     dialog.innerHTML = `
         <div class="story-card-panel">
             <div class="story-card-header">
-                <h2 class="story-card-title">${escapeHtml(t('collections.storyCardTitle'))}</h2>
+                <h2 class="story-card-title">${escapeHtml(title)}</h2>
                 <button type="button" class="story-card-close" aria-label="${escapeHtml(t('releaseNotes.closeLabel'))}">
                     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" aria-hidden="true">
                         <line x1="6" y1="6" x2="18" y2="18"></line>
@@ -1042,7 +1260,7 @@ export function openCollectionStoryCard(data) {
             </div>
             <div class="story-card-body">
                 <p class="story-card-loading">${escapeHtml(t('collections.loading'))}</p>
-                <canvas class="story-card-canvas hidden" width="${CARD_WIDTH}" height="${CARD_HEIGHT}" aria-label="${escapeHtml(data.collectionName || '')}"></canvas>
+                <canvas class="story-card-canvas hidden" width="${CARD_WIDTH}" height="${CARD_HEIGHT}" aria-label="${escapeHtml(ariaLabel)}"></canvas>
                 <p class="story-card-error hidden" role="alert">${escapeHtml(t('collections.storyCardFailed'))}</p>
                 <div class="story-card-theme hidden" role="group" aria-label="${escapeHtml(t('label.appearance'))}">
                     <button type="button" class="story-card-theme-btn" data-theme="light">${escapeHtml(t('settings.themeLight'))}</button>
@@ -1070,8 +1288,9 @@ export function openCollectionStoryCard(data) {
         if (event.target === dialog) close();
     });
     dialog.addEventListener('close', () => {
+        closed = true;
         objectUrls.forEach(url => URL.revokeObjectURL(url));
-        objectUrls = [];
+        objectUrls.length = 0;
         dialog.remove();
     });
 
@@ -1084,7 +1303,7 @@ export function openCollectionStoryCard(data) {
     };
 
     const redraw = () => {
-        drawStoryCard(canvas, data, images, mapView, tiles, theme, totalPhotos);
+        draw(canvas, theme, state);
         blob = null;
         updateThemeButtons();
     };
@@ -1104,18 +1323,18 @@ export function openCollectionStoryCard(data) {
 
     saveBtn.addEventListener('click', () => {
         ensureBlob()
-            .then(imageBlob => downloadBlob(imageBlob, safeFileName(data.collectionName)))
+            .then(imageBlob => downloadBlob(imageBlob, safeFileName(filenameBase)))
             .catch(() => {});
     });
 
     shareBtn.addEventListener('click', async () => {
         try {
             const imageBlob = await ensureBlob();
-            const filename = safeFileName(data.collectionName);
+            const filename = safeFileName(filenameBase);
             const file = new File([imageBlob], filename, { type: 'image/png' });
             if (navigator.canShare && navigator.canShare({ files: [file] })) {
                 try {
-                    await navigator.share({ files: [file], title: data.collectionName || t('nav.collections') });
+                    await navigator.share({ files: [file], title: ariaLabel || title });
                     return;
                 } catch (error) {
                     if (error && error.name === 'AbortError') return;
@@ -1132,57 +1351,124 @@ export function openCollectionStoryCard(data) {
     else dialog.setAttribute('open', '');
     updateThemeButtons();
 
-    const stopsByNumber = new Map((data.stops || []).map(stop => [stop.number, stop]));
-    const photoCandidates = [];
-    (data.positions || []).forEach((pos, index) => {
-        if (pos && pos.photoKey) {
-            const number = index + 1;
-            photoCandidates.push({
-                pos,
-                number,
-                meta: stopsByNumber.get(number) || {
-                    number,
-                    address: t('common.unknownLocation'),
-                    comment: '',
-                    weatherCode: null,
-                    temperature: null,
-                    elevation: null
-                }
-            });
+    const trackUrl = url => {
+        if (closed) {
+            URL.revokeObjectURL(url);
+            return url;
         }
-    });
-    totalPhotos = photoCandidates.length;
-    const photoPositions = photoCandidates.slice(0, MAX_PHOTOS);
-    const tasks = photoPositions.map(({ pos, number, meta }, index) =>
-        apiFetchPhoto(data.userId, pos.id, { thumb: index > 0 })
-            .then(photoBlob => blobToImage(photoBlob))
-            .then(({ img, url }) => {
-                objectUrls.push(url);
-                return { img, number, meta };
-            })
-            .catch(() => null));
+        objectUrls.push(url);
+        return url;
+    };
 
-    Promise.all(tasks)
-        .then(loaded => {
-            images = loaded.filter(Boolean).slice(0, MAX_PHOTOS);
-            const mapHeight = images.length === 0
-                ? MAP_HEIGHT_FALLBACK
-                : (images.length >= 5 ? MAP_HEIGHT_COMPACT : MAP_HEIGHT);
-            mapView = computeMapView(data.positions || [], CONTENT_WIDTH, mapHeight);
-            return loadMapTiles(mapView).then(loadedTiles => {
-                tiles = loadedTiles || [];
-                loading = false;
-                loadingEl.classList.add('hidden');
-                canvas.classList.remove('hidden');
-                themeRow.classList.remove('hidden');
-                actionsEl.classList.remove('hidden');
-                redraw();
-            });
+    Promise.resolve()
+        .then(() => load({ canvas, trackUrl }))
+        .then(loadedState => {
+            if (closed) return;
+            state = loadedState;
+            loading = false;
+            loadingEl.classList.add('hidden');
+            canvas.classList.remove('hidden');
+            themeRow.classList.remove('hidden');
+            actionsEl.classList.remove('hidden');
+            redraw();
         })
         .catch(error => {
-            console.warn('Could not create collection story card:', error);
+            if (closed) return;
+            console.warn('Could not create story card:', error);
             loading = false;
             loadingEl.classList.add('hidden');
             errorEl.classList.remove('hidden');
         });
+}
+
+export function openCollectionStoryCard(data) {
+    openStoryCardModal({
+        title: t('collections.storyCardTitle'),
+        ariaLabel: data.collectionName || '',
+        filenameBase: data.collectionName || 'collection',
+        draw: (canvas, theme, state) => drawStoryCard(
+            canvas, data, state.images, state.mapView, state.tiles, theme, state.totalPhotos
+        ),
+        load: ({ trackUrl }) => {
+            const stopsByNumber = new Map((data.stops || []).map(stop => [stop.number, stop]));
+            const photoCandidates = [];
+            (data.positions || []).forEach((pos, index) => {
+                if (pos && pos.photoKey) {
+                    const number = index + 1;
+                    photoCandidates.push({
+                        pos,
+                        number,
+                        meta: stopsByNumber.get(number) || {
+                            number,
+                            address: t('common.unknownLocation'),
+                            comment: '',
+                            weatherCode: null,
+                            temperature: null,
+                            elevation: null
+                        }
+                    });
+                }
+            });
+            const totalPhotos = photoCandidates.length;
+            const photoPositions = photoCandidates.slice(0, MAX_PHOTOS);
+            const tasks = photoPositions.map(({ pos, number, meta }, index) =>
+                apiFetchPhoto(data.userId, pos.id, { thumb: index > 0 })
+                    .then(photoBlob => blobToImage(photoBlob))
+                    .then(({ img, url }) => {
+                        trackUrl(url);
+                        return { img, number, meta };
+                    })
+                    .catch(() => null));
+            return Promise.all(tasks).then(loaded => {
+                const images = loaded.filter(Boolean).slice(0, MAX_PHOTOS);
+                const mapHeight = images.length === 0
+                    ? MAP_HEIGHT_FALLBACK
+                    : (images.length >= 5 ? MAP_HEIGHT_COMPACT : MAP_HEIGHT);
+                const mapView = computeMapView(data.positions || [], CONTENT_WIDTH, mapHeight);
+                return loadMapTiles(mapView).then(loadedTiles => ({
+                    images,
+                    mapView,
+                    tiles: loadedTiles || [],
+                    totalPhotos
+                }));
+            });
+        }
+    });
+}
+
+export function openPlaceStoryCard(data) {
+    openStoryCardModal({
+        title: t('collections.placeStoryCardTitle'),
+        ariaLabel: data.address || t('common.unknownLocation'),
+        filenameBase: data.address || 'place',
+        draw: (canvas, theme, state) => drawPlaceStoryCard(
+            canvas, data, state.images, state.mapView, state.tiles, theme
+        ),
+        load: ({ canvas, trackUrl }) => {
+            const photoPromise = data.hasPhoto && data.positionId
+                ? apiFetchPhoto(data.userId, data.positionId)
+                    .then(blob => blobToImage(blob))
+                    .then(({ img, url }) => {
+                        trackUrl(url);
+                        return { img };
+                    })
+                    .catch(() => null)
+                : Promise.resolve(null);
+            return photoPromise.then(photo => {
+                const images = photo ? [photo] : [];
+                const ctx = canvas.getContext('2d');
+                const mapHeight = placeMapHeight(ctx, data, images.length > 0);
+                const mapView = computeMapView(
+                    [{ latitude: data.latitude, longitude: data.longitude }],
+                    CONTENT_WIDTH,
+                    mapHeight
+                );
+                return loadMapTiles(mapView).then(loadedTiles => ({
+                    images,
+                    mapView,
+                    tiles: loadedTiles || []
+                }));
+            });
+        }
+    });
 }

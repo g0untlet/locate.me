@@ -20,6 +20,7 @@ import {
     escapeHtml,
     formatShortAddress,
     formatRelativeDate,
+    formatStoryPlaceLabel,
     describeMoment,
     getLocationIconSvg,
     getWeatherIconSvg,
@@ -190,19 +191,6 @@ function formatDateRange(startedAt, endedAt) {
     const end = formatDateInstant(endedAt);
     if (!end || end === start) return start;
     return `${start} – ${end}`;
-}
-
-/* Story Card location label: place name + city only (no street/country).
-   Adopted places store "Name, street houseNumber" in osmName, so take the
-   segment before the first comma; plain GPS saves fall back to the city. */
-function storyPlaceLabel(pos) {
-    const rawName = String((pos && pos.osmName) || '').trim();
-    const name = rawName ? rawName.split(',')[0].trim() : '';
-    const city = String((pos && pos.city) || '').trim();
-    if (name && city) return `${name}, ${city}`;
-    if (name) return name;
-    if (city) return city;
-    return t('common.unknownLocation');
 }
 
 function sortedPositions(positions) {
@@ -1198,7 +1186,7 @@ function openStoryCardForCollection(collection, positions, userId) {
         const elevation = parseFloat(pos.elevation);
         return {
             number: index + 1,
-            address: storyPlaceLabel(pos),
+            address: formatStoryPlaceLabel(pos),
             comment: String(pos.comment || '').trim(),
             weatherCode: code,
             temperature: Number.isFinite(temp) ? temp : null,

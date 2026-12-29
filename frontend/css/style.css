@@ -829,17 +829,82 @@ html.i18n-loading .app-container {
 .log-card-thumb:focus-visible { outline: 2px solid var(--primary-color); outline-offset: 2px; }
 .log-card-thumb img { display: block; width: 100%; height: 100%; object-fit: cover; }
 
-/* Photo actions inside the expanded details tray. The picture itself is opened
-   from the collapsed thumbnail, so no image space is reserved here. */
-.log-card-photo-actions { display: flex; flex-wrap: wrap; gap: 14px; margin-bottom: 10px; }
-.photo-link-btn {
-    background: none;
-    border: none;
-    padding: 2px 0;
-    font-size: 0.78rem;
+/* Creation/edit actions inside the expanded details tray: grouped by purpose
+   (PHOTO / CREATE) as consistent icon+label pills with >=38px touch height.
+   The picture itself is opened from the collapsed thumbnail, so no image
+   space is reserved here. */
+.log-card-action-group {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    margin-bottom: 10px;
+}
+
+.log-card-group-label {
+    font-size: 0.62rem;
+    font-weight: 700;
+    letter-spacing: 0.6px;
+    text-transform: uppercase;
+    color: var(--text-muted);
+}
+
+.log-card-photo-actions,
+.log-card-collection-actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px;
+}
+
+.log-card-action-pill {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    min-height: 40px;
+    padding: 8px 10px;
+    border: 1px solid var(--border-color);
+    border-radius: 8px;
+    background-color: var(--card-bg);
+    color: var(--primary-dark);
+    font-family: inherit;
+    font-size: 0.76rem;
     font-weight: 600;
-    color: var(--primary-color);
+    line-height: 1.2;
+    white-space: nowrap;
     cursor: pointer;
+    transition: var(--transition);
+}
+
+.log-card-action-pill svg {
+    width: 14px;
+    height: 14px;
+    stroke: currentColor;
+    flex-shrink: 0;
+}
+
+.log-card-photo-actions .log-card-action-pill {
+    padding-left: 8px;
+    padding-right: 8px;
+}
+
+.log-card-action-pill:hover {
+    background-color: var(--primary-tint);
+    border-color: var(--primary-color);
+}
+
+.log-card-action-pill:focus-visible {
+    outline: none;
+    box-shadow: 0 0 0 2px var(--primary-color);
+}
+
+.log-card-action-pill--danger {
+    color: var(--danger-color);
+}
+
+.log-card-action-pill--danger:hover {
+    background-color: var(--card-bg);
+    border-color: var(--danger-color);
 }
 
 /* Auto-height disclosure: the tray animates `grid-template-rows` 0fr -> 1fr so
@@ -935,15 +1000,35 @@ html.i18n-loading .app-container {
     display: inline-flex;
     align-items: center;
     gap: 4px;
-    padding: 2px 7px;
+    padding: 4px 8px;
+    border: 1px solid transparent;
     border-radius: 6px;
     background-color: var(--chip-bg);
     color: var(--text-muted);
+    font-family: inherit;
     font-size: 0.72rem;
     font-weight: 600;
     letter-spacing: 0.2px;
     white-space: nowrap;
     font-variant-numeric: tabular-nums;
+    cursor: pointer;
+    transition: var(--transition);
+}
+
+.log-card-coords:hover,
+.log-card-coords:focus-visible {
+    background-color: var(--primary-tint);
+    border-color: var(--primary-color);
+    color: var(--primary-dark);
+    outline: none;
+}
+
+.log-card-coords:focus-visible {
+    box-shadow: 0 0 0 2px var(--primary-color);
+}
+
+.log-card-coords.is-copied {
+    color: var(--primary-dark);
 }
 
 .log-card-coords svg {
@@ -951,6 +1036,10 @@ html.i18n-loading .app-container {
     height: 13px;
     stroke: currentColor;
     flex-shrink: 0;
+}
+
+.log-card-coords .log-card-copy-icon {
+    opacity: 0.6;
 }
 
 .log-card-tray-actions {
@@ -3752,22 +3841,6 @@ button.attribution-link.attribution-version:focus-visible {
     gap: 12px;
     padding-right: 4px;
     padding-bottom: 20px;
-}
-
-.log-card-collection-actions {
-    margin-bottom: 10px;
-}
-
-.log-card-collection-actions .photo-link-btn {
-    display: inline-flex;
-    align-items: center;
-    gap: 5px;
-}
-
-.log-card-collection-actions svg {
-    width: 14px;
-    height: 14px;
-    flex-shrink: 0;
 }
 
 .collections-toolbar,

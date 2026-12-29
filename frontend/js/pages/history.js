@@ -7,6 +7,7 @@ import { showToast } from '../ui/toast.js';
 import { compressPhoto, openPhotoViewer } from '../ui/photo.js';
 import { subscribeHeading, getHeading, requestHeadingPermission } from '../ui/compass.js';
 import { openCollectionDialogFor } from './collections.js';
+import { openPlaceStoryCard } from '../ui/story-card.js';
 import {
     getWeatherIconSvg,
     getLocationIconSvg,
@@ -20,6 +21,9 @@ import {
     distanceMeters,
     formatShortAddress,
     formatRelativeDate,
+    formatStoryPlaceLabel,
+    formatStoryPlaceAddress,
+    formatStoryDateTime,
     formatTravelTime,
     formatDistanceKm,
     APPROX_DISTANCE_KM,
@@ -162,6 +166,46 @@ function rebuildHistoryCard(card, pos, userId) {
     if (wasExpanded) fresh.classList.add('expanded');
     card.replaceWith(fresh);
     applyFilter(getHistoryFilter());
+}
+
+/* Opens the local 4:5 place story card for a saved History entry. */
+function openPlaceStoryCardFor(pos, userId) {
+    openPlaceStoryCard({
+        userId,
+        positionId: pos.id,
+        address: formatStoryPlaceLabel(pos),
+        subheading: formatStoryPlaceAddress(pos),
+        dateLabel: formatStoryDateTime(pos.timestamp, pos.savedLocalTime),
+        comment: String(pos.comment || '').trim(),
+        weatherCode: (pos.weatherCode !== undefined && pos.weatherCode !== null) ? pos.weatherCode : null,
+        temperature: pos.temperature !== undefined ? pos.temperature : null,
+        elevation: pos.elevation !== undefined ? pos.elevation : null,
+        latitude: Number(pos.latitude),
+        longitude: Number(pos.longitude),
+        hasPhoto: Boolean(pos.photoKey)
+    });
+}
+
+/* Copy raw coordinates to the clipboard; fallback for browsers without the
+   async clipboard API (desktop Firefox/embedded webviews). */
+function copyTextToClipboard(text) {
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+        return navigator.clipboard.writeText(text);
+    }
+    return new Promise((resolve, reject) => {
+        const area = document.createElement('textarea');
+        area.value = text;
+        area.setAttribute('readonly', '');
+        area.style.position = 'fixed';
+        area.style.opacity = '0';
+        document.body.appendChild(area);
+        area.select();
+        let copied = false;
+        try { copied = document.execCommand('copy'); } catch (e) { /* clipboard blocked */ }
+        area.remove();
+        if (copied) resolve();
+        else reject(new Error('copy'));
+    });
 }
 
 /* Share goes through the backend so the message carries a short, opaque link
@@ -528,11 +572,13 @@ function buildHistoryCard(pos, index, activeUserId, listContainer, deps) {
     const fullAddressForTitle = pos.displayName || t('common.noDetailedAddress');
 
     // Accuracy is a trust signal about the pin, not a place description, so it
-    // stays out of the moment sentence. A good fix is the uninteresting default
-    // and is hidden; only a poor fix (> 30 m) is worth the chrome.
-    const hasPoorAccuracy = pos.accuracy !== undefined && pos.accuracy !== null
-        && parseFloat(pos.accuracy) > 30;
-    const roundedAccuracy = hasPoorAccuracy ? Math.round(parseFloat(pos.accuracy)) : null;
+    // stays out of the moment sentence. It sits next to the copyable coordinates
+    // pill whenever the entry carries it; poor fixes (> 30 m) get the amber tone.
+    const parsedAccuracy = (pos.accuracy !== undefined && pos.accuracy !== null)
+        ? parseFloat(pos.accuracy) : NaN;
+    const hasAccuracy = Number.isFinite(parsedAccuracy);
+    const hasPoorAccuracy = hasAccuracy && parsedAccuracy > 30;
+    const roundedAccuracy = hasAccuracy ? Math.round(parsedAccuracy) : null;
 
     // --- Direction from the current position ---
     // Origin is the same GPS fix the backend used for `distance`/travel times,
@@ -579,12 +625,11 @@ function buildHistoryCard(pos, index, activeUserId, listContainer, deps) {
         </div>`
         : '';
 
-    // The accuracy badge is a trust signal about the pin, not a description of
-    // the place: a good fix is the uninteresting default and stays hidden, so
-    // only a poor fix is worth the chrome (see hasPoorAccuracy).
-    const accuracyHtml = hasPoorAccuracy
-        ? `<span class="log-card-accuracy-badge log-card-accuracy-badge--low">
-                <svg class="log-accuracy-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+    // Shown next to the coordinates pill whenever the entry has accuracy data;
+    // amber only for a poor fix (> 30 m), muted for a normal fix.
+    const accuracyHtml = hasAccuracy
+        ? `<span class="log-card-accuracy-badge${hasPoorAccuracy ? ' log-card-accuracy-badge--low' : ''}">
+                <svg class="log-accuracy-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                     <circle cx="12" cy="12" r="7"></circle>
                     <line x1="12" y1="1" x2="12" y2="4"></line>
                     <line x1="12" y1="20" x2="12" y2="23"></line>
@@ -596,17 +641,27 @@ function buildHistoryCard(pos, index, activeUserId, listContainer, deps) {
         : '';
 
     // Coordinates: muted GPS line in the accordion details (satellite glyph +
-    // raw lat/lon at 4 decimals ≈ 11 m).
-    const coordsHtml = (typeof pos.latitude === 'number' && typeof pos.longitude === 'number')
-        ? `<span class="log-card-coords">
+    // raw lat/lon at 4 decimals ≈ 11 m). Tapping copies the plain pair.
+    const coordsValue = (typeof pos.latitude === 'number' && typeof pos.longitude === 'number')
+        ? `${pos.latitude.toFixed(4)}, ${pos.longitude.toFixed(4)}`
+        : '';
+    const coordsHtml = coordsValue
+        ? `<button type="button" class="log-card-coords btn-copy-coords"
+                   data-copy="${coordsValue}"
+                   title="${escapeHtml(t('history.copyCoords'))}"
+                   aria-label="${escapeHtml(t('history.copyCoords'))}">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                 <rect x="9" y="9" width="6" height="6" rx="1.5"></rect>
                 <path d="M4 12h5"></path>
                 <path d="M15 12h5"></path>
                 <path d="M12 4v5"></path>
             </svg>
-            ${pos.latitude.toFixed(4)}, ${pos.longitude.toFixed(4)}
-        </span>`
+            <span>${coordsValue}</span>
+            <svg class="log-card-copy-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <rect x="9" y="9" width="11" height="11" rx="2"></rect>
+                <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path>
+            </svg>
+        </button>`
         : '';
 
     // Contact details of a place the user picked from "Places around me" —
@@ -624,19 +679,57 @@ function buildHistoryCard(pos, index, activeUserId, listContainer, deps) {
     const photoThumbHtml = hasPhoto
         ? `<button type="button" class="log-card-thumb" aria-label="${t('photo.view')}"><img class="log-card-thumb-img" alt=""></button>`
         : '';
-    const photoActionsHtml = `<div class="log-card-photo-actions">
-                <button type="button" class="photo-link-btn photo-camera-btn btn-photo-take">${t('photo.take')}</button>
-                <button type="button" class="photo-link-btn btn-photo-choose">${t('photo.choose')}</button>
-                ${hasPhoto ? `<button type="button" class="photo-link-btn btn-remove-photo">${t('photo.remove')}</button>` : ''}
-            </div>`;
-    const collectionActionHtml = `<div class="log-card-collection-actions">
-                <button type="button" class="photo-link-btn btn-add-collection">
+    const photoActionsHtml = `<div class="log-card-action-group log-card-photo-group" role="group"
+            aria-labelledby="history-photo-group-label-${pos.id}">
+            <span class="log-card-group-label" id="history-photo-group-label-${pos.id}">${escapeHtml(t('history.groupPhoto'))}</span>
+            <div class="log-card-photo-actions">
+                <button type="button" class="log-card-action-pill photo-camera-btn btn-photo-take"
+                        aria-label="${escapeHtml(t('photo.take'))}">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                        <path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"></path>
+                        <circle cx="12" cy="13" r="4"></circle>
+                    </svg>
+                    <span>${escapeHtml(t('history.photoTake'))}</span>
+                </button>
+                <button type="button" class="log-card-action-pill btn-photo-choose"
+                        aria-label="${escapeHtml(t('photo.choose'))}">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                        <rect x="3" y="3" width="18" height="18" rx="3"></rect>
+                        <circle cx="8.5" cy="8.5" r="1.5"></circle>
+                        <path d="M21 15l-5-5L5 21"></path>
+                    </svg>
+                    <span>${escapeHtml(t('history.photoChoose'))}</span>
+                </button>
+                ${hasPhoto ? `<button type="button" class="log-card-action-pill log-card-action-pill--danger btn-remove-photo"
+                        aria-label="${escapeHtml(t('photo.remove'))}">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                        <polyline points="3 6 5 6 21 6"></polyline>
+                        <path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path>
+                    </svg>
+                    <span>${escapeHtml(t('history.photoRemove'))}</span>
+                </button>` : ''}
+            </div>
+        </div>`;
+    const collectionActionHtml = `<div class="log-card-action-group log-card-create-group" role="group"
+            aria-labelledby="history-create-group-label-${pos.id}">
+            <span class="log-card-group-label" id="history-create-group-label-${pos.id}">${escapeHtml(t('history.groupCreate'))}</span>
+            <div class="log-card-collection-actions">
+                <button type="button" class="log-card-action-pill btn-add-collection">
                     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                         <path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"></path>
                     </svg>
-                    <span>${t('collections.addToCollection')}</span>
+                    <span>${escapeHtml(t('collections.addToCollection'))}</span>
                 </button>
-            </div>`;
+                <button type="button" class="log-card-action-pill btn-place-story-card">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                        <rect x="3" y="3" width="18" height="18" rx="3"></rect>
+                        <circle cx="8.5" cy="8.5" r="1.5"></circle>
+                        <path d="M21 15l-5-5L5 21"></path>
+                    </svg>
+                    <span>${escapeHtml(t('history.storyCard'))}</span>
+                </button>
+            </div>
+        </div>`;
 
     card.innerHTML = `
         <div class="log-card-clickable-area">
@@ -756,6 +849,23 @@ function buildHistoryCard(pos, index, activeUserId, listContainer, deps) {
         e.stopPropagation();
         openCollectionDialogFor(pos, activeUserId);
     });
+
+    // --- Place story card (local 4:5 image) ---
+    card.querySelector('.btn-place-story-card')?.addEventListener('click', (e) => {
+        e.stopPropagation();
+        openPlaceStoryCardFor(pos, activeUserId);
+    });
+
+    // --- Coordinates: copy raw lat/lon pair ---
+    const copyCoordsBtn = card.querySelector('.btn-copy-coords');
+    if (copyCoordsBtn) {
+        copyCoordsBtn.addEventListener('click', (e) => {
+            e.stopPropagation();
+            copyTextToClipboard(copyCoordsBtn.getAttribute('data-copy') || '')
+                .then(() => showCopied(copyCoordsBtn))
+                .catch(() => showToast(t('history.copyFailed'), 'offline'));
+        });
+    }
 
     // --- Maps Link: stopPropagation ---
     card.querySelector('.btn-action-maps').addEventListener('click', e => e.stopPropagation());

@@ -58,6 +58,21 @@ export function formatRelativeDate(timestamp, savedLocalTime) {
     }
 }
 
+/* Absolute date + time label for story cards: the saved place's own wall
+   clock (savedLocalTime first, timestamp fallback), never relative wording
+   such as "Today" that would go stale on a shared image. */
+export function formatStoryDateTime(timestamp, savedLocalTime) {
+    const local = parseLocalDateTime(savedLocalTime);
+    const d = local || new Date(timestamp);
+    if (isNaN(d.getTime())) return '';
+    const localeTag = getLocaleTag();
+    const datePart = d.toLocaleDateString(localeTag, {
+        weekday: 'short', day: 'numeric', month: 'short', year: 'numeric'
+    });
+    const timePart = d.toLocaleTimeString(localeTag, { hour: '2-digit', minute: '2-digit' });
+    return `${datePart} · ${timePart}`;
+}
+
 /* ==========================================================================
    Global Helper: Semantic Address Formatter
    ========================================================================== */
@@ -82,6 +97,45 @@ export function formatShortAddress(pos) {
     if (pos.country) shortAddress += `, ${pos.country}`;
 
     return shortAddress;
+}
+
+/* Story Card location label (collections and single places): place name +
+   city only, no street/country. Adopted places store "Name, street houseNumber"
+   in osmName, so take the segment before the first comma; plain GPS saves fall
+   back to the city. */
+export function formatStoryPlaceLabel(pos) {
+    const rawName = String((pos && pos.osmName) || '').trim();
+    const name = rawName ? rawName.split(',')[0].trim() : '';
+    const city = String((pos && pos.city) || '').trim();
+    if (name && city) return `${name}, ${city}`;
+    if (name) return name;
+    if (city) return city;
+    return t('common.unknownLocation');
+}
+
+/* Story Card sub-heading: street + house number only (no city/country, which
+   are already in the heading). Prefers the stored road/houseNumber fields;
+   falls back to the street segment of an adopted-place osmName ("Name, street
+   number") or the first segment of displayName when it is not just the city. */
+export function formatStoryPlaceAddress(pos) {
+    if (!pos) return '';
+    const road = String(pos.road || '').trim();
+    const houseNumber = String(pos.houseNumber || '').trim();
+    if (road || houseNumber) {
+        return [road, houseNumber].filter(Boolean).join(' ');
+    }
+    const rawName = String(pos.osmName || '').trim();
+    if (rawName.includes(',')) {
+        const rest = rawName.split(',').slice(1).join(',').trim();
+        if (rest) return rest;
+    }
+    const display = String(pos.displayName || '').trim();
+    if (display) {
+        const first = display.split(',')[0].trim();
+        const city = String(pos.city || '').trim().toLowerCase();
+        if (first && first.toLowerCase() !== city) return first;
+    }
+    return '';
 }
 
 /* ==========================================================================
