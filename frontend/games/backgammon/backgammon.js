@@ -571,6 +571,7 @@
     const remainingEl = $('bg-remaining');
     const bestEl = $('bg-best');
     const communityEl = $('bg-community');
+    const communityHeroEl = $('bg-community-hero');
     const rollBtn = $('bg-roll');
     const undoBtn = $('bg-undo');
     const endBtn = $('bg-end');
@@ -965,6 +966,10 @@
         communityEl.title = state.community.nickname
             ? 'Community best by ' + state.community.nickname
             : 'Community best';
+        const hero = state.community.score !== null ? (state.community.nickname || 'anonymous') : '';
+        communityHeroEl.textContent = hero || PENDING;
+        communityHeroEl.title = hero || '';
+        communityHeroEl.classList.toggle('is-pending', !hero);
     }
 
     function renderBoard() {

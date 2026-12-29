@@ -428,9 +428,19 @@ body {
 }
 
 .bg-record-label {
+    display: inline-flex;
+    align-items: center;
+    gap: 2px;
     color: var(--bg-muted);
     font-weight: 700;
     letter-spacing: 0.08em;
+}
+
+.bg-record-icon {
+    width: 10px;
+    height: 10px;
+    flex: 0 0 auto;
+    color: var(--bg-primary-dark);
 }
 
 .bg-record b {
@@ -440,6 +450,18 @@ body {
     font-family: var(--bg-mono);
     font-size: 0.6rem;
     text-overflow: ellipsis;
+}
+
+.bg-record.bg-record--hero b {
+    max-width: 84px;
+    font-family: var(--bg-font);
+    font-size: 0.66rem;
+    font-weight: 600;
+    letter-spacing: 0;
+}
+
+.bg-record--hero b.is-pending {
+    color: var(--bg-muted);
 }
 
 /* ==========================================================================

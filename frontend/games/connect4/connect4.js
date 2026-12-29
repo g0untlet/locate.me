@@ -470,6 +470,7 @@
     const statusEl = $('c4-status');
     const bestEl = $('c4-best');
     const communityEl = $('c4-community');
+    const communityHeroEl = $('c4-community-hero');
     const scoreP1Label = $('c4-score-p1-label');
     const scoreOppLabel = $('c4-score-opp-label');
     const scoreP1El = $('c4-score-p1');
@@ -789,6 +790,10 @@
         communityEl.title = hasCommunity && state.community.nickname
             ? 'Community best by ' + state.community.nickname
             : 'Community best';
+        const hero = hasCommunity ? state.community.nickname : '';
+        communityHeroEl.textContent = hero || PENDING;
+        communityHeroEl.title = hero || '';
+        communityHeroEl.classList.toggle('is-pending', !hero);
     }
 
     function updateScoreboard() {
@@ -808,8 +813,6 @@
     function syncBoardState() {
         const locked = !canAct();
         boardEl.classList.toggle('is-locked', locked);
-        boardEl.classList.toggle('is-p1-turn', state.turn === P1);
-        boardEl.classList.toggle('is-p2-turn', state.turn === P2);
         const discName = state.turn === P1 ? 'red' : 'yellow';
 
         for (let col = 0; col < COLS; col++) {
@@ -824,9 +827,6 @@
                     ? 'Column ' + (col + 1) + ' is full'
                     : 'Drop ' + discName + ' disc in column ' + (col + 1)
             );
-            for (let row = 0; row < ROWS; row++) {
-                slotEls[col][row].classList.toggle('is-next', !full && row === height);
-            }
         }
     }
 
@@ -842,7 +842,6 @@
         for (let col = 0; col < COLS; col++) {
             for (let row = 0; row < ROWS; row++) {
                 slotEls[col][row].textContent = '';
-                slotEls[col][row].classList.remove('is-next');
             }
         }
     }

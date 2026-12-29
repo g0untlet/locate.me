@@ -264,8 +264,8 @@ body {
 
 .c4-records {
     display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 6px;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 5px;
 }
 
 .c4-record {
@@ -274,29 +274,62 @@ body {
     align-items: flex-start;
     justify-content: center;
     gap: 1px;
+    min-width: 0;
     min-height: 31px;
-    padding: 3px 7px;
+    padding: 3px 6px;
     border: 1px solid var(--c4-border);
     border-radius: 9px;
     background: var(--c4-surface-subtle);
     color: var(--c4-muted);
     font-family: var(--c4-mono);
-    font-size: 0.5rem;
+    font-size: 0.48rem;
     font-weight: 800;
-    letter-spacing: 0.06em;
+    letter-spacing: 0.04em;
     line-height: 1.1;
     text-transform: uppercase;
+}
+
+.c4-record-label {
+    display: flex;
+    align-items: center;
+    gap: 2px;
+    min-width: 0;
+    line-height: 1.05;
+}
+
+.c4-record--hero .c4-record-label {
+    align-items: flex-start;
+}
+
+.c4-record-icon {
+    width: 10px;
+    height: 10px;
+    flex: 0 0 auto;
+    margin-top: 1px;
+    color: var(--c4-primary-dark);
 }
 
 .c4-record b {
     width: 100%;
     overflow: hidden;
     color: var(--c4-text);
-    font-size: 0.64rem;
+    font-size: 0.62rem;
     letter-spacing: 0.02em;
     line-height: 1.15;
     text-overflow: ellipsis;
     white-space: nowrap;
+}
+
+.c4-record--hero b {
+    font-family: var(--c4-font);
+    font-size: 0.68rem;
+    font-weight: 600;
+    letter-spacing: 0;
+    text-transform: none;
+}
+
+.c4-record--hero b.is-pending {
+    color: var(--c4-muted);
 }
 
 .c4-scoreboard {
@@ -359,13 +392,6 @@ body {
         inset 0 1px 0 rgba(255, 255, 255, 0.28),
         inset 0 -3px 0 rgba(3, 24, 48, 0.42);
     transition: box-shadow 0.15s ease;
-    --c4-preview: var(--c4-red);
-    --c4-preview-edge: var(--c4-red-edge);
-}
-
-.c4-board.is-p2-turn {
-    --c4-preview: var(--c4-yellow);
-    --c4-preview-edge: var(--c4-yellow-edge);
 }
 
 .c4-column {
@@ -413,26 +439,6 @@ body {
         inset 0 3px 6px rgba(2, 6, 23, 0.68),
         inset 0 -1px 2px rgba(114, 178, 220, 0.18),
         0 1px 0 rgba(255, 255, 255, 0.16);
-}
-
-.c4-slot.is-next::after {
-    content: "";
-    position: absolute;
-    inset: 8%;
-    border: 1px solid var(--c4-preview-edge);
-    border-radius: 50%;
-    background: radial-gradient(circle at 35% 28%, rgba(255, 255, 255, 0.55), var(--c4-preview) 46%, var(--c4-preview-edge) 120%);
-    box-shadow: inset 0 -2px 4px rgba(0, 0, 0, 0.25);
-    opacity: 0;
-    pointer-events: none;
-    transform: scale(0.86);
-    transition: opacity 0.12s ease, transform 0.12s ease;
-}
-
-.c4-board:not(.is-locked) .c4-column:hover .c4-slot.is-next::after,
-.c4-board:not(.is-locked) .c4-column:focus-visible .c4-slot.is-next::after {
-    opacity: 0.55;
-    transform: scale(1);
 }
 
 .c4-board:not(.is-locked) .c4-column.is-full {
@@ -706,13 +712,22 @@ body {
     }
 
     .c4-record {
-        padding-left: 5px;
-        padding-right: 5px;
-        font-size: 0.46rem;
+        padding-left: 4px;
+        padding-right: 4px;
+        font-size: 0.44rem;
     }
 
     .c4-record b {
-        font-size: 0.58rem;
+        font-size: 0.54rem;
+    }
+
+    .c4-record--hero b {
+        font-size: 0.62rem;
+    }
+
+    .c4-record-icon {
+        width: 8px;
+        height: 8px;
     }
 
     .c4-seg-btn {

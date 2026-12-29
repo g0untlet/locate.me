@@ -18,7 +18,7 @@
             if (meta) meta.setAttribute('content', dark ? '#1e293b' : '#cbd5e1');
         })();
     </script>
-    <link rel="stylesheet" href="backgammon.css?v=0.5.0_rc6_7">
+    <link rel="stylesheet" href="backgammon.css?v=0.5.0_rc6_8">
 </head>
 <body>
     <div class="bg-app" id="bg-app">
@@ -79,6 +79,16 @@
             <div class="bg-records">
                 <span class="bg-record"><span class="bg-record-label">BEST</span><b id="bg-best">—</b></span>
                 <span class="bg-record"><span class="bg-record-label">COMMUNITY</span><b id="bg-community">—</b></span>
+                <span class="bg-record bg-record--hero">
+                    <span class="bg-record-label">
+                        <svg class="bg-record-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                            <path d="m2 4 3 12h14l3-12-6 7-4-7-4 7-6-7z"></path>
+                            <path d="M5 20h14"></path>
+                        </svg>
+                        <span>COMMUNITY HERO</span>
+                    </span>
+                    <b id="bg-community-hero">—</b>
+                </span>
             </div>
         </section>
 
@@ -122,6 +132,6 @@
         <div class="bg-sr-only" id="bg-announcer" aria-live="polite"></div>
     </div>
 
-    <script src="backgammon.js?v=0.5.0_rc6_6" defer></script>
+    <script src="backgammon.js?v=0.5.0_rc6_7" defer></script>
 </body>
 </html>
