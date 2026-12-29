@@ -5,12 +5,12 @@
    in all app languages. Unsupported languages fall back to English in the UI.
    Update this file together with the website notes and the APP_VERSION bump
    (and refresh the app.js/style.css cache-busters) for every release.
-   Keep the dialog short: one short tagline and at most five one-sentence
+   Keep the dialog short: one short tagline and at most six one-sentence
    bullets — long notes are simply not read.
    ========================================================================== */
 
 export const RELEASE_NOTES = {
-    version: '0.6.1_rc3',
+    version: '0.6.1',
     date: '2026-12-29',
     en: {
         tagline: 'Your places, now in collections — ready to share.',
@@ -30,6 +30,10 @@ export const RELEASE_NOTES = {
             {
                 title: 'Story cards',
                 text: 'Turn a collection or place into a 4:5 card with photos, weather and a map — made on your device.'
+            },
+            {
+                title: 'Connect 4',
+                text: 'Play a quick round of Connect 4 in the Arcade.'
             },
             {
                 icon: 'lock',
@@ -59,6 +63,10 @@ export const RELEASE_NOTES = {
                 text: 'Mach aus einer Sammlung oder einem Ort eine 4:5-Karte mit Fotos, Wetter und Karte — direkt auf deinem Gerät.'
             },
             {
+                title: '4-Gewinnt',
+                text: 'Spiel eine Runde 4-Gewinnt in der Arcade.'
+            },
+            {
                 icon: 'lock',
                 emphasis: true,
                 title: 'Konto absichern',
@@ -86,6 +94,10 @@ export const RELEASE_NOTES = {
                 text: 'Convierte una colección o un lugar en una tarjeta 4:5 con fotos, tiempo y mapa — generada en tu dispositivo.'
             },
             {
+                title: 'Conecta 4',
+                text: 'Juega una partida de Conecta 4 en Arcade.'
+            },
+            {
                 icon: 'lock',
                 emphasis: true,
                 title: 'Protege tu cuenta',
@@ -111,6 +123,10 @@ export const RELEASE_NOTES = {
             {
                 title: 'Cartes souvenir',
                 text: 'Transformez une collection ou un lieu en carte 4:5 avec photos, météo et carte — générée sur votre appareil.'
+            },
+            {
+                title: 'Puissance 4',
+                text: 'Jouez une partie de Puissance 4 dans l’Arcade.'
             },
             {
                 icon: 'lock',
