@@ -86,12 +86,12 @@ export const RELEASE_NOTES = {
                 text: 'Agrupa lugares en colecciones — con cronología, estadísticas, mapa y fotos.'
             },
             {
-                title: 'Compartir lugares y tarjetas de historia',
-                text: 'Comparte lugares o colecciones por enlace — o una tarjeta de historia como imagen. Puedes revocar los enlaces.'
+                title: 'Compartir lugares y Story-Cards',
+                text: 'Comparte lugares o colecciones por enlace — o una Story-Card como imagen. Puedes revocar los enlaces.'
             },
             {
-                title: 'Tarjetas de historia',
-                text: 'Convierte una colección o un lugar en una tarjeta 4:5 con fotos, tiempo y mapa — generada en tu dispositivo.'
+                title: 'Story-Cards',
+                text: 'Convierte una colección o un lugar en una Story-Card 4:5 con fotos, tiempo y mapa — generada en tu dispositivo.'
             },
             {
                 title: 'Conecta 4',
