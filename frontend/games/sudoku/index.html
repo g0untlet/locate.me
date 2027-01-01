@@ -20,7 +20,7 @@
             if (meta) meta.setAttribute('content', dark ? '#1e293b' : '#cbd5e1');
         })();
     </script>
-    <link rel="stylesheet" href="sudoku.css?v=0.6.2_rc1_2">
+    <link rel="stylesheet" href="sudoku.css?v=0.6.2_rc1_3">
 </head>
 <body>
     <div class="sd-app" id="sd-app">
@@ -102,11 +102,12 @@
             <span class="sd-source" id="sd-source">SYNCING</span>
         </div>
 
-        <main class="sd-board-wrap" id="sd-board-wrap">
-            <div class="sd-board" id="sd-board" role="grid" aria-label="Sudoku board"></div>
-        </main>
+        <div class="sd-play">
+            <main class="sd-board-wrap" id="sd-board-wrap">
+                <div class="sd-board" id="sd-board" role="grid" aria-label="Sudoku board"></div>
+            </main>
 
-        <section class="sd-controls" aria-label="Controls">
+            <section class="sd-controls" aria-label="Controls">
             <div class="sd-keypad" id="sd-keypad" role="group" aria-label="Number pad">
                 <button class="sd-key" type="button" data-digit="1"><span class="sd-key-num">1</span><span class="sd-key-left" data-left="1">9</span></button>
                 <button class="sd-key" type="button" data-digit="2"><span class="sd-key-num">2</span><span class="sd-key-left" data-left="2">9</span></button>
@@ -151,7 +152,8 @@
                     <span class="sd-tool-count" id="sd-hint-count">3</span>
                 </button>
             </div>
-        </section>
+            </section>
+        </div>
 
         <section class="sd-toolbar" aria-label="Game setup">
             <div class="sd-difficulty" id="sd-difficulty" role="group" aria-label="Difficulty">
