@@ -47,7 +47,7 @@ const PALETTES = {
         primary: '#72b2dc',
         onAccent: '#1e293b',
         grid: 'rgba(126, 200, 227, 0.13)',
-        mapOverlay: 'rgba(15, 23, 42, 0.58)',
+        mapOverlay: 'rgba(15, 23, 42, 0)',
         arc: '#7ec8e3',
         arcHalo: 'rgba(15, 23, 42, 0.92)'
     }
@@ -587,12 +587,12 @@ function drawPhotoTile(ctx, photo, x, y, width, height, radius, palette, compact
         }
         ctx.drawImage(img, sx, sy, sw, sh, x, y, width, height);
     }
-    const scrimHeight = Math.min(height, Math.max(170, Math.min(340, height * 0.68)));
+    const scrimHeight = Math.min(height, Math.max(150, Math.min(280, height * 0.62)));
     const scrimTop = y + height - scrimHeight;
     const gradient = ctx.createLinearGradient(0, scrimTop, 0, y + height);
     gradient.addColorStop(0, 'rgba(15, 23, 42, 0)');
-    gradient.addColorStop(0.35, 'rgba(15, 23, 42, 0.68)');
-    gradient.addColorStop(1, 'rgba(15, 23, 42, 0.94)');
+    gradient.addColorStop(0.35, 'rgba(15, 23, 42, 0.40)');
+    gradient.addColorStop(1, 'rgba(15, 23, 42, 0.78)');
     ctx.fillStyle = gradient;
     ctx.fillRect(x, scrimTop, width, y + height - scrimTop);
     ctx.restore();
