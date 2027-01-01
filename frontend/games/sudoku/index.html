@@ -1,0 +1,196 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+    <meta name="theme-color" content="#0b1220">
+    <title>Sudoku — locate.me</title>
+    <script>
+        /* Standalone theme hand-off from the app: #theme=light|dark.
+           The fragment keeps the cached navigation URL stable. */
+        (function () {
+            var hash = window.location.hash.replace(/^#/, '');
+            var requested = new URLSearchParams(window.location.search).get('theme') ||
+                new URLSearchParams(hash).get('theme');
+            var systemDark = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
+            var dark = requested === 'dark' || (requested !== 'light' && systemDark);
+            document.documentElement.dataset.theme = dark ? 'dark' : 'light';
+            document.documentElement.style.colorScheme = dark ? 'dark' : 'light';
+            var meta = document.querySelector('meta[name="theme-color"]');
+            if (meta) meta.setAttribute('content', dark ? '#1e293b' : '#cbd5e1');
+        })();
+    </script>
+    <link rel="stylesheet" href="sudoku.css?v=0.6.2_rc1_1">
+</head>
+<body>
+    <div class="sd-app" id="sd-app">
+        <header class="sd-header">
+            <a class="sd-back" href="../../index.html" aria-label="Back to locate.me">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <path d="M19 12H5"></path>
+                    <path d="m12 19-7-7 7-7"></path>
+                </svg>
+                <span>locate.me</span>
+            </a>
+            <h1 class="sd-title">Sudoku</h1>
+            <div class="sd-actions">
+                <button class="sd-icon-btn" id="sd-fullscreen" type="button" aria-label="Enter fullscreen" title="Enter fullscreen">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                        <path d="M8 3H5a2 2 0 0 0-2 2v3"></path>
+                        <path d="M16 3h3a2 2 0 0 1 2 2v3"></path>
+                        <path d="M8 21H5a2 2 0 0 1-2-2v-3"></path>
+                        <path d="M16 21h3a2 2 0 0 0 2-2v-3"></path>
+                    </svg>
+                </button>
+                <button class="sd-icon-btn" id="sd-mute" type="button" aria-label="Mute sound" title="Mute sound" aria-pressed="false">
+                    <svg class="sd-sound-on" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                        <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon>
+                        <path d="M15.54 8.46a5 5 0 0 1 0 7.07"></path>
+                        <path d="M19.07 4.93a10 10 0 0 1 0 14.14"></path>
+                    </svg>
+                    <svg class="sd-sound-off hidden" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                        <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon>
+                        <line x1="23" y1="9" x2="17" y2="15"></line>
+                        <line x1="17" y1="9" x2="23" y2="15"></line>
+                    </svg>
+                </button>
+            </div>
+        </header>
+
+        <section class="sd-records" aria-label="High scores">
+            <div class="sd-record">
+                <span class="sd-record-label">BEST</span>
+                <b id="sd-best">&mdash;</b>
+            </div>
+            <div class="sd-record sd-record--community">
+                <span class="sd-record-label">COMMUNITY</span>
+                <b id="sd-community">&mdash;</b>
+            </div>
+            <div class="sd-record sd-record--hero">
+                <span class="sd-record-label">
+                    <svg class="sd-record-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                        <path d="m2 4 3 12h14l3-12-6 7-4-7-4 7-6-7z"></path>
+                        <path d="M5 20h14"></path>
+                    </svg>
+                    <span>COMMUNITY HERO</span>
+                </span>
+                <b id="sd-community-hero">&mdash;</b>
+            </div>
+        </section>
+
+        <section class="sd-toolbar" aria-label="Game setup">
+            <div class="sd-difficulty" id="sd-difficulty" role="group" aria-label="Difficulty">
+                <button class="sd-seg-btn" type="button" data-difficulty="easy" aria-pressed="false">Easy</button>
+                <button class="sd-seg-btn" type="button" data-difficulty="medium" aria-pressed="false">Medium</button>
+                <button class="sd-seg-btn" type="button" data-difficulty="hard" aria-pressed="false">Hard</button>
+            </div>
+            <button class="sd-btn sd-new" id="sd-new" type="button">New Game</button>
+        </section>
+
+        <section class="sd-hud" aria-label="Game status">
+            <div class="sd-stat">
+                <span class="sd-stat-label">TIME</span>
+                <b id="sd-time">00:00</b>
+            </div>
+            <div class="sd-stat" id="sd-mistakes-stat">
+                <span class="sd-stat-label">MISTAKES</span>
+                <b id="sd-mistakes">0</b>
+            </div>
+            <div class="sd-stat" id="sd-hints-stat">
+                <span class="sd-stat-label">HINTS</span>
+                <b id="sd-hints">3</b>
+            </div>
+            <div class="sd-stat sd-stat--score">
+                <span class="sd-stat-label">SCORE</span>
+                <b id="sd-score">999</b>
+            </div>
+        </section>
+
+        <div class="sd-meta">
+            <span class="sd-local-best" id="sd-local-best">EASY BEST &middot; &mdash;</span>
+            <span class="sd-source" id="sd-source">SYNCING</span>
+        </div>
+
+        <main class="sd-board-wrap" id="sd-board-wrap">
+            <div class="sd-board" id="sd-board" role="grid" aria-label="Sudoku board"></div>
+        </main>
+
+        <section class="sd-controls" aria-label="Controls">
+            <div class="sd-keypad" id="sd-keypad" role="group" aria-label="Number pad">
+                <button class="sd-key" type="button" data-digit="1"><span class="sd-key-num">1</span><span class="sd-key-left" data-left="1">9</span></button>
+                <button class="sd-key" type="button" data-digit="2"><span class="sd-key-num">2</span><span class="sd-key-left" data-left="2">9</span></button>
+                <button class="sd-key" type="button" data-digit="3"><span class="sd-key-num">3</span><span class="sd-key-left" data-left="3">9</span></button>
+                <button class="sd-key" type="button" data-digit="4"><span class="sd-key-num">4</span><span class="sd-key-left" data-left="4">9</span></button>
+                <button class="sd-key" type="button" data-digit="5"><span class="sd-key-num">5</span><span class="sd-key-left" data-left="5">9</span></button>
+                <button class="sd-key" type="button" data-digit="6"><span class="sd-key-num">6</span><span class="sd-key-left" data-left="6">9</span></button>
+                <button class="sd-key" type="button" data-digit="7"><span class="sd-key-num">7</span><span class="sd-key-left" data-left="7">9</span></button>
+                <button class="sd-key" type="button" data-digit="8"><span class="sd-key-num">8</span><span class="sd-key-left" data-left="8">9</span></button>
+                <button class="sd-key" type="button" data-digit="9"><span class="sd-key-num">9</span><span class="sd-key-left" data-left="9">9</span></button>
+            </div>
+            <div class="sd-tools" role="group" aria-label="Actions">
+                <button class="sd-tool" id="sd-notes" type="button" aria-pressed="false" aria-label="Notes mode" title="Notes mode (N)">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                        <path d="M12 20h9"></path>
+                        <path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z"></path>
+                    </svg>
+                    <span>Notes</span>
+                </button>
+                <button class="sd-tool" id="sd-undo" type="button" aria-label="Undo" title="Undo (Z)" disabled>
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                        <path d="M9 14 4 9l5-5"></path>
+                        <path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"></path>
+                    </svg>
+                    <span>Undo</span>
+                </button>
+                <button class="sd-tool" id="sd-erase" type="button" aria-label="Erase" title="Erase (Backspace)">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                        <path d="m7 21-4.3-4.3a2 2 0 0 1 0-2.8L10.4 6a2 2 0 0 1 2.8 0l6.8 6.8a2 2 0 0 1 0 2.8L17 21Z"></path>
+                        <path d="M18 12 9 21"></path>
+                        <path d="M5 21h14"></path>
+                    </svg>
+                    <span>Erase</span>
+                </button>
+                <button class="sd-tool" id="sd-hint" type="button" aria-label="Hint" title="Hint (H)">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                        <path d="M9 18h6"></path>
+                        <path d="M10 22h4"></path>
+                        <path d="M15.09 14c.18-.98.65-1.74 1.41-2.5A4.65 4.65 0 0 0 18 8 6 6 0 0 0 6 8c0 1 .23 2.23 1.5 3.5A4.61 4.61 0 0 1 8.91 14"></path>
+                    </svg>
+                    <span>Hint</span>
+                    <span class="sd-tool-count" id="sd-hint-count">3</span>
+                </button>
+            </div>
+        </section>
+
+        <div class="sd-overlay" id="sd-overlay" role="dialog" aria-modal="true" aria-labelledby="sd-overlay-title" hidden>
+            <div class="sd-overlay-card">
+                <p class="sd-overlay-kicker">PUZZLE SOLVED</p>
+                <h2 class="sd-overlay-title" id="sd-overlay-title">Clean finish</h2>
+                <div class="sd-result">
+                    <div class="sd-result-item">
+                        <span>TIME</span>
+                        <b id="sd-result-time">00:00</b>
+                    </div>
+                    <div class="sd-result-item">
+                        <span>MISTAKES</span>
+                        <b id="sd-result-mistakes">0</b>
+                    </div>
+                    <div class="sd-result-item sd-result-item--score">
+                        <span>SCORE</span>
+                        <b id="sd-result-score">0</b>
+                    </div>
+                </div>
+                <p class="sd-overlay-text" id="sd-overlay-text"></p>
+                <button class="sd-primary" id="sd-overlay-action" type="button">PLAY AGAIN</button>
+                <button class="sd-secondary" id="sd-overlay-view" type="button">VIEW BOARD</button>
+            </div>
+        </div>
+
+        <div class="sd-sr-only" id="sd-announcer" aria-live="polite"></div>
+    </div>
+
+    <script src="sudoku-engine.js?v=0.6.2_rc1_2" defer></script>
+    <script src="highscoreService.js?v=0.6.2_rc1_1" defer></script>
+    <script src="sudoku.js?v=0.6.2_rc1_1" defer></script>
+</body>
+</html>

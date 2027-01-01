@@ -13,14 +13,18 @@ importScripts('https://storage.googleapis.com/workbox-cdn/releases/7.3.0/workbox
    SW and are therefore not precached. Precache is only the offline fallback:
    the Network-First routes remain the only serving strategy, so content is
    always fresh while online. */
-const SHELL = ['/', '/index.html', '/games/index.html', '/games/breakout/index.html', '/games/backgammon/index.html', '/games/connect4/index.html'];
+const SHELL = ['/', '/index.html', '/games/index.html', '/games/breakout/index.html', '/games/backgammon/index.html', '/games/connect4/index.html', '/games/sudoku/index.html'];
 const ASSETS = [
     '/app.js?v=0.6.2_rc1',
     '/css/style.css?v=0.6.2_rc1',
-    '/games/arcade.css?v=0.6.2_rc1',
+    '/games/arcade.css?v=0.6.2_rc1_1',
     '/games/breakout/breakout.css?v=0.6.2_rc1', '/games/breakout/breakout.js?v=0.6.2_rc1',
     '/games/backgammon/backgammon.css?v=0.6.2_rc1', '/games/backgammon/backgammon.js?v=0.6.2_rc1',
     '/games/connect4/connect4.css?v=0.6.2_rc1', '/games/connect4/connect4.js?v=0.6.2_rc1',
+    '/games/sudoku/sudoku.css?v=0.6.2_rc1_1',
+    '/games/sudoku/sudoku-engine.js?v=0.6.2_rc1_2',
+    '/games/sudoku/highscoreService.js?v=0.6.2_rc1_1',
+    '/games/sudoku/sudoku.js?v=0.6.2_rc1_1',
     '/js/config.js?v=0.6.2_rc1', '/js/utils.js', '/js/api.js', '/js/state.js',
     '/js/auth.js', '/js/profile.js', '/js/i18n.js', '/js/release-notes.js', '/js/ui/toast.js', '/js/ui/badge.js',
     '/js/ui/status.js', '/js/ui/map.js', '/js/ui/world.js', '/js/ui/install.js',

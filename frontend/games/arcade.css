@@ -160,7 +160,7 @@ body {
 
 .arcade-grid {
     display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+    grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
     gap: 16px;
 }
 
@@ -333,6 +333,21 @@ body {
 .art-c4-svg {
     width: 64%;
     max-width: 226px;
+    height: auto;
+    filter: drop-shadow(0 10px 18px rgba(2, 6, 23, 0.5));
+}
+
+/* Sudoku cabinet art: a crisp 9×9 grid with a selected cell, bold 3×3
+   borders and a few fixed and player digits. */
+.arcade-art--sudoku {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+
+.art-sd-svg {
+    width: 58%;
+    max-width: 190px;
     height: auto;
     filter: drop-shadow(0 10px 18px rgba(2, 6, 23, 0.5));
 }

@@ -18,7 +18,7 @@
             if (meta) meta.setAttribute('content', dark ? '#1e293b' : '#cbd5e1');
         })();
     </script>
-    <link rel="stylesheet" href="arcade.css?v=0.6.2_rc1">
+    <link rel="stylesheet" href="arcade.css?v=0.6.2_rc1_1">
 </head>
 <body>
     <div class="arcade-app">
@@ -37,7 +37,7 @@
         <main class="arcade-main">
             <section class="arcade-hero">
                 <p class="arcade-eyebrow">YOU FOUND THE BACK ROOM</p>
-                <h2>Three cabinets.<br>No coins required.</h2>
+                <h2>Four cabinets.<br>No coins required.</h2>
                 <p class="arcade-sub">A small arcade hidden inside locate.me. Pick a cabinet.</p>
             </section>
 
@@ -214,6 +214,59 @@
                         <p class="arcade-card-kicker">CABINET 03</p>
                         <h3>Connect 4</h3>
                         <p>Drop, connect, win. Classic board, minimax AI and local pass &amp; play.</p>
+                        <span class="arcade-play">PLAY <span aria-hidden="true">→</span></span>
+                    </div>
+                </a>
+
+                <a class="arcade-card" data-game-link href="sudoku/index.html"
+                   aria-label="Play Sudoku">
+                    <div class="arcade-art arcade-art--sudoku" aria-hidden="true">
+                        <svg class="art-sd-svg" viewBox="0 0 156 132" aria-hidden="true">
+                            <defs>
+                                <linearGradient id="sdBoard" x1="0" y1="0" x2="0.25" y2="1">
+                                    <stop offset="0" stop-color="#ffffff"/>
+                                    <stop offset="1" stop-color="#e8f0f8"/>
+                                </linearGradient>
+                            </defs>
+                            <rect x="24" y="6" width="108" height="108" rx="5" fill="url(#sdBoard)" stroke="#334155" stroke-width="2"/>
+                            <rect x="60" y="42" width="12" height="12" fill="#8ed2f5"/>
+                            <g stroke="#cbd5e1" stroke-width="0.7">
+                                <line x1="36" y1="6" x2="36" y2="114"/><line x1="48" y1="6" x2="48" y2="114"/>
+                                <line x1="72" y1="6" x2="72" y2="114"/><line x1="84" y1="6" x2="84" y2="114"/><line x1="108" y1="6" x2="108" y2="114"/>
+                                <line x1="24" y1="18" x2="132" y2="18"/><line x1="24" y1="30" x2="132" y2="30"/>
+                                <line x1="24" y1="54" x2="132" y2="54"/><line x1="24" y1="66" x2="132" y2="66"/>
+                                <line x1="24" y1="90" x2="132" y2="90"/>
+                            </g>
+                            <g stroke="#475569" stroke-width="1.8">
+                                <line x1="24" y1="6" x2="24" y2="114"/><line x1="132" y1="6" x2="132" y2="114"/>
+                                <line x1="24" y1="6" x2="132" y2="6"/><line x1="24" y1="114" x2="132" y2="114"/>
+                                <line x1="60" y1="6" x2="60" y2="114"/><line x1="96" y1="6" x2="96" y2="114"/>
+                                <line x1="24" y1="42" x2="132" y2="42"/><line x1="24" y1="78" x2="132" y2="78"/>
+                            </g>
+                            <g font-family="Helvetica, Arial, sans-serif" font-size="10" font-weight="700" text-anchor="middle">
+                                <text x="30" y="19" fill="#0f172a">5</text>
+                                <text x="78" y="19" fill="#0f172a">7</text>
+                                <text x="126" y="19" fill="#0f172a">3</text>
+                                <text x="54" y="31" fill="#0f172a">8</text>
+                                <text x="114" y="39" fill="#1a5f8c">4</text>
+                                <text x="42" y="51" fill="#0f172a">2</text>
+                                <text x="90" y="51" fill="#1a5f8c">6</text>
+                                <text x="114" y="51" fill="#0f172a">9</text>
+                                <text x="30" y="63" fill="#0f172a">1</text>
+                                <text x="126" y="63" fill="#1a5f8c">4</text>
+                                <text x="54" y="75" fill="#0f172a">3</text>
+                                <text x="90" y="75" fill="#1a5f8c">9</text>
+                                <text x="102" y="87" fill="#0f172a">4</text>
+                                <text x="42" y="99" fill="#0f172a">3</text>
+                                <text x="78" y="99" fill="#0f172a">2</text>
+                                <text x="126" y="111" fill="#0f172a">6</text>
+                            </g>
+                        </svg>
+                    </div>
+                    <div class="arcade-card-body">
+                        <p class="arcade-card-kicker">CABINET 04</p>
+                        <h3>Sudoku</h3>
+                        <p>Classic 9&times;9 logic. Notes, hints and a clean score for every solved grid.</p>
                         <span class="arcade-play">PLAY <span aria-hidden="true">→</span></span>
                     </div>
                 </a>
