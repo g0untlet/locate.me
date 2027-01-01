@@ -20,7 +20,7 @@
             if (meta) meta.setAttribute('content', dark ? '#1e293b' : '#cbd5e1');
         })();
     </script>
-    <link rel="stylesheet" href="sudoku.css?v=0.6.2_rc1_1">
+    <link rel="stylesheet" href="sudoku.css?v=0.6.2_rc1_2">
 </head>
 <body>
     <div class="sd-app" id="sd-app">
@@ -76,15 +76,6 @@
                 </span>
                 <b id="sd-community-hero">&mdash;</b>
             </div>
-        </section>
-
-        <section class="sd-toolbar" aria-label="Game setup">
-            <div class="sd-difficulty" id="sd-difficulty" role="group" aria-label="Difficulty">
-                <button class="sd-seg-btn" type="button" data-difficulty="easy" aria-pressed="false">Easy</button>
-                <button class="sd-seg-btn" type="button" data-difficulty="medium" aria-pressed="false">Medium</button>
-                <button class="sd-seg-btn" type="button" data-difficulty="hard" aria-pressed="false">Hard</button>
-            </div>
-            <button class="sd-btn sd-new" id="sd-new" type="button">New Game</button>
         </section>
 
         <section class="sd-hud" aria-label="Game status">
@@ -160,6 +151,15 @@
                     <span class="sd-tool-count" id="sd-hint-count">3</span>
                 </button>
             </div>
+        </section>
+
+        <section class="sd-toolbar" aria-label="Game setup">
+            <div class="sd-difficulty" id="sd-difficulty" role="group" aria-label="Difficulty">
+                <button class="sd-seg-btn" type="button" data-difficulty="easy" aria-pressed="false">Easy</button>
+                <button class="sd-seg-btn" type="button" data-difficulty="medium" aria-pressed="false">Medium</button>
+                <button class="sd-seg-btn" type="button" data-difficulty="hard" aria-pressed="false">Hard</button>
+            </div>
+            <button class="sd-btn sd-new" id="sd-new" type="button">New Game</button>
         </section>
 
         <div class="sd-overlay" id="sd-overlay" role="dialog" aria-modal="true" aria-labelledby="sd-overlay-title" hidden>

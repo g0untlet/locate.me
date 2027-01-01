@@ -21,7 +21,7 @@ const ASSETS = [
     '/games/breakout/breakout.css?v=0.6.2_rc1', '/games/breakout/breakout.js?v=0.6.2_rc1',
     '/games/backgammon/backgammon.css?v=0.6.2_rc1', '/games/backgammon/backgammon.js?v=0.6.2_rc1',
     '/games/connect4/connect4.css?v=0.6.2_rc1', '/games/connect4/connect4.js?v=0.6.2_rc1_1',
-    '/games/sudoku/sudoku.css?v=0.6.2_rc1_1',
+    '/games/sudoku/sudoku.css?v=0.6.2_rc1_2',
     '/games/sudoku/sudoku-engine.js?v=0.6.2_rc1_2',
     '/games/sudoku/highscoreService.js?v=0.6.2_rc1_1',
     '/games/sudoku/sudoku.js?v=0.6.2_rc1_1',

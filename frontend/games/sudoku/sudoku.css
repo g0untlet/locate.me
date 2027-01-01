@@ -295,13 +295,13 @@ body {
 }
 
 /* ==========================================================================
-   Setup toolbar and HUD
+   HUD and bottom setup toolbar
    ========================================================================== */
 .sd-toolbar {
     display: grid;
     grid-template-columns: minmax(0, 1fr) auto;
     align-items: stretch;
-    gap: 6px;
+    gap: 8px;
 }
 
 .sd-difficulty {
