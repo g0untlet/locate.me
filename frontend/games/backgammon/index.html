@@ -18,7 +18,7 @@
             if (meta) meta.setAttribute('content', dark ? '#1e293b' : '#cbd5e1');
         })();
     </script>
-    <link rel="stylesheet" href="backgammon.css?v=0.6.1">
+    <link rel="stylesheet" href="backgammon.css?v=0.6.1_1">
 </head>
 <body>
     <div class="bg-app" id="bg-app">
@@ -81,7 +81,7 @@
                 <span class="bg-turn-dot" id="bg-turn-dot"></span>
                 <span id="bg-turn-label">Your turn</span>
             </div>
-            <div class="bg-status" id="bg-status" role="status" aria-live="polite">Roll the dice to begin.</div>
+            <div class="bg-status" id="bg-status" role="status" aria-live="polite">Tap the dice to roll.</div>
             <div class="bg-pips" aria-label="Pip counts">
                 <span class="bg-pip"><span class="bg-pip-dot bg-pip-dot--human"></span><span class="bg-pip-label" id="bg-pip-label-human">YOU</span><b id="bg-pip-human">167</b></span>
                 <span class="bg-pip"><span class="bg-pip-dot bg-pip-dot--ai"></span><span class="bg-pip-label" id="bg-pip-label-ai">AI</span><b id="bg-pip-ai">167</b></span>
@@ -103,15 +103,24 @@
                 <div class="bg-board-dice" id="bg-board-dice" role="button" aria-label="Roll dice" tabindex="-1" aria-disabled="true">
                     <div class="bg-dice" id="bg-dice" aria-label="Dice"></div>
                 </div>
+                <div class="bg-board-actions" role="group" aria-label="Turn actions">
+                    <div class="bg-board-actions-group">
+                        <button class="bg-board-action" id="bg-undo" type="button" aria-label="Undo Move" title="Undo Move">
+                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                <path d="M9 14 4 9l5-5"></path>
+                                <path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"></path>
+                            </svg>
+                        </button>
+                        <button class="bg-board-action" id="bg-end" type="button" aria-label="End Turn" title="End Turn">
+                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                <path d="M20 6 9 17l-5-5"></path>
+                            </svg>
+                        </button>
+                    </div>
+                </div>
                 <div class="bg-fly-layer" id="bg-fly-layer" aria-hidden="true"></div>
             </div>
         </main>
-
-        <div class="bg-controls">
-            <button class="bg-btn bg-btn--primary" id="bg-roll" type="button">Roll Dice</button>
-            <button class="bg-btn" id="bg-undo" type="button">Undo Move</button>
-            <button class="bg-btn" id="bg-end" type="button">End Turn</button>
-        </div>
 
         <div class="bg-footer">
             <div class="bg-mode" role="group" aria-label="Game mode">
@@ -136,6 +145,6 @@
         <div class="bg-sr-only" id="bg-announcer" aria-live="polite"></div>
     </div>
 
-    <script src="backgammon.js?v=0.6.1" defer></script>
+    <script src="backgammon.js?v=0.6.1_1" defer></script>
 </body>
 </html>

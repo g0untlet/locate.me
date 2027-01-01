@@ -19,7 +19,7 @@ const ASSETS = [
     '/css/style.css?v=0.6.1',
     '/games/arcade.css?v=0.6.1',
     '/games/breakout/breakout.css?v=0.6.1', '/games/breakout/breakout.js?v=0.6.1',
-    '/games/backgammon/backgammon.css?v=0.6.1', '/games/backgammon/backgammon.js?v=0.6.1',
+    '/games/backgammon/backgammon.css?v=0.6.1_1', '/games/backgammon/backgammon.js?v=0.6.1_1',
     '/games/connect4/connect4.css?v=0.6.1', '/games/connect4/connect4.js?v=0.6.1',
     '/js/config.js?v=0.6.1', '/js/utils.js', '/js/api.js', '/js/state.js',
     '/js/auth.js', '/js/profile.js', '/js/i18n.js', '/js/release-notes.js', '/js/ui/toast.js', '/js/ui/badge.js',
