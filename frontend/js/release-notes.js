@@ -16,24 +16,20 @@ export const RELEASE_NOTES = {
         tagline: 'Your places, now in collections — ready to share.',
         items: [
             {
-                title: 'Photos on your places',
-                text: 'Add a photo to any place — private unless you share it.'
-            },
-            {
                 title: 'Collections with a timeline',
                 text: 'Group places into collections — with a timeline, stats, a map and photos.'
-            },
-            {
-                title: 'Share places and cards',
-                text: 'Send a place or collection by link, or share a Story Card as an image. Revoke links anytime.'
             },
             {
                 title: 'Story cards',
                 text: 'Turn a collection or place into a 4:5 card with photos, weather and a map — made on your device.'
             },
             {
-                title: 'Connect 4',
-                text: 'Play a quick round of Connect 4 in the Arcade.'
+                title: 'Share Story cards',
+                text: 'Share a Story Card as an image — right from your phone.'
+            },
+            {
+                title: 'Sudoku joins the game hub',
+                text: 'Sudoku is the newest game in the Arcade — three difficulties, notes and hints.'
             },
             {
                 icon: 'lock',
@@ -47,24 +43,20 @@ export const RELEASE_NOTES = {
         tagline: 'Deine Orte, jetzt in Sammlungen — bereit zum Teilen.',
         items: [
             {
-                title: 'Fotos zu deinen Orten',
-                text: 'Füge jedem Ort ein Foto hinzu — privat, solange du es nicht teilst.'
-            },
-            {
                 title: 'Sammlungen mit Timeline',
                 text: 'Fasse Orte zu Sammlungen zusammen — mit Timeline, Statistiken, Karte und Fotos.'
-            },
-            {
-                title: 'Orte und Story-Karten teilen',
-                text: 'Teile Orte oder Sammlungen per Link — oder eine Story-Karte als Bild. Links kannst du jederzeit widerrufen.'
             },
             {
                 title: 'Story-Karten',
                 text: 'Mach aus einer Sammlung oder einem Ort eine 4:5-Karte mit Fotos, Wetter und Karte — direkt auf deinem Gerät.'
             },
             {
-                title: '4-Gewinnt',
-                text: 'Spiel eine Runde 4-Gewinnt in der Arcade.'
+                title: 'Story-Karten teilen',
+                text: 'Teile eine Story-Karte als Bild — direkt von deinem Handy.'
+            },
+            {
+                title: 'Sudoku erweitert die Arcade',
+                text: 'Sudoku ist der neueste Automat in der Arcade — mit drei Schwierigkeitsstufen, Notizen und Hinweisen.'
             },
             {
                 icon: 'lock',
@@ -78,24 +70,20 @@ export const RELEASE_NOTES = {
         tagline: 'Tus lugares, ahora en colecciones — listos para compartir.',
         items: [
             {
-                title: 'Fotos en tus lugares',
-                text: 'Añade una foto a cualquier lugar: queda privada salvo que la compartas.'
-            },
-            {
                 title: 'Colecciones con cronología',
                 text: 'Agrupa lugares en colecciones — con cronología, estadísticas, mapa y fotos.'
-            },
-            {
-                title: 'Compartir lugares y Story-Cards',
-                text: 'Comparte lugares o colecciones por enlace — o una Story-Card como imagen. Puedes revocar los enlaces.'
             },
             {
                 title: 'Story-Cards',
                 text: 'Convierte una colección o un lugar en una Story-Card 4:5 con fotos, tiempo y mapa — generada en tu dispositivo.'
             },
             {
-                title: 'Conecta 4',
-                text: 'Juega una partida de Conecta 4 en Arcade.'
+                title: 'Compartir Story-Cards',
+                text: 'Comparte una Story-Card como imagen — directamente desde tu móvil.'
+            },
+            {
+                title: 'Sudoku se une a la Arcade',
+                text: 'Sudoku es el nuevo juego de la Arcade: tres niveles de dificultad, notas y pistas.'
             },
             {
                 icon: 'lock',
@@ -109,24 +97,20 @@ export const RELEASE_NOTES = {
         tagline: 'Vos lieux, désormais en collections — prêts à partager.',
         items: [
             {
-                title: 'Des photos sur vos lieux',
-                text: 'Ajoutez une photo à un lieu — privée tant que vous ne la partagez pas.'
-            },
-            {
                 title: 'Collections avec chronologie',
                 text: 'Regroupez vos lieux en collections — avec chronologie, statistiques, carte et photos.'
-            },
-            {
-                title: 'Partager lieux et cartes souvenir',
-                text: 'Partagez lieux ou collections par lien — ou une carte souvenir en image. Les liens sont révocables à tout moment.'
             },
             {
                 title: 'Cartes souvenir',
                 text: 'Transformez une collection ou un lieu en carte 4:5 avec photos, météo et carte — générée sur votre appareil.'
             },
             {
-                title: 'Puissance 4',
-                text: 'Jouez une partie de Puissance 4 dans l’Arcade.'
+                title: 'Partager les cartes souvenir',
+                text: 'Partagez une carte souvenir en image — directement depuis votre téléphone.'
+            },
+            {
+                title: 'Sudoku rejoint l’Arcade',
+                text: 'Sudoku est le nouveau jeu de l’Arcade — trois niveaux de difficulté, notes et indices.'
             },
             {
                 icon: 'lock',

@@ -15,8 +15,8 @@ importScripts('https://storage.googleapis.com/workbox-cdn/releases/7.3.0/workbox
    always fresh while online. */
 const SHELL = ['/', '/index.html', '/games/index.html', '/games/breakout/index.html', '/games/backgammon/index.html', '/games/connect4/index.html', '/games/sudoku/index.html'];
 const ASSETS = [
-    '/app.js?v=0.6.2_rc1',
-    '/css/style.css?v=0.6.2_rc1',
+    '/app.js?v=0.6.2_rc1_1',
+    '/css/style.css?v=0.6.2_rc1_1',
     '/games/arcade.css?v=0.6.2_rc1_1',
     '/games/breakout/breakout.css?v=0.6.2_rc1', '/games/breakout/breakout.js?v=0.6.2_rc1',
     '/games/backgammon/backgammon.css?v=0.6.2_rc1', '/games/backgammon/backgammon.js?v=0.6.2_rc1',
