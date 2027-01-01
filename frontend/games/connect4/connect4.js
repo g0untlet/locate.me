@@ -33,9 +33,11 @@
 
     const DIFFICULTY = {
         easy: { rank: 1, label: 'EASY', depth: 1, timeMs: 80 },
-        medium: { rank: 2, label: 'MEDIUM', depth: 4, timeMs: 220 },
+        medium: { rank: 2, label: 'MEDIUM', depth: 2, timeMs: 120 },
         hard: { rank: 3, label: 'HARD', depth: 7, timeMs: 380 }
     };
+    const MEDIUM_BLOCK_CHANCE = 0.8;
+    const MEDIUM_FALLBACK_CHANCE = 0.3;
 
     function $(id) {
         return document.getElementById(id);
@@ -363,6 +365,23 @@
         return list[Math.floor(Math.random() * list.length)];
     }
 
+    function chooseMediumMove(board, heights, legal) {
+        const wins = immediateWins(board, heights, AI);
+        if (wins.length > 0) return randomOf(wins);
+
+        const blocks = immediateWins(board, heights, P1);
+        if (blocks.length > 0) {
+            if (Math.random() < MEDIUM_BLOCK_CHANCE) return randomOf(blocks);
+            const alternatives = legal.filter(function (col) {
+                return blocks.indexOf(col) < 0;
+            });
+            return randomOf(alternatives.length > 0 ? alternatives : legal);
+        }
+
+        if (Math.random() < MEDIUM_FALLBACK_CHANCE) return randomOf(legal);
+        return searchMove(board, heights, 'medium');
+    }
+
     function chooseAiMove() {
         const board = state.board.slice();
         const heights = state.heights.slice();
@@ -375,6 +394,9 @@
             const blocks = immediateWins(board, heights, P1);
             if (blocks.length > 0 && Math.random() < 0.55) return randomOf(blocks);
             return randomOf(legal);
+        }
+        if (state.difficulty === 'medium') {
+            return chooseMediumMove(board, heights, legal);
         }
         return searchMove(board, heights, state.difficulty);
     }
