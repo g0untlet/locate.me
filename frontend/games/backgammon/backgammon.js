@@ -574,7 +574,6 @@
     const bestEl = $('bg-best');
     const communityEl = $('bg-community');
     const communityHeroEl = $('bg-community-hero');
-    const rollBtn = $('bg-roll');
     const undoBtn = $('bg-undo');
     const endBtn = $('bg-end');
     const newBtn = $('bg-new');
@@ -614,7 +613,7 @@
         legalMoves: [],
         selected: null,
         history: [],
-        status: 'Roll the dice to begin.',
+        status: 'Tap the dice to roll.',
         winner: null,
         result: null,
         newBest: false,
@@ -1052,7 +1051,7 @@
 
     function renderControls() {
         const act = canAct();
-        rollBtn.disabled = !(act && state.phase === 'roll');
+        const canRoll = act && state.phase === 'roll';
         undoBtn.disabled = !(act && state.history.length > 0 &&
             (state.phase === 'move' || state.phase === 'done' || state.phase === 'nolegal'));
         endBtn.disabled = !(act && (state.phase === 'done' || state.phase === 'nolegal'));
@@ -1061,9 +1060,8 @@
         modeAiBtn.setAttribute('aria-pressed', state.mode === 'ai' ? 'true' : 'false');
         modeLocalBtn.setAttribute('aria-pressed', state.mode === 'local' ? 'true' : 'false');
 
-        /* The dice on the board double as the roll control while rolling is
-           allowed; in every other phase taps fall through to the points. */
-        const canRoll = !rollBtn.disabled;
+        /* The dice on the board are the roll control while rolling is allowed;
+           in every other phase taps fall through to the points. */
         boardDiceEl.classList.toggle('is-rollable', canRoll);
         boardDiceEl.setAttribute('aria-disabled', canRoll ? 'false' : 'true');
         boardDiceEl.tabIndex = canRoll ? 0 : -1;
@@ -1357,7 +1355,7 @@
         state.legalMoves = [];
         state.turn = other(state.turn);
         state.phase = 'roll';
-        state.status = turnHeading() + ' — roll the dice.';
+        state.status = turnHeading() + ' — tap the dice to roll.';
         render();
         if (state.mode === 'ai' && state.turn === AI) {
             startAiTurn();
@@ -1433,7 +1431,7 @@
         state.winner = null;
         state.result = null;
         state.newBest = false;
-        state.status = (state.mode === 'ai' ? 'Your turn' : 'Player 1 turn') + ' — roll the dice.';
+        state.status = (state.mode === 'ai' ? 'Your turn' : 'Player 1 turn') + ' — tap the dice to roll.';
         hideOverlay();
         render();
     }
@@ -1462,7 +1460,7 @@
         state.result = null;
         state.newBest = false;
         const lead = pipLeadText(deal.humanPips, deal.aiPips);
-        state.status = 'Quick game — ' + deal.turns + ' turns in, ' + lead + '. Roll the dice.';
+        state.status = 'Quick game — ' + deal.turns + ' turns in, ' + lead + '. Tap the dice to roll.';
         hideOverlay();
         render();
         announce('Quick game dealt. ' + deal.turns + ' turns in, ' + lead + '. ' +
@@ -1841,13 +1839,13 @@
     /* ------------------------------------------------------------------
        Controls / fullscreen / sizing / init
        ------------------------------------------------------------------ */
-    rollBtn.addEventListener('click', rollDice);
     boardDiceEl.addEventListener('click', function () {
-        if (!rollBtn.disabled) rollDice();
+        if (!boardDiceEl.classList.contains('is-rollable')) return;
+        rollDice();
     });
     boardDiceEl.addEventListener('keydown', function (event) {
         if (event.key !== 'Enter' && event.key !== ' ' && event.key !== 'Spacebar') return;
-        if (rollBtn.disabled) return;
+        if (!boardDiceEl.classList.contains('is-rollable')) return;
         event.preventDefault();
         rollDice();
     });

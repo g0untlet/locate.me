@@ -506,7 +506,7 @@ html.i18n-loading .app-container {
     width: 100%;
     display: flex;
     flex-direction: column;
-    gap: 12px;
+    gap: 0;
     flex: 1;
     overflow-y: auto;
     padding-right: 4px;
@@ -522,14 +522,26 @@ html.i18n-loading .app-container {
     gap: 12px;
     width: 100%;
     flex-shrink: 0;
+    padding-bottom: 12px;
 }
 
+.history-month-group:last-child {
+    padding-bottom: 0;
+}
+
+/* The month pill stays pinned to the top of the scrolling History list while
+   its group is visible and is pushed away by the next month's pill, so the
+   visible month label always matches the cards on screen. */
 .history-month-separator {
     display: flex;
     align-items: center;
     gap: 8px;
     width: 100%;
-    padding: 2px 2px 0;
+    padding: 2px 2px 4px;
+    position: sticky;
+    top: 0;
+    z-index: 4;
+    background-color: var(--card-bg);
 }
 
 .history-month-pill {
